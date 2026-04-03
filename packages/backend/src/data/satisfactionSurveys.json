@@ -1,0 +1,10 @@
+[
+  {
+    "id": "survey-1",
+    "patientId": "patient-1",
+    "patientName": "Rina Aditya",
+    "rating": 4,
+    "comments": "Staf ramah, ada sedikit antrean",
+    "submittedAt": "2026-02-14T09:42:26.020Z"
+  }
+]

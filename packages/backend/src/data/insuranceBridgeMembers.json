@@ -1,0 +1,11 @@
+[
+  {
+    "id": "bridge-1",
+    "participantNumber": "000123456789",
+    "name": "Rina Aditya",
+    "facility": "Klinik Sehat Abdi",
+    "status": "aktif",
+    "coverageLevel": "primer",
+    "lastClaimDate": "2026-02-14T09:42:26.020Z"
+  }
+]

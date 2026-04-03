@@ -1,0 +1,24 @@
+[
+  {
+    "id": "notice-1",
+    "patientId": "patient-1",
+    "patientName": "Rina Aditya",
+    "channel": "whatsapp",
+    "message": "Pengingat kontrol 3 hari untuk evaluasi demam",
+    "targetAt": "2026-02-16T09:42:26.020Z",
+    "status": "sent",
+    "createdAt": "2026-02-14T09:42:26.020Z",
+    "updatedAt": "2026-02-15T11:57:00.143Z"
+  },
+  {
+    "patientId": "",
+    "patientName": "",
+    "channel": "whatsapp",
+    "message": "",
+    "targetAt": "2026-02-15",
+    "id": "3d2d41e2-5645-4183-b1e9-b9a367f29576",
+    "createdAt": "2026-02-15T11:56:52.092Z",
+    "status": "sent",
+    "updatedAt": "2026-02-15T11:56:57.843Z"
+  }
+]

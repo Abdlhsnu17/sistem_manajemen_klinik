@@ -1,0 +1,277 @@
+"use client"
+
+import React, { useState } from "react"
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Eye, EyeOff, Loader2, Mail, CheckCircle } from "lucide-react"
+import { requestPasswordReset, resetPassword } from "@/lib/auth-utils"
+import AuthShell from "@/components/auth-shell"
+import BrandLogo from "@/components/brand-logo"
+import GlassCard from "@/components/glass-card"
+import { BRAND_COPYRIGHT } from "@/lib/brand"
+
+export default function LupaPasswordPage() {
+  const [step, setStep] = useState<"request" | "reset" | "success">("request")
+  const [email, setEmail] = useState("")
+  const [token, setToken] = useState("")
+  const [generatedToken, setGeneratedToken] = useState("")
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState("")
+  const [isLoading, setIsLoading] = useState(false)
+
+  const handleRequestReset = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError("")
+    setIsLoading(true)
+
+    try {
+      const result = await requestPasswordReset(email)
+      setGeneratedToken(result.token)
+      setStep("reset")
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Permintaan gagal. Coba kembali.")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError("")
+
+    if (newPassword !== confirmPassword) {
+      setError("Password dan konfirmasi password tidak sama")
+      return
+    }
+
+    if (newPassword.length < 6) {
+      setError("Password minimal 6 karakter")
+      return
+    }
+
+    setIsLoading(true)
+    try {
+      await resetPassword(token, newPassword)
+      setStep("success")
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Gagal menyetel ulang password.")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  if (step === "success") {
+    return (
+      <AuthShell>
+        <div className="w-full max-w-[520px] space-y-6">
+          <GlassCard className="space-y-6 px-8 py-10 text-center">
+            <div className="flex justify-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent/20">
+                <CheckCircle className="h-8 w-8 text-accent" />
+              </div>
+            </div>
+            <p className="text-2xl font-semibold text-foreground">Password Berhasil Diubah!</p>
+            <p className="text-sm text-muted-foreground">
+              Password Anda telah berhasil diubah. Silakan login dengan password baru.
+            </p>
+            <Button
+              asChild
+              className="w-full rounded-[18px] bg-gradient-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+            >
+              <Link href="/login">Kembali ke Halaman Login</Link>
+            </Button>
+          </GlassCard>
+          <p className="text-center text-xs text-muted-foreground">{BRAND_COPYRIGHT}</p>
+        </div>
+      </AuthShell>
+    )
+  }
+
+  return (
+    <AuthShell>
+      <div className="w-full max-w-[520px] space-y-6">
+        <GlassCard className="space-y-6 px-8 py-10">
+          <div className="flex flex-col items-center gap-1 text-center">
+            <BrandLogo className="gap-2" />
+            <p className="text-lg font-semibold text-foreground">
+              {step === "request" ? "Lupa Password" : "Reset Password"}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {step === "request"
+                ? "Masukkan email yang terdaftar untuk menerima token reset."
+                : "Masukkan token dan password baru untuk menyelesaikan reset."}
+            </p>
+          </div>
+
+          {step === "request" ? (
+            <form onSubmit={handleRequestReset} className="space-y-4">
+              {error && (
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-primary">
+                    <Mail className="h-4 w-4" />
+                  </span>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="Masukkan email terdaftar"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    disabled={isLoading}
+                    className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                  />
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                className="w-full rounded-[18px] bg-gradient-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Memproses...
+                  </>
+                ) : (
+                  "Kirim Permintaan Reset"
+                )}
+              </Button>
+
+              <div className="text-center text-sm">
+                <Link href="/login" className="text-primary font-semibold hover:underline">
+                  Kembali ke halaman login
+                </Link>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleResetPassword} className="space-y-4">
+              {error && (
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+
+              <Alert className="bg-accent/10 border-accent/30">
+                <AlertDescription className="text-sm">
+                  <strong>Token reset password Anda:</strong>
+                  <code className="block mt-2 p-2 bg-background rounded text-xs break-all">{generatedToken}</code>
+                  <span className="text-xs text-muted-foreground mt-2 block">
+                    Dalam implementasi nyata, token ini akan dikirim via email.
+                  </span>
+                </AlertDescription>
+              </Alert>
+
+              <div className="space-y-2">
+                <Label htmlFor="token">Token Reset</Label>
+                <Input
+                  id="token"
+                  type="text"
+                  placeholder="Masukkan token reset"
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                  required
+                  disabled={isLoading}
+                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="newPassword">Password Baru</Label>
+                <div className="relative">
+                  <Input
+                    id="newPassword"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Minimal 6 karakter"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    disabled={isLoading}
+                    className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pr-10 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full text-muted-foreground"
+                    onClick={() => setShowPassword(!showPassword)}
+                    disabled={isLoading}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirmPassword">Konfirmasi Password Baru</Label>
+                <Input
+                  id="confirmPassword"
+                  type="password"
+                  placeholder="Ulangi password baru"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  disabled={isLoading}
+                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                />
+              </div>
+
+              <Button
+                type="submit"
+                className="w-full rounded-[18px] bg-gradient-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Menyimpan...
+                  </>
+                ) : (
+                  "Reset Password"
+                )}
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setStep("request")
+                  setError("")
+                  setToken("")
+                  setNewPassword("")
+                  setConfirmPassword("")
+                }}
+                className="w-full rounded-[18px] border border-border bg-transparent py-3 text-base font-semibold text-foreground"
+              >
+                Kembali
+              </Button>
+
+              <div className="text-center text-sm">
+                <Link href="/login" className="text-primary font-semibold hover:underline">
+                  Kembali ke halaman login
+                </Link>
+              </div>
+            </form>
+          )}
+        </GlassCard>
+        <p className="text-center text-xs text-muted-foreground">{BRAND_COPYRIGHT}</p>
+      </div>
+    </AuthShell>
+  )
+}

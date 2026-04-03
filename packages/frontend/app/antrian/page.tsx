@@ -1,0 +1,737 @@
+"use client"
+
+import React from "react"
+
+import { useCallback, useState, useEffect, useMemo } from "react"
+import { useRouter } from "next/navigation"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  CalendarDays,
+  Clock,
+  Plus,
+  Play,
+  CheckCircle2,
+  XCircle,
+  Users,
+  Stethoscope,
+  Timer,
+  ChevronDown,
+  Edit,
+  Trash2,
+} from "lucide-react"
+import { getCurrentUser } from "@/lib/auth-utils"
+import {
+  getPatients,
+  getDoctors,
+  getServices,
+  getAppointments,
+  createAppointment,
+  updateAppointment,
+  deleteAppointment,
+  getNextQueueNumber,
+  formatDate,
+} from "@/lib/clinic-utils"
+import type { Appointment, Patient, Doctor, Service } from "@/lib/auth-types"
+
+const statusColors: Record<string, string> = {
+  Menunggu: "bg-chart-4 text-foreground",
+  Dipanggil: "bg-chart-1 text-primary-foreground",
+  Diperiksa: "bg-primary text-primary-foreground",
+  Selesai: "bg-chart-2 text-foreground",
+  Batal: "bg-destructive text-destructive-foreground",
+}
+
+type AppointmentForm = {
+  patientId: string
+  doctorId: string
+  serviceIds: string[]
+  date: string
+  time: string
+  notes: string
+}
+
+const createEmptyForm = (): AppointmentForm => ({
+  patientId: "",
+  doctorId: "",
+  serviceIds: [],
+  date: new Date().toISOString().split("T")[0],
+  time: "08:00",
+  notes: "",
+})
+
+export default function AntrianPage() {
+  const router = useRouter()
+  const [appointments, setAppointments] = useState<Appointment[]>([])
+  const [patients, setPatients] = useState<Patient[]>([])
+  const [doctors, setDoctors] = useState<Doctor[]>([])
+  const [services, setServices] = useState<Service[]>([])
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0])
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [formData, setFormData] = useState<AppointmentForm>(createEmptyForm())
+  const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null)
+
+  useEffect(() => {
+    const user = getCurrentUser()
+    if (!user) {
+      router.push("/login")
+    }
+  }, [router])
+
+  const loadData = useCallback(async () => {
+    try {
+      const [patientsData, doctorsData, servicesData, appointmentsData] =
+        await Promise.all([
+          getPatients(),
+          getDoctors(),
+          getServices(),
+          getAppointments(),
+        ])
+
+      setPatients(patientsData)
+      setDoctors(doctorsData)
+      setServices(servicesData)
+      setAppointments(appointmentsData)
+    } catch (error) {
+      console.error("Failed to load queue data", error)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadData()
+    const interval = setInterval(() => {
+      void loadData()
+    }, 3000)
+    return () => clearInterval(interval)
+  }, [loadData])
+
+  const selectedServiceNames = useMemo(() => {
+    if (formData.serviceIds.length === 0) {
+      return []
+    }
+    return services
+      .filter((service) => formData.serviceIds.includes(service.id))
+      .map((service) => service.name)
+  }, [formData.serviceIds, services])
+
+  const toggleServiceSelection = (serviceId: string, shouldSelect: boolean) => {
+    setFormData((prev) => {
+      const nextIds = shouldSelect
+        ? Array.from(new Set([...prev.serviceIds, serviceId]))
+        : prev.serviceIds.filter((id) => id !== serviceId)
+      return { ...prev, serviceIds: nextIds }
+    })
+  }
+
+  const todayAppointments = appointments
+    .filter((a) => a.date === selectedDate)
+    .sort((a, b) => a.queueNumber - b.queueNumber)
+
+  const waitingCount = todayAppointments.filter((a) => a.status === "Menunggu").length
+  const inProgressCount = todayAppointments.filter(
+    (a) => a.status === "Dipanggil" || a.status === "Diperiksa"
+  ).length
+  const completedCount = todayAppointments.filter((a) => a.status === "Selesai").length
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const patient = patients.find((p) => p.id === formData.patientId)
+    const doctor = doctors.find((d) => d.id === formData.doctorId)
+    const selectedServices = services.filter((service) =>
+      formData.serviceIds.includes(service.id),
+    )
+
+    if (!patient || !doctor || selectedServices.length === 0) return
+
+    const primaryService = selectedServices[0]
+
+    if (editingAppointment) {
+      const queueNumber =
+        formData.date === editingAppointment.date
+          ? editingAppointment.queueNumber
+          : await getNextQueueNumber(formData.date)
+
+      await updateAppointment(editingAppointment.id, {
+        patientId: patient.id,
+        patientName: patient.name,
+        doctorId: doctor.id,
+        doctorName: doctor.name,
+        serviceId: primaryService.id,
+        serviceName: primaryService.name,
+        serviceIds: selectedServices.map((service) => service.id),
+        serviceNames: selectedServices.map((service) => service.name),
+        date: formData.date,
+        time: formData.time,
+        notes: formData.notes || undefined,
+        queueNumber,
+        status: editingAppointment.status,
+      })
+    } else {
+      const queueNumber = await getNextQueueNumber(formData.date)
+      await createAppointment({
+        patientId: patient.id,
+        patientName: patient.name,
+        doctorId: doctor.id,
+        doctorName: doctor.name,
+        serviceId: primaryService.id,
+        serviceName: primaryService.name,
+        serviceIds: selectedServices.map((service) => service.id),
+        serviceNames: selectedServices.map((service) => service.name),
+        date: formData.date,
+        time: formData.time,
+        status: "Menunggu",
+        queueNumber,
+        notes: formData.notes || undefined,
+      })
+    }
+
+    await loadData()
+    resetForm()
+  }
+
+  const resetForm = () => {
+    setFormData(createEmptyForm())
+    setEditingAppointment(null)
+    setIsDialogOpen(false)
+  }
+
+  const handleDialogOpenChange = (open: boolean) => {
+    setIsDialogOpen(open)
+    if (!open) {
+      setEditingAppointment(null)
+      setFormData(createEmptyForm())
+    }
+  }
+
+  const openCreateDialog = () => {
+    setEditingAppointment(null)
+    setFormData(createEmptyForm())
+    setIsDialogOpen(true)
+  }
+
+  const openEditDialog = (appointment: Appointment) => {
+    setEditingAppointment(appointment)
+    setFormData({
+      patientId: appointment.patientId,
+      doctorId: appointment.doctorId,
+      serviceIds: appointment.serviceIds ?? [appointment.serviceId],
+      date: appointment.date,
+      time: appointment.time,
+      notes: appointment.notes ?? "",
+    })
+    setIsDialogOpen(true)
+  }
+
+  const updateStatus = async (id: string, status: Appointment["status"]) => {
+    await updateAppointment(id, { status })
+    await loadData()
+  }
+
+  const handleDeleteAppointment = async (id: string) => {
+    if (!confirm("Yakin ingin menghapus antrian ini?")) return
+    await deleteAppointment(id)
+    await loadData()
+  }
+
+  const getNextStatus = (current: Appointment["status"]): Appointment["status"] | null => {
+    switch (current) {
+      case "Menunggu":
+        return "Dipanggil"
+      case "Dipanggil":
+        return "Diperiksa"
+      case "Diperiksa":
+        return "Selesai"
+      default:
+        return null
+    }
+  }
+
+  return (
+    <div className="p-6 md:p-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Jadwal & Antrian</h1>
+          <p className="text-muted-foreground text-sm">
+            Kelola pendaftaran dan antrian pasien
+          </p>
+        </div>
+        <Dialog open={isDialogOpen} onOpenChange={handleDialogOpenChange}>
+          <DialogTrigger asChild>
+            <Button onClick={openCreateDialog}>
+              <Plus className="w-4 h-4 mr-2" />
+              Daftar Kunjungan
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="w-full max-w-3xl rounded-[1.75rem] border border-border/70 bg-background/90 p-6 shadow-[0_30px_60px_rgba(15,23,42,0.25)] backdrop-blur">
+            <DialogHeader>
+              <DialogTitle>
+                {editingAppointment ? "Edit Kunjungan" : "Pendaftaran Kunjungan"}
+              </DialogTitle>
+              <DialogDescription>
+                {editingAppointment
+                  ? "Perbarui detail pasien dan layanan yang dijadwalkan."
+                  : "Daftarkan pasien untuk kunjungan ke klinik"}
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="space-y-2">
+                <Label>Pasien *</Label>
+                <Select
+                  value={formData.patientId}
+                  onValueChange={(value) =>
+                    setFormData({ ...formData, patientId: value })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pilih pasien" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {patients.map((patient) => (
+                      <SelectItem key={patient.id} value={patient.id}>
+                        {patient.name} - {patient.noRM}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Dokter *</Label>
+                <Select
+                  value={formData.doctorId}
+                  onValueChange={(value) =>
+                    setFormData({ ...formData, doctorId: value })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pilih dokter" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {doctors
+                      .filter((d) => d.status === "Aktif")
+                      .map((doctor) => (
+                        <SelectItem key={doctor.id} value={doctor.id}>
+                          {doctor.name} - {doctor.specialization}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Layanan *</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between gap-3 rounded-[1rem] border border-border/60 bg-surface/80 px-4 py-3 text-left text-sm font-semibold text-foreground shadow-[inset_3px_3px_10px_rgba(15,23,42,0.06)] transition hover:border-primary/80"
+                    >
+                      <div className="flex flex-col">
+                        <span className="text-sm font-semibold text-foreground">
+                          {selectedServiceNames.length > 0
+                            ? selectedServiceNames.join(", ")
+                            : "Pilih satu atau lebih layanan"}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {selectedServiceNames.length > 0
+                            ? `${selectedServiceNames.length} layanan dipilih`
+                            : "Pilihan akan tercatat di kunjungan"}
+                        </span>
+                      </div>
+                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    sideOffset={8}
+                    className="w-full max-w-[28rem] space-y-3 rounded-[1.5rem] border border-border/40 bg-background p-4 shadow-[0_25px_55px_rgba(15,23,42,0.2)]"
+                  >
+                    <div className="flex flex-col gap-3 max-h-[18rem] overflow-y-auto pr-1">
+                      {services.filter((service) => service.status === "Aktif").length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          Tidak ada layanan aktif saat ini.
+                        </p>
+                      ) : (
+                        services
+                          .filter((service) => service.status === "Aktif")
+                          .map((service) => (
+                            <label
+                              key={service.id}
+                              className="flex cursor-pointer items-center gap-3 rounded-[1.25rem] border border-border/30 bg-background/60 px-3 py-2 transition hover:border-primary/70"
+                            >
+                              <Checkbox
+                                checked={formData.serviceIds.includes(service.id)}
+                                onCheckedChange={(checked) =>
+                                  toggleServiceSelection(service.id, checked === true)
+                                }
+                              />
+                              <div className="flex-1">
+                                <p className="text-sm font-semibold text-foreground">
+                                  {service.name}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {service.category} • Rp{" "}
+                                  {service.price.toLocaleString("id-ID")}
+                                </p>
+                              </div>
+                            </label>
+                          ))
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Tanggal *</Label>
+                  <Input
+                    type="date"
+                    value={formData.date}
+                    onChange={(e) =>
+                      setFormData({ ...formData, date: e.target.value })
+                    }
+                    min={new Date().toISOString().split("T")[0]}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Jam *</Label>
+                  <Input
+                    type="time"
+                    value={formData.time}
+                    onChange={(e) =>
+                      setFormData({ ...formData, time: e.target.value })
+                    }
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Catatan</Label>
+                <Textarea
+                  value={formData.notes}
+                  onChange={(e) =>
+                    setFormData({ ...formData, notes: e.target.value })
+                  }
+                  placeholder="Catatan tambahan (opsional)"
+                />
+              </div>
+
+              <DialogFooter className="flex justify-end gap-2 pt-3">
+                <Button type="button" variant="outline" onClick={resetForm}>
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={
+                    !formData.patientId ||
+                    !formData.doctorId ||
+                    formData.serviceIds.length === 0
+                  }
+                >
+                  Daftarkan
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Date Selector and Stats */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <Card className="lg:col-span-1">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <CalendarDays className="w-4 h-4" />
+              Pilih Tanggal
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground mt-2">
+              {formatDate(selectedDate)}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Menunggu
+            </CardTitle>
+            <Timer className="w-4 h-4 text-chart-4" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{waitingCount}</div>
+            <p className="text-xs text-muted-foreground">pasien</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Sedang Diperiksa
+            </CardTitle>
+            <Stethoscope className="w-4 h-4 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{inProgressCount}</div>
+            <p className="text-xs text-muted-foreground">pasien</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Selesai
+            </CardTitle>
+            <CheckCircle2 className="w-4 h-4 text-chart-2" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{completedCount}</div>
+            <p className="text-xs text-muted-foreground">pasien</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Queue Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Daftar Antrian</CardTitle>
+          <CardDescription>
+            Antrian kunjungan untuk tanggal {formatDate(selectedDate)}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Tabs defaultValue="all">
+            <TabsList className="mb-4">
+              <TabsTrigger value="all">
+                Semua ({todayAppointments.length})
+              </TabsTrigger>
+              <TabsTrigger value="waiting">
+                Menunggu ({waitingCount})
+              </TabsTrigger>
+              <TabsTrigger value="progress">
+                Proses ({inProgressCount})
+              </TabsTrigger>
+              <TabsTrigger value="done">
+                Selesai ({completedCount})
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="all">
+            <QueueTable
+              appointments={todayAppointments}
+              onUpdateStatus={updateStatus}
+              getNextStatus={getNextStatus}
+              onEdit={openEditDialog}
+              onDelete={handleDeleteAppointment}
+            />
+            </TabsContent>
+            <TabsContent value="waiting">
+            <QueueTable
+              appointments={todayAppointments.filter((a) => a.status === "Menunggu")}
+              onUpdateStatus={updateStatus}
+              getNextStatus={getNextStatus}
+              onEdit={openEditDialog}
+              onDelete={handleDeleteAppointment}
+            />
+            </TabsContent>
+            <TabsContent value="progress">
+            <QueueTable
+              appointments={todayAppointments.filter(
+                (a) => a.status === "Dipanggil" || a.status === "Diperiksa"
+              )}
+              onUpdateStatus={updateStatus}
+              getNextStatus={getNextStatus}
+              onEdit={openEditDialog}
+              onDelete={handleDeleteAppointment}
+            />
+            </TabsContent>
+            <TabsContent value="done">
+            <QueueTable
+              appointments={todayAppointments.filter((a) => a.status === "Selesai")}
+              onUpdateStatus={updateStatus}
+              getNextStatus={getNextStatus}
+              onEdit={openEditDialog}
+              onDelete={handleDeleteAppointment}
+            />
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+function QueueTable({
+  appointments,
+  onUpdateStatus,
+  getNextStatus,
+  onEdit,
+  onDelete,
+}: {
+  appointments: Appointment[]
+  onUpdateStatus: (id: string, status: Appointment["status"]) => void
+  getNextStatus: (current: Appointment["status"]) => Appointment["status"] | null
+  onEdit: (appointment: Appointment) => void
+  onDelete: (id: string) => void
+}) {
+  return (
+    <div className="rounded-md border overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-16">No.</TableHead>
+            <TableHead>Pasien</TableHead>
+            <TableHead className="hidden md:table-cell">Dokter</TableHead>
+            <TableHead className="hidden lg:table-cell">Layanan</TableHead>
+            <TableHead className="hidden md:table-cell">Jam</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="text-right">Aksi</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {appointments.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                Tidak ada data antrian
+              </TableCell>
+            </TableRow>
+          ) : (
+            appointments.map((appt) => (
+              <TableRow key={appt.id}>
+                <TableCell>
+                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">
+                    {appt.queueNumber}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div>
+                    <p className="font-medium">{appt.patientName}</p>
+                    <p className="text-xs text-muted-foreground md:hidden">
+                      {appt.doctorName}
+                    </p>
+                  </div>
+                </TableCell>
+                <TableCell className="hidden md:table-cell">{appt.doctorName}</TableCell>
+                <TableCell className="hidden lg:table-cell">
+                  {appt.serviceNames?.length
+                    ? appt.serviceNames.join(", ")
+                    : appt.serviceName}
+                </TableCell>
+                <TableCell className="hidden md:table-cell">
+                  <div className="flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    {appt.time}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge className={statusColors[appt.status]}>{appt.status}</Badge>
+                </TableCell>
+                <TableCell className="text-right">
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {getNextStatus(appt.status) && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const next = getNextStatus(appt.status)
+                          if (next) onUpdateStatus(appt.id, next)
+                        }}
+                      >
+                        {appt.status === "Menunggu" && (
+                          <>
+                            <Play className="w-3 h-3 mr-1" />
+                            Panggil
+                          </>
+                        )}
+                        {appt.status === "Dipanggil" && (
+                          <>
+                            <Stethoscope className="w-3 h-3 mr-1" />
+                            Periksa
+                          </>
+                        )}
+                        {appt.status === "Diperiksa" && (
+                          <>
+                            <CheckCircle2 className="w-3 h-3 mr-1" />
+                            Selesai
+                          </>
+                        )}
+                      </Button>
+                    )}
+                    {appt.status === "Menunggu" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onUpdateStatus(appt.id, "Batal")}
+                      >
+                        <XCircle className="w-3 h-3" />
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onEdit(appt)}
+                      className="gap-1"
+                    >
+                      <Edit className="w-3 h-3" />
+                      <span className="text-xs">Edit</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => onDelete(appt.id)}
+                      className="gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span className="text-xs">Hapus</span>
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}

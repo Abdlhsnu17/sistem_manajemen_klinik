@@ -1,0 +1,36 @@
+[
+  {
+    "id": "equip-1",
+    "code": "ALT001",
+    "name": "Stetoskop",
+    "category": "Diagnostik",
+    "brand": "Littmann",
+    "model": "Classic III",
+    "quantity": 5,
+    "condition": "Baik",
+    "location": "Ruang Periksa 1",
+    "purchaseDate": "2024-01-15",
+    "lastMaintenanceDate": "2025-06-01",
+    "nextMaintenanceDate": "2026-06-01",
+    "status": "Tersedia",
+    "createdAt": "2026-02-08T23:05:55.451Z",
+    "updatedAt": "2026-02-08T23:05:55.451Z"
+  },
+  {
+    "id": "equip-2",
+    "code": "ALT002",
+    "name": "Tensimeter Digital",
+    "category": "Diagnostik",
+    "brand": "Omron",
+    "model": "HEM-7156",
+    "quantity": 3,
+    "condition": "Baik",
+    "location": "Ruang Periksa 1",
+    "purchaseDate": "2024-03-20",
+    "lastMaintenanceDate": "2025-03-20",
+    "nextMaintenanceDate": "2026-03-20",
+    "status": "Tersedia",
+    "createdAt": "2026-02-08T23:05:55.451Z",
+    "updatedAt": "2026-02-08T23:05:55.451Z"
+  }
+]

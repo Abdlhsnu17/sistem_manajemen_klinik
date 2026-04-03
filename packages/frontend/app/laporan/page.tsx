@@ -1,0 +1,215 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { getFinancialReport, getMorbidityReport, getVisitReport } from "@/lib/clinic-utils"
+import type { FinancialSummary, MorbidityEntry, VisitCounts } from "@/lib/api-client"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+
+export default function LaporanPage() {
+  const [morbidity, setMorbidity] = useState<MorbidityEntry[]>([])
+  const [visitCounts, setVisitCounts] = useState<VisitCounts | null>(null)
+  const [financial, setFinancial] = useState<FinancialSummary | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [morbidityData, visits, finance] = await Promise.all([
+          getMorbidityReport(),
+          getVisitReport(),
+          getFinancialReport(),
+        ])
+        setMorbidity(morbidityData)
+        setVisitCounts(visits)
+        setFinancial(finance)
+        setLoadError(null)
+      } catch (error) {
+        console.error("Gagal memuat laporan", error)
+        const message = error instanceof Error ? error.message : "Gagal memuat laporan"
+        setLoadError(message)
+      }
+    }
+    void load()
+  }, [])
+
+  return (
+    <div className="space-y-6">
+      {loadError && (
+        <Alert variant="destructive">
+          <AlertTitle>Gagal memuat laporan</AlertTitle>
+          <AlertDescription>{loadError}</AlertDescription>
+        </Alert>
+      )}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Pasien Hari Ini</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">{visitCounts?.daily ?? "-"}</p>
+            <CardDescription>Harian</CardDescription>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Pasien Bulanan</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">{visitCounts?.monthly ?? "-"}</p>
+            <CardDescription>Sejak awal bulan</CardDescription>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Pendapatan Tahun Ini</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">
+              Rp {(financial?.totalRevenue ?? 0).toLocaleString("id-ID")}
+            </p>
+            <CardDescription>Termasuk klaim & tunai</CardDescription>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Top Morbiditas</CardTitle>
+          <CardDescription>10 penyakit terbanyak berdasarkan rekam medis</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Penyakit</TableHead>
+                  <TableHead className="text-right">Jumlah</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {morbidity.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={2} className="text-center py-8">
+                      Data belum tersedia
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  morbidity.map((item) => (
+                    <TableRow key={item.diagnosis}>
+                      <TableCell>{item.diagnosis}</TableCell>
+                      <TableCell className="text-right">{item.occurrences}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Rekap Kunjungan</CardTitle>
+            <CardDescription>Tren 6 bulan terakhir</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2">
+              {visitCounts ? (
+                visitCounts.monthlyTrend.map((entry) => (
+                  <li key={entry.label} className="flex justify-between">
+                    <span>{entry.label}</span>
+                    <span className="font-semibold">{entry.count}</span>
+                  </li>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">Belum ada data</p>
+              )}
+            </ul>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Performa Dokter</CardTitle>
+            <CardDescription>Perhitungan pendapatan</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Dokter</TableHead>
+                    <TableHead className="text-right">Pendapatan</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                {financial?.byDoctor?.length ? (
+                  financial.byDoctor.map((entry) => (
+                    <TableRow key={entry.doctorId}>
+                      <TableCell>{entry.doctorName}</TableCell>
+                      <TableCell className="text-right">
+                        Rp {entry.revenue.toLocaleString("id-ID")}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={2} className="text-center py-4">
+                      Data tidak tersedia
+                    </TableCell>
+                  </TableRow>
+                )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Metode Pembayaran</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Metode</TableHead>
+                  <TableHead className="text-right">Pendapatan</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {financial?.byMethod?.length ? (
+                  financial.byMethod.map((entry) => (
+                    <TableRow key={entry.method}>
+                      <TableCell>{entry.method}</TableCell>
+                      <TableCell className="text-right">
+                        Rp {entry.revenue.toLocaleString("id-ID")}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={2} className="text-center py-4">
+                      Belum ada data keuangan
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

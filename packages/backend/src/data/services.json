@@ -1,0 +1,29 @@
+[
+  {
+    "id": "service-1",
+    "name": "Konsultasi Umum",
+    "category": "Konsultasi",
+    "price": 75000,
+    "duration": 15,
+    "description": "Konsultasi dengan dokter umum",
+    "status": "Aktif"
+  },
+  {
+    "id": "service-2",
+    "name": "Pemeriksaan Darah Lengkap",
+    "category": "Laboratorium",
+    "price": 250000,
+    "duration": 30,
+    "description": "Pemeriksaan darah lengkap termasuk hemoglobin, leukosit, trombosit",
+    "status": "Aktif"
+  },
+  {
+    "id": "service-3",
+    "name": "Suntik Vitamin",
+    "category": "Tindakan",
+    "price": 100000,
+    "duration": 15,
+    "description": "Injeksi vitamin untuk meningkatkan daya tahan tubuh",
+    "status": "Aktif"
+  }
+]

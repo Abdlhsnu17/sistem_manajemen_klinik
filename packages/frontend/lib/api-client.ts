@@ -1,0 +1,559 @@
+// API Client untuk komunikasi dengan backend
+import { buildApiBaseUrl } from "./api-base"
+import type {
+    Appointment,
+    Bed,
+    ClinicSetting,
+    Doctor,
+    DoctorVisitNote,
+    DocumentCategory,
+    DocumentUpload,
+    InpatientAdmission,
+    InsuranceBridgeMember,
+    InsuranceProfile,
+    LabResult,
+    MedicalEquipment,
+    MedicalRecord,
+    Medicine,
+    Patient,
+    PatientNotification,
+    PaymentRecord,
+    PharmacyRequest,
+    SatisfactionSurvey,
+    Service,
+} from "./auth-types"
+
+type CollectionType = "patients" | "doctors" | "services" | "appointments" | "medical-records" | "medicines" | "medical-equipments" | "lab-results" | "payments"
+
+const API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
+
+type RequestBody = Record<string, unknown> | unknown[]
+type RequestOptions = Omit<RequestInit, "body"> & {
+  body?: BodyInit | RequestBody | null
+}
+
+function shouldSerializeBody(body: RequestOptions["body"]): body is RequestBody {
+  if (body == null) return false
+  if (typeof body === "string") return false
+  if (body instanceof FormData) return false
+  if (body instanceof URLSearchParams) return false
+  if (body instanceof Blob) return false
+  if (body instanceof ArrayBuffer) return false
+  if (ArrayBuffer.isView(body)) return false
+  return true
+}
+
+class ApiClient {
+  private async request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+    const headers = {
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+    }
+
+    const body = shouldSerializeBody(init.body) ? JSON.stringify(init.body) : init.body
+
+    let response: Response
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        ...init,
+        headers,
+        body,
+      })
+    } catch (error) {
+      throw new Error("Tidak dapat terhubung ke server. Periksa kembali koneksi backend.")
+    }
+
+    // Handle 204 No Content response
+    if (response.status === 204) {
+      return null as T
+    }
+
+    const contentType = response.headers.get("content-type") ?? ""
+    const isJson = contentType.includes("application/json")
+    const payload = isJson ? await response.json() : null
+
+    if (!response.ok) {
+      const message = payload?.message || "Permintaan gagal. Coba lagi."
+      throw new Error(message)
+    }
+
+    return payload as T
+  }
+
+  // Patients
+  async getPatients(): Promise<Patient[]> {
+    return this.request("/patients")
+  }
+
+  async getPatient(id: string): Promise<Patient> {
+    return this.request(`/patients/${id}`)
+  }
+
+  async createPatient(patient: Omit<Patient, "id" | "createdAt" | "updatedAt">): Promise<Patient> {
+    return this.request("/patients", {
+      method: "POST",
+      body: patient,
+    })
+  }
+
+  async updatePatient(id: string, patient: Partial<Patient>): Promise<Patient> {
+    return this.request(`/patients/${id}`, {
+      method: "PUT",
+      body: patient,
+    })
+  }
+
+  async deletePatient(id: string): Promise<void> {
+    return this.request(`/patients/${id}`, { method: "DELETE" })
+  }
+
+  // Doctors
+  async getDoctors(): Promise<Doctor[]> {
+    return this.request("/doctors")
+  }
+
+  async getDoctor(id: string): Promise<Doctor> {
+    return this.request(`/doctors/${id}`)
+  }
+
+  async createDoctor(doctor: Omit<Doctor, "id" | "createdAt">): Promise<Doctor> {
+    return this.request("/doctors", {
+      method: "POST",
+      body: doctor,
+    })
+  }
+
+  async updateDoctor(id: string, doctor: Partial<Doctor>): Promise<Doctor> {
+    return this.request(`/doctors/${id}`, {
+      method: "PUT",
+      body: doctor,
+    })
+  }
+
+  async deleteDoctor(id: string): Promise<void> {
+    return this.request(`/doctors/${id}`, { method: "DELETE" })
+  }
+
+  // Services
+  async getServices(): Promise<Service[]> {
+    return this.request("/services")
+  }
+
+  async getService(id: string): Promise<Service> {
+    return this.request(`/services/${id}`)
+  }
+
+  async createService(service: Omit<Service, "id">): Promise<Service> {
+    return this.request("/services", {
+      method: "POST",
+      body: service,
+    })
+  }
+
+  async updateService(id: string, service: Partial<Service>): Promise<Service> {
+    return this.request(`/services/${id}`, {
+      method: "PUT",
+      body: service,
+    })
+  }
+
+  async deleteService(id: string): Promise<void> {
+    return this.request(`/services/${id}`, { method: "DELETE" })
+  }
+
+  async getClinicSettings(): Promise<ClinicSetting[]> {
+    return this.request("/clinic-settings")
+  }
+
+  async updateClinicSetting(id: string, payload: Partial<ClinicSetting>): Promise<ClinicSetting> {
+    return this.request(`/clinic-settings/${id}`, {
+      method: "PUT",
+      body: payload,
+    })
+  }
+
+  // Appointments
+  async getAppointments(): Promise<Appointment[]> {
+    return this.request("/appointments")
+  }
+
+  async getAppointment(id: string): Promise<Appointment> {
+    return this.request(`/appointments/${id}`)
+  }
+
+  async createAppointment(appointment: Omit<Appointment, "id" | "createdAt">): Promise<Appointment> {
+    return this.request("/appointments", {
+      method: "POST",
+      body: appointment,
+    })
+  }
+
+  async updateAppointment(id: string, appointment: Partial<Appointment>): Promise<Appointment> {
+    return this.request(`/appointments/${id}`, {
+      method: "PUT",
+      body: appointment,
+    })
+  }
+
+  async deleteAppointment(id: string): Promise<void> {
+    return this.request(`/appointments/${id}`, { method: "DELETE" })
+  }
+
+  // Medical Records
+  async getMedicalRecords(): Promise<MedicalRecord[]> {
+    return this.request("/medical-records")
+  }
+
+  async getMedicalRecord(id: string): Promise<MedicalRecord> {
+    return this.request(`/medical-records/${id}`)
+  }
+
+  async createMedicalRecord(record: Omit<MedicalRecord, "id" | "createdAt" | "updatedAt">): Promise<MedicalRecord> {
+    return this.request("/medical-records", {
+      method: "POST",
+      body: record,
+    })
+  }
+
+  async updateMedicalRecord(id: string, record: Partial<MedicalRecord>): Promise<MedicalRecord> {
+    return this.request(`/medical-records/${id}`, {
+      method: "PUT",
+      body: record,
+    })
+  }
+
+  async deleteMedicalRecord(id: string): Promise<void> {
+    return this.request(`/medical-records/${id}`, { method: "DELETE" })
+  }
+
+  // Lab Results
+  async getLabResults(): Promise<LabResult[]> {
+    return this.request("/lab-results")
+  }
+
+  async getLabResult(id: string): Promise<LabResult> {
+    return this.request(`/lab-results/${id}`)
+  }
+
+  async getDocuments(category?: DocumentCategory): Promise<DocumentUpload[]> {
+    const query = category ? `?category=${encodeURIComponent(category)}` : ""
+    return this.request(`/documents${query}`)
+  }
+
+  async uploadDocument(formData: FormData): Promise<DocumentUpload> {
+    let response: Response
+    try {
+      response = await fetch(`${API_BASE}/documents`, {
+        method: "POST",
+        body: formData,
+      })
+    } catch (error) {
+      throw new Error("Tidak dapat terhubung ke server. Periksa kembali koneksi backend.")
+    }
+
+    const contentType = response.headers.get("content-type") ?? ""
+    const isJson = contentType.includes("application/json")
+    const payload = isJson ? await response.json() : null
+
+    if (!response.ok) {
+      const message = payload?.message || "Unggahan gagal. Coba lagi."
+      throw new Error(message)
+    }
+
+    return payload as DocumentUpload
+  }
+
+  async deleteDocument(id: string): Promise<void> {
+    return this.request(`/documents/${id}`, { method: "DELETE" })
+  }
+
+  async createLabResult(result: Omit<LabResult, "id" | "createdAt" | "updatedAt">): Promise<LabResult> {
+    return this.request("/lab-results", {
+      method: "POST",
+      body: result,
+    })
+  }
+
+  async updateLabResult(id: string, result: Partial<LabResult>): Promise<LabResult> {
+    return this.request(`/lab-results/${id}`, {
+      method: "PUT",
+      body: result,
+    })
+  }
+
+  async deleteLabResult(id: string): Promise<void> {
+    return this.request(`/lab-results/${id}`, { method: "DELETE" })
+  }
+
+  // Medicines
+  async getMedicines(): Promise<Medicine[]> {
+    return this.request("/medicines")
+  }
+
+  async getMedicine(id: string): Promise<Medicine> {
+    return this.request(`/medicines/${id}`)
+  }
+
+  async createMedicine(medicine: Omit<Medicine, "id" | "createdAt" | "updatedAt">): Promise<Medicine> {
+    return this.request("/medicines", {
+      method: "POST",
+      body: medicine,
+    })
+  }
+
+  async updateMedicine(id: string, medicine: Partial<Medicine>): Promise<Medicine> {
+    return this.request(`/medicines/${id}`, {
+      method: "PUT",
+      body: medicine,
+    })
+  }
+
+  async deleteMedicine(id: string): Promise<void> {
+    return this.request(`/medicines/${id}`, { method: "DELETE" })
+  }
+
+  // Medical Equipments
+  async getMedicalEquipments(): Promise<MedicalEquipment[]> {
+    return this.request("/medical-equipments")
+  }
+
+  async getMedicalEquipment(id: string): Promise<MedicalEquipment> {
+    return this.request(`/medical-equipments/${id}`)
+  }
+
+  async createMedicalEquipment(equipment: Omit<MedicalEquipment, "id" | "createdAt" | "updatedAt">): Promise<MedicalEquipment> {
+    return this.request("/medical-equipments", {
+      method: "POST",
+      body: equipment,
+    })
+  }
+
+  async updateMedicalEquipment(id: string, equipment: Partial<MedicalEquipment>): Promise<MedicalEquipment> {
+    return this.request(`/medical-equipments/${id}`, {
+      method: "PUT",
+      body: equipment,
+    })
+  }
+
+  async deleteMedicalEquipment(id: string): Promise<void> {
+    return this.request(`/medical-equipments/${id}`, { method: "DELETE" })
+  }
+
+  // Payments
+  async getPayments(): Promise<PaymentRecord[]> {
+    return this.request("/payments")
+  }
+
+  async getPayment(id: string): Promise<PaymentRecord> {
+    return this.request(`/payments/${id}`)
+  }
+
+  async createPayment(payment: Omit<PaymentRecord, "id" | "createdAt">): Promise<PaymentRecord> {
+    return this.request("/payments", {
+      method: "POST",
+      body: payment,
+    })
+  }
+
+  async updatePayment(id: string, payment: Partial<PaymentRecord>): Promise<PaymentRecord> {
+    return this.request(`/payments/${id}`, {
+      method: "PUT",
+      body: payment,
+    })
+  }
+
+  async deletePayment(id: string): Promise<void> {
+    return this.request(`/payments/${id}`, { method: "DELETE" })
+  }
+
+  // Pharmacy requests
+  async getPharmacyRequests(): Promise<PharmacyRequest[]> {
+    return this.request("/pharmacy-requests")
+  }
+
+  async updatePharmacyRequest(id: string, payload: Partial<PharmacyRequest>): Promise<PharmacyRequest> {
+    return this.request(`/pharmacy-requests/${id}`, {
+      method: "PUT",
+      body: payload,
+    })
+  }
+
+  async deletePharmacyRequest(id: string): Promise<void> {
+    return this.request(`/pharmacy-requests/${id}`, { method: "DELETE" })
+  }
+
+  // Reporting
+  async getReportsMorbidity(): Promise<MorbidityEntry[]> {
+    return this.request("/reports/morbiditas")
+  }
+
+  async getReportsVisits(): Promise<VisitCounts> {
+    return this.request("/reports/kunjungan")
+  }
+
+  async getReportsFinancials(): Promise<FinancialSummary> {
+    return this.request("/reports/keuangan")
+  }
+
+  // Insurance
+  async getInsuranceProfiles(): Promise<InsuranceProfile[]> {
+    return this.request("/insurance/profiles")
+  }
+
+  async createInsuranceProfile(profile: Partial<InsuranceProfile>): Promise<InsuranceProfile> {
+    return this.request("/insurance/profiles", {
+      method: "POST",
+      body: profile,
+    })
+  }
+
+  async updateInsuranceProfile(id: string, profile: Partial<InsuranceProfile>): Promise<InsuranceProfile> {
+    return this.request(`/insurance/profiles/${id}`, {
+      method: "PUT",
+      body: profile,
+    })
+  }
+
+  async getInsuranceBridgeMembers(): Promise<InsuranceBridgeMember[]> {
+    return this.request("/insurance/bridge/members")
+  }
+
+  async verifyBpjs(memberNumber: string): Promise<InsuranceVerificationResult> {
+    return this.request("/insurance/bridge/bpjs", {
+      method: "POST",
+      body: { participantNumber: memberNumber },
+    })
+  }
+
+  // Hospital
+  async getBeds(): Promise<Bed[]> {
+    return this.request("/hospital/beds")
+  }
+
+  async updateBed(id: string, payload: Partial<Bed>): Promise<Bed> {
+    return this.request(`/hospital/beds/${id}`, {
+      method: "PUT",
+      body: payload,
+    })
+  }
+
+  async getAdmissions(): Promise<InpatientAdmission[]> {
+    return this.request("/hospital/admissions")
+  }
+
+  async createAdmission(admission: Partial<InpatientAdmission>): Promise<InpatientAdmission> {
+    return this.request("/hospital/admissions", {
+      method: "POST",
+      body: admission,
+    })
+  }
+
+  async updateAdmission(
+    id: string,
+    admission: Partial<InpatientAdmission>
+  ): Promise<{ admission: InpatientAdmission; bed?: Bed | null }> {
+    return this.request(`/hospital/admissions/${id}`, {
+      method: "PUT",
+      body: admission,
+    })
+  }
+
+  async deleteAdmission(id: string): Promise<boolean> {
+    await this.request(`/hospital/admissions/${id}`, {
+      method: "DELETE",
+    })
+    return true
+  }
+
+  async dischargeAdmission(
+    id: string
+  ): Promise<{ admission: InpatientAdmission; bed?: Bed | null }> {
+    return this.request(`/hospital/admissions/${id}/discharge`, {
+      method: "PUT",
+    })
+  }
+
+  async getVisitNotes(): Promise<DoctorVisitNote[]> {
+    return this.request("/hospital/visits")
+  }
+
+  async createVisitNote(note: Partial<DoctorVisitNote>): Promise<DoctorVisitNote> {
+    return this.request("/hospital/visits", {
+      method: "POST",
+      body: note,
+    })
+  }
+
+  async updateVisitNote(id: string, note: Partial<DoctorVisitNote>): Promise<DoctorVisitNote> {
+    return this.request(`/hospital/visits/${id}`, {
+      method: "PUT",
+      body: note,
+    })
+  }
+
+  async deleteVisitNote(id: string): Promise<void> {
+    return this.request(`/hospital/visits/${id}`, {
+      method: "DELETE",
+    })
+  }
+
+  // Communications
+  async getPatientNotifications(): Promise<PatientNotification[]> {
+    return this.request("/patient-notifications")
+  }
+
+  async createPatientNotification(notification: Partial<PatientNotification>): Promise<PatientNotification> {
+    return this.request("/patient-notifications", {
+      method: "POST",
+      body: notification,
+    })
+  }
+
+  async updatePatientNotification(id: string, payload: Partial<PatientNotification>): Promise<PatientNotification> {
+    return this.request(`/patient-notifications/${id}`, {
+      method: "PUT",
+      body: payload,
+    })
+  }
+
+  async getSatisfactionSurveys(): Promise<SatisfactionSurvey[]> {
+    return this.request("/satisfaction-surveys")
+  }
+
+  async createSatisfactionSurvey(body: Partial<SatisfactionSurvey>): Promise<SatisfactionSurvey> {
+    return this.request("/satisfaction-surveys", {
+      method: "POST",
+      body,
+    })
+  }
+}
+
+export const apiClient = new ApiClient()
+
+export interface MorbidityEntry {
+  diagnosis: string
+  occurrences: number
+}
+
+export interface VisitCounts {
+  daily: number
+  monthly: number
+  yearly: number
+  monthlyTrend: { label: string; count: number }[]
+}
+
+export interface FinancialSummary {
+  totalRevenue: number
+  byDoctor: { doctorId: string; doctorName: string; revenue: number }[]
+  byService: { serviceId: string; serviceName: string; revenue: number }[]
+  byMethod: { method: string; revenue: number }[]
+}
+
+export interface InsuranceVerificationResult {
+  success: boolean
+  message?: string
+  status?: string
+  facility?: string
+  coverageLevel?: string
+  lastClaimDate?: string
+}

@@ -1,0 +1,23 @@
+[
+  {
+    "id": "appointment-1",
+    "patientId": "patient-1",
+    "patientName": "Rina Aditya",
+    "doctorId": "doctor-1",
+    "doctorName": "Dr. Ahmad Setiawan, Sp.PD",
+    "serviceId": "service-1",
+    "serviceName": "Konsultasi Umum",
+    "serviceIds": [
+      "service-1"
+    ],
+    "serviceNames": [
+      "Konsultasi Umum"
+    ],
+    "date": "2026-02-08",
+    "time": "09:00",
+    "status": "Menunggu",
+    "queueNumber": 1,
+    "notes": "Konsultasi keluhan demam ringan",
+    "createdAt": "2026-02-08T23:05:55.451Z"
+  }
+]

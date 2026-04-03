@@ -1,0 +1,50 @@
+[
+  {
+    "id": "phar-1",
+    "medicalRecordId": "record-1",
+    "patientId": "patient-1",
+    "patientName": "Rina Aditya",
+    "doctorId": "doctor-1",
+    "doctorName": "Dr. Ahmad Setiawan, Sp.PD",
+    "prescription": [
+      {
+        "medicineId": "med-1",
+        "medicineName": "Paracetamol 500mg",
+        "dosage": "1 tablet",
+        "frequency": "3x sehari",
+        "duration": "3 hari",
+        "quantity": 6
+      }
+    ],
+    "status": "dispensed",
+    "requestedAt": "2026-02-14T09:42:26.020Z",
+    "updatedAt": "2026-02-14T10:25:18.428Z",
+    "verificationNotes": "Verifikasi aturan pakai dan etiket",
+    "dispensingNotes": "Obat diserahkan ke pasien"
+  },
+  {
+    "medicalRecordId": "3e7814f1-6f78-4357-8c69-8c32332fb4bf",
+    "patientId": "patient-2",
+    "patientName": "Agus Pratama",
+    "doctorId": "doctor-1",
+    "doctorName": "Dr. Ahmad Setiawan, Sp.PD",
+    "prescription": [
+      {
+        "medicineId": "med-1",
+        "medicineName": "Paracetamol 500mg",
+        "dosage": "dosis 500",
+        "frequency": "3x sehari",
+        "duration": "3 hari",
+        "quantity": 1,
+        "notes": ""
+      }
+    ],
+    "status": "dispensed",
+    "requestedAt": "2026-02-15T11:55:21.088Z",
+    "updatedAt": "2026-02-15T12:57:04.827Z",
+    "id": "a1382749-758d-4445-826a-818a9c3be105",
+    "createdAt": "2026-02-15T11:55:21.088Z",
+    "verificationNotes": "Verifikasi aturan pakai dan etiket",
+    "dispensingNotes": "Obat diserahkan ke pasien"
+  }
+]

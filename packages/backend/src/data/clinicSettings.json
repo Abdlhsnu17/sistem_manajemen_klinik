@@ -1,0 +1,13 @@
+[
+  {
+    "id": "clinic-settings-default",
+    "name": "Klinik Abdi Care",
+    "address": "Jl. Kesehatan No. 123, Rt 003 Rw 010 Kel. Ujung Senin, Kec. Kramat Singkong Kota., Jakarta Selatan",
+    "phone": "021-12345678",
+    "email": "abdicare@kliniksehat.com",
+    "operationalHours": "Senin - Minggu 06:00 - 24:00",
+    "description": "Klinik kesehatan terpercaya dengan layanan profesional dan peralatan modern.",
+    "createdAt": "2026-02-14T00:00:00.000Z",
+    "updatedAt": "2026-02-15T18:00:58.383Z"
+  }
+]

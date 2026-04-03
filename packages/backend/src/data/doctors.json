@@ -1,0 +1,54 @@
+[
+  {
+    "id": "doctor-1",
+    "name": "Dr. Ahmad Setiawan, Sp.PD",
+    "specialization": "Penyakit Dalam",
+    "phone": "081234567890",
+    "email": "dr.ahmad@kliniksehat.com",
+    "schedules": [
+      {
+        "day": "Senin",
+        "startTime": "08:00",
+        "endTime": "12:00"
+      },
+      {
+        "day": "Rabu",
+        "startTime": "08:00",
+        "endTime": "12:00"
+      },
+      {
+        "day": "Jumat",
+        "startTime": "08:00",
+        "endTime": "12:00"
+      }
+    ],
+    "status": "Aktif",
+    "createdAt": "2026-02-08T23:05:55.451Z"
+  },
+  {
+    "id": "doctor-2",
+    "name": "Dr. Dewi Kartika, Sp.A",
+    "specialization": "Anak",
+    "phone": "081234567891",
+    "email": "dr.dewi@kliniksehat.com",
+    "schedules": [
+      {
+        "day": "Selasa",
+        "startTime": "09:00",
+        "endTime": "14:00"
+      },
+      {
+        "day": "Kamis",
+        "startTime": "09:00",
+        "endTime": "14:00"
+      },
+      {
+        "day": "Sabtu",
+        "startTime": "09:00",
+        "endTime": "12:00"
+      }
+    ],
+    "status": "Aktif",
+    "createdAt": "2026-02-08T23:05:55.451Z"
+  }
+]

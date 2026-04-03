@@ -1,0 +1,21 @@
+[
+  {
+    "id": "payment-1",
+    "medicalRecordId": "record-1",
+    "patientId": "patient-1",
+    "amount": 125000,
+    "method": "tunai",
+    "notes": "Pembayaran di loket",
+    "createdAt": "2026-02-08T23:05:55.451Z",
+    "paidAt": "2026-02-08T23:05:55.451Z"
+  },
+  {
+    "id": "payment-1771156550168",
+    "medicalRecordId": "3e7814f1-6f78-4357-8c69-8c32332fb4bf",
+    "patientId": "patient-2",
+    "amount": 430000,
+    "method": "tunai",
+    "createdAt": "2026-02-15T11:55:50.168Z",
+    "paidAt": "2026-02-15T11:55:50.168Z"
+  }
+]

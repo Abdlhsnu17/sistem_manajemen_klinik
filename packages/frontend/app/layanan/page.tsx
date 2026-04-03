@@ -1,0 +1,482 @@
+"use client"
+
+import React from "react"
+
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Search,
+  Plus,
+  Edit,
+  Trash2,
+  ClipboardList,
+  Clock,
+  Banknote,
+} from "lucide-react"
+import { getCurrentUser } from "@/lib/auth-utils"
+import { createService, deleteService, updateService, formatCurrency } from "@/lib/clinic-utils"
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data"
+import type { Service } from "@/lib/auth-types"
+
+const CATEGORIES: Service["category"][] = ["Konsultasi", "Pemeriksaan", "Tindakan", "Laboratorium"]
+
+export default function LayananPage() {
+  const router = useRouter()
+  const {
+    data: services,
+    loading,
+    error,
+    refetch: refetchServices,
+  } = useClinicData<Service>("services")
+  const [searchTerm, setSearchTerm] = useState("")
+  const [filterCategory, setFilterCategory] = useState<string>("all")
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [editingService, setEditingService] = useState<Service | null>(null)
+  const [formData, setFormData] = useState<Partial<Service>>({
+    name: "",
+    category: "Konsultasi",
+    price: 0,
+    duration: 15,
+    description: "",
+    status: "Aktif",
+  })
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    const user = getCurrentUser()
+    if (!user) {
+      router.push("/login")
+    }
+  }, [router])
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsSubmitting(true)
+
+    const payload = {
+      name: formData.name || "",
+      category: (formData.category as Service["category"]) || "Konsultasi",
+      price: formData.price ?? 0,
+      duration: formData.duration ?? 15,
+      description: formData.description || "",
+      status: (formData.status as "Aktif" | "Tidak Aktif") || "Aktif",
+    }
+
+    try {
+      if (editingService) {
+        await updateService(editingService.id, payload)
+      } else {
+        await createService(payload)
+      }
+
+      await refetchServices()
+      resetForm()
+    } catch (error) {
+      console.error("Error saving service:", error)
+      alert(`Error: ${error instanceof Error ? error.message : "Unknown error"}`)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const resetForm = () => {
+    setFormData({
+      name: "",
+      category: "Konsultasi",
+      price: 0,
+      duration: 15,
+      description: "",
+      status: "Aktif",
+    })
+    setEditingService(null)
+    setIsDialogOpen(false)
+  }
+
+  const handleEdit = (service: Service) => {
+    setEditingService(service)
+    setFormData(service)
+    setIsDialogOpen(true)
+  }
+
+  const handleDelete = async (id: string) => {
+    if (confirm("Apakah Anda yakin ingin menghapus layanan ini?")) {
+      try {
+        await deleteService(id)
+        await refetchServices()
+      } catch (error) {
+        console.error("Error deleting service:", error)
+        alert(`Error: ${error instanceof Error ? error.message : "Unknown error"}`)
+      }
+    }
+  }
+
+  const filteredServices = services.filter((s) => {
+    const matchesSearch =
+      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      s.description.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesCategory = filterCategory === "all" || s.category === filterCategory
+    return matchesSearch && matchesCategory
+  })
+
+  if (loading) return <DataLoading />
+  if (error) return <DataError error={error} onRetry={refetchServices} />
+
+  const categoryBadgeClass = "bg-primary/10 text-primary"
+
+  return (
+    <div className="p-6 md:p-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Layanan Klinik</h1>
+          <p className="text-muted-foreground text-sm">
+            Kelola layanan dan tarif klinik
+          </p>
+        </div>
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogTrigger asChild>
+            <Button onClick={() => resetForm()}>
+              <Plus className="w-4 h-4 mr-2" />
+              Tambah Layanan
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>
+                {editingService ? "Edit Layanan" : "Tambah Layanan Baru"}
+              </DialogTitle>
+              <DialogDescription>
+                {editingService
+                  ? "Perbarui informasi layanan"
+                  : "Isi formulir untuk menambahkan layanan baru"}
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">Nama Layanan *</Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Kategori *</Label>
+                  <Select
+                    value={formData.category}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, category: value as Service["category"] })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORIES.map((cat) => (
+                        <SelectItem key={cat} value={cat}>
+                          {cat}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Status</Label>
+                  <Select
+                    value={formData.status}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, status: value as "Aktif" | "Tidak Aktif" })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Aktif">Aktif</SelectItem>
+                      <SelectItem value="Tidak Aktif">Tidak Aktif</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="price">Tarif (Rp) *</Label>
+                  <Input
+                    id="price"
+                    type="number"
+                    min={0}
+                    value={formData.price}
+                    onChange={(e) =>
+                      setFormData({ ...formData, price: parseInt(e.target.value) || 0 })
+                    }
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="duration">Durasi (menit) *</Label>
+                  <Input
+                    id="duration"
+                    type="number"
+                    min={5}
+                    value={formData.duration}
+                    onChange={(e) =>
+                      setFormData({ ...formData, duration: parseInt(e.target.value) || 15 })
+                    }
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="description">Deskripsi</Label>
+                <Textarea
+                  id="description"
+                  value={formData.description}
+                  onChange={(e) =>
+                    setFormData({ ...formData, description: e.target.value })
+                  }
+                  placeholder="Deskripsi layanan (opsional)"
+                />
+              </div>
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={resetForm}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={!formData.name || isSubmitting}>
+                  {isSubmitting
+                    ? editingService
+                      ? "Menyimpan..."
+                      : "Menambahkan..."
+                    : editingService
+                      ? "Simpan Perubahan"
+                      : "Tambah Layanan"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Total Layanan
+            </CardTitle>
+            <ClipboardList className="w-4 h-4 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{services.length}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Layanan Aktif
+            </CardTitle>
+            <ClipboardList className="w-4 h-4 text-chart-2" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {services.filter((s) => s.status === "Aktif").length}
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Rata-rata Tarif
+            </CardTitle>
+            <Banknote className="w-4 h-4 text-chart-4" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-xl font-bold">
+              {formatCurrency(
+                services.length > 0
+                  ? Math.round(services.reduce((sum, s) => sum + s.price, 0) / services.length)
+                  : 0
+              )}
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Rata-rata Durasi
+            </CardTitle>
+            <Clock className="w-4 h-4 text-chart-3" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {services.length > 0
+                ? Math.round(services.reduce((sum, s) => sum + s.duration, 0) / services.length)
+                : 0}{" "}
+              <span className="text-sm font-normal text-muted-foreground">menit</span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Search and Filter */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col md:flex-row md:items-center gap-4">
+            <div className="flex-1">
+              <CardTitle className="text-base">Daftar Layanan</CardTitle>
+              <CardDescription>
+                Cari berdasarkan nama atau deskripsi
+              </CardDescription>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Select value={filterCategory} onValueChange={setFilterCategory}>
+                <SelectTrigger className="w-full sm:w-40">
+                  <SelectValue placeholder="Kategori" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua Kategori</SelectItem>
+                  {CATEGORIES.map((cat) => (
+                    <SelectItem key={cat} value={cat}>
+                      {cat}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="relative w-full sm:w-60">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  placeholder="Cari layanan..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-md border overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nama Layanan</TableHead>
+                  <TableHead>Kategori</TableHead>
+                  <TableHead className="hidden md:table-cell">Tarif</TableHead>
+                  <TableHead className="hidden md:table-cell">Durasi</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredServices.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                      {searchTerm || filterCategory !== "all"
+                        ? "Tidak ada layanan yang sesuai dengan filter"
+                        : "Belum ada data layanan"}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredServices.map((service) => (
+                    <TableRow key={service.id}>
+                      <TableCell>
+                        <div>
+                          <p className="font-medium">{service.name}</p>
+                          {service.description && (
+                            <p className="text-xs text-muted-foreground line-clamp-1">
+                              {service.description}
+                            </p>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={categoryBadgeClass}>
+                          {service.category}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell font-medium">
+                        {formatCurrency(service.price)}
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <div className="flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {service.duration} menit
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          className={
+                            service.status === "Aktif"
+                              ? "bg-chart-2 text-foreground"
+                              : "bg-muted text-muted-foreground"
+                          }
+                        >
+                          {service.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEdit(service)}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(service.id)}
+                          >
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

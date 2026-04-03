@@ -1,0 +1,18 @@
+[
+  {
+    "patientId": "ad4aae67-c616-453b-8dee-217568dc6a38",
+    "patientName": "Dell",
+    "bedId": "bed-1",
+    "ward": "Kamar 1 - Ward A",
+    "attendingDoctorName": "Dr Susan Sp.PD",
+    "attendingDoctorId": "",
+    "notes": "",
+    "status": "discharged",
+    "bedNumber": "A201",
+    "admittedAt": "2026-02-15T18:44:32.148Z",
+    "updatedAt": "2026-02-15T18:46:11.612Z",
+    "id": "a24a9d87-b866-4017-a1c6-b7968ef7a825",
+    "createdAt": "2026-02-15T18:44:32.152Z",
+    "dischargedAt": "2026-02-15T18:46:11.612Z"
+  }
+]
