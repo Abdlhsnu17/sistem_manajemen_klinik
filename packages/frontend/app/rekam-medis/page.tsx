@@ -567,7 +567,7 @@ export default function RekamMedisPage() {
 
               {selectedAppointment && (
                 <Tabs defaultValue="info" className="w-full">
-                  <TabsList className="grid w-full grid-cols-4">
+                  <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
                     <TabsTrigger value="info">Info & Diagnosis</TabsTrigger>
                     <TabsTrigger value="vitals">Vital Signs</TabsTrigger>
                     <TabsTrigger value="prescription">Resep Obat</TabsTrigger>

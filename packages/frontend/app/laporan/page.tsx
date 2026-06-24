@@ -10,9 +10,38 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Button } from "@/components/ui/button"
+import { Download } from "lucide-react"
 import { getFinancialReport, getMorbidityReport, getVisitReport } from "@/lib/clinic-utils"
 import type { FinancialSummary, MorbidityEntry, VisitCounts } from "@/lib/api-client"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { buildApiBaseUrl } from "@/lib/api-base"
+import { downloadWithAuth } from "@/lib/download-with-auth"
+import { useToast } from "@/hooks/use-toast"
+
+const API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
+
+function DownloadPdfButton({ href, filename, label }: { href: string; filename: string; label: string }) {
+  const { toast } = useToast()
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() =>
+        downloadWithAuth(href, filename).catch((error) =>
+          toast({
+            title: "Gagal mengunduh PDF",
+            description: error instanceof Error ? error.message : undefined,
+            variant: "destructive",
+          })
+        )
+      }
+    >
+      <Download className="h-4 w-4 mr-2" />
+      {label}
+    </Button>
+  )
+}
 
 export default function LaporanPage() {
   const [morbidity, setMorbidity] = useState<MorbidityEntry[]>([])
@@ -82,9 +111,16 @@ export default function LaporanPage() {
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Top Morbiditas</CardTitle>
-          <CardDescription>10 penyakit terbanyak berdasarkan rekam medis</CardDescription>
+        <CardHeader className="flex flex-row items-start justify-between gap-4">
+          <div>
+            <CardTitle>Top Morbiditas</CardTitle>
+            <CardDescription>10 penyakit terbanyak berdasarkan rekam medis</CardDescription>
+          </div>
+          <DownloadPdfButton
+            href={`${API_BASE}/reports/morbiditas/pdf`}
+            filename="laporan-morbiditas.pdf"
+            label="Unduh PDF"
+          />
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -118,9 +154,16 @@ export default function LaporanPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card>
-          <CardHeader>
-            <CardTitle>Rekap Kunjungan</CardTitle>
-            <CardDescription>Tren 6 bulan terakhir</CardDescription>
+          <CardHeader className="flex flex-row items-start justify-between gap-4">
+            <div>
+              <CardTitle>Rekap Kunjungan</CardTitle>
+              <CardDescription>Tren 6 bulan terakhir</CardDescription>
+            </div>
+            <DownloadPdfButton
+              href={`${API_BASE}/reports/kunjungan/pdf`}
+              filename="laporan-kunjungan.pdf"
+              label="Unduh PDF"
+            />
           </CardHeader>
           <CardContent>
             <ul className="space-y-2">
@@ -138,9 +181,16 @@ export default function LaporanPage() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader>
-            <CardTitle>Performa Dokter</CardTitle>
-            <CardDescription>Perhitungan pendapatan</CardDescription>
+          <CardHeader className="flex flex-row items-start justify-between gap-4">
+            <div>
+              <CardTitle>Performa Dokter</CardTitle>
+              <CardDescription>Perhitungan pendapatan</CardDescription>
+            </div>
+            <DownloadPdfButton
+              href={`${API_BASE}/reports/keuangan/pdf`}
+              filename="laporan-keuangan.pdf"
+              label="Unduh PDF"
+            />
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">

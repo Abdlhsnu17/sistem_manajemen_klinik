@@ -1,0 +1,59 @@
+import { body, type ValidationChain } from "express-validator"
+import type { CollectionName } from "../models/defaultData"
+
+export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationChain[]>> = {
+  users: [
+    body("username").isString().trim().notEmpty(),
+    body("password").isString().isLength({ min: 6 }),
+    body("name").isString().trim().notEmpty(),
+    body("email").isEmail(),
+    body("role").isString().trim().notEmpty(),
+  ],
+  patients: [
+    body("noRM").isString().trim().notEmpty(),
+    body("nik").isString().trim().notEmpty(),
+    body("name").isString().trim().notEmpty(),
+    body("birthDate").isString().notEmpty(),
+    body("gender").isIn(["Laki-laki", "Perempuan"]),
+    body("address").isString().trim().notEmpty(),
+    body("phone").isString().trim().notEmpty(),
+  ],
+  doctors: [
+    body("name").isString().trim().notEmpty(),
+    body("specialization").isString().trim().notEmpty(),
+    body("phone").isString().trim().notEmpty(),
+    body("email").isEmail(),
+  ],
+  appointments: [
+    body("patientId").isString().trim().notEmpty(),
+    body("doctorId").isString().trim().notEmpty(),
+    body("date").isString().notEmpty(),
+    body("time").isString().notEmpty(),
+  ],
+  medicalRecords: [
+    body("patientId").isString().trim().notEmpty(),
+    body("appointmentId").isString().trim().notEmpty(),
+    body("doctorId").isString().trim().notEmpty(),
+    body("diagnosis").isString().trim().notEmpty(),
+  ],
+  medicines: [
+    body("code").isString().trim().notEmpty(),
+    body("name").isString().trim().notEmpty(),
+    body("stock").isNumeric(),
+    body("price").isNumeric(),
+  ],
+  payments: [
+    body("medicalRecordId").isString().trim().notEmpty(),
+    body("patientId").isString().trim().notEmpty(),
+    body("amount").isNumeric(),
+    body("method").isString().trim().notEmpty(),
+  ],
+  beds: [
+    body("bedNumber").isString().trim().notEmpty(),
+    body("ward").isString().trim().notEmpty(),
+  ],
+  inpatientAdmissions: [
+    body("patientId").isString().trim().notEmpty(),
+    body("bedId").isString().trim().notEmpty(),
+  ],
+}

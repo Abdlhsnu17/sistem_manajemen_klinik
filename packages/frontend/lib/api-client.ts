@@ -1,5 +1,6 @@
 // API Client untuk komunikasi dengan backend
 import { buildApiBaseUrl } from "./api-base"
+import { getAuthToken, logout } from "./auth-utils"
 import type {
     Appointment,
     Bed,
@@ -45,8 +46,10 @@ function shouldSerializeBody(body: RequestOptions["body"]): body is RequestBody 
 
 class ApiClient {
   private async request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+    const token = getAuthToken()
     const headers = {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers ?? {}),
     }
 
@@ -73,6 +76,10 @@ class ApiClient {
     const payload = isJson ? await response.json() : null
 
     if (!response.ok) {
+      if (response.status === 401) {
+        logout()
+        if (typeof window !== "undefined") window.location.href = "/login"
+      }
       const message = payload?.message || "Permintaan gagal. Coba lagi."
       throw new Error(message)
     }
@@ -241,10 +248,12 @@ class ApiClient {
   }
 
   async uploadDocument(formData: FormData): Promise<DocumentUpload> {
+    const token = getAuthToken()
     let response: Response
     try {
       response = await fetch(`${API_BASE}/documents`, {
         method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body: formData,
       })
     } catch (error) {

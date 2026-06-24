@@ -218,7 +218,7 @@ export default function Header({
   const notificationCount = visibleNotifications.length
 
   return (
-    <header className="sticky top-4 z-30 flex w-full flex-wrap items-center justify-between gap-4 rounded-[2rem] border border-border/30 bg-background/70 px-4 py-3 shadow-[0_20px_60px_rgba(15,23,42,0.25)] backdrop-blur-xl backdrop-saturate-150 md:top-6">
+    <header className="sticky top-4 z-30 flex w-full flex-wrap items-center justify-between gap-4 rounded-4xl border border-border/30 bg-background/70 px-4 py-3 shadow-[0_20px_60px_rgba(15,23,42,0.25)] backdrop-blur-xl backdrop-saturate-150 md:top-6">
       <div className="flex items-center gap-3">
         <Button
           variant="ghost"
@@ -230,7 +230,7 @@ export default function Header({
         >
           {isMobileSidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </Button>
-        <div className="neumorphic-surface-inset flex min-w-[150px] flex-col gap-1 px-4 py-3">
+        <div className="neumorphic-surface-inset flex min-w-37.5 flex-col gap-1 px-4 py-3">
           <span className="text-[0.55rem] uppercase tracking-[0.5em] text-muted-foreground">
             Waktu
           </span>
@@ -243,11 +243,11 @@ export default function Header({
       </div>
 
       <div className="flex items-center gap-3">
-        <div className="neumorphic-surface-inset flex min-w-[190px] flex-col gap-1 px-4 py-3">
-          <p className="text-sm font-semibold text-foreground">
+        <div className="neumorphic-surface-inset hidden min-w-47.5 max-w-65 flex-col gap-1 px-4 py-3 sm:flex">
+          <p className="truncate text-sm font-semibold text-foreground">
             Selamat {greetingLabel}, {user?.name || "Pengguna"}
           </p>
-          <p className="text-xs text-muted-foreground capitalize">
+          <p className="truncate text-xs text-muted-foreground capitalize">
             {(user?.role && `Sebagai ${user.role}`) || "Akses penuh sistem"}
           </p>
         </div>
@@ -270,7 +270,7 @@ export default function Header({
           </PopoverTrigger>
           <PopoverContent
             align="end"
-            className="w-80 space-y-3 rounded-[1.5rem] border border-border/30 bg-surface p-4 shadow-[0_25px_60px_rgba(15,23,42,0.25)]"
+            className="w-80 space-y-3 rounded-3xl border border-border/30 bg-surface p-4 shadow-[0_25px_60px_rgba(15,23,42,0.25)]"
           >
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold">Notifikasi</p>

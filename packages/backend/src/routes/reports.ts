@@ -1,8 +1,18 @@
 import { Router } from "express"
 import { ReportService } from "../services/reportService"
+import { PdfReportService } from "../services/pdfReportService"
 
 export const reportsRouter = Router()
 
+/**
+ * @openapi
+ * /reports/morbiditas:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Laporan morbiditas (10 diagnosis terbanyak)
+ *     responses:
+ *       200: { description: OK }
+ */
 reportsRouter.get("/morbiditas", async (req, res, next) => {
   try {
     const data = await ReportService.getMorbidity(10)
@@ -12,6 +22,38 @@ reportsRouter.get("/morbiditas", async (req, res, next) => {
   }
 })
 
+/**
+ * @openapi
+ * /reports/morbiditas/pdf:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Unduh laporan morbiditas dalam format PDF
+ *     responses:
+ *       200:
+ *         description: File PDF
+ *         content:
+ *           application/pdf: {}
+ */
+reportsRouter.get("/morbiditas/pdf", async (req, res, next) => {
+  try {
+    res.setHeader("Content-Type", "application/pdf")
+    res.setHeader("Content-Disposition", "attachment; filename=laporan-morbiditas.pdf")
+    const doc = await PdfReportService.buildMorbidityPdf()
+    doc.pipe(res)
+  } catch (error) {
+    next(error)
+  }
+})
+
+/**
+ * @openapi
+ * /reports/kunjungan:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Laporan kunjungan pasien (harian/bulanan/tahunan)
+ *     responses:
+ *       200: { description: OK }
+ */
 reportsRouter.get("/kunjungan", async (req, res, next) => {
   try {
     const data = await ReportService.getVisits()
@@ -21,10 +63,65 @@ reportsRouter.get("/kunjungan", async (req, res, next) => {
   }
 })
 
+/**
+ * @openapi
+ * /reports/kunjungan/pdf:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Unduh laporan kunjungan dalam format PDF
+ *     responses:
+ *       200:
+ *         description: File PDF
+ *         content:
+ *           application/pdf: {}
+ */
+reportsRouter.get("/kunjungan/pdf", async (req, res, next) => {
+  try {
+    res.setHeader("Content-Type", "application/pdf")
+    res.setHeader("Content-Disposition", "attachment; filename=laporan-kunjungan.pdf")
+    const doc = await PdfReportService.buildVisitsPdf()
+    doc.pipe(res)
+  } catch (error) {
+    next(error)
+  }
+})
+
+/**
+ * @openapi
+ * /reports/keuangan:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Laporan keuangan (pendapatan per dokter/layanan/metode)
+ *     responses:
+ *       200: { description: OK }
+ */
 reportsRouter.get("/keuangan", async (req, res, next) => {
   try {
     const data = await ReportService.getFinancials()
     res.json(data)
+  } catch (error) {
+    next(error)
+  }
+})
+
+/**
+ * @openapi
+ * /reports/keuangan/pdf:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Unduh laporan keuangan dalam format PDF
+ *     responses:
+ *       200:
+ *         description: File PDF
+ *         content:
+ *           application/pdf: {}
+ */
+reportsRouter.get("/keuangan/pdf", async (req, res, next) => {
+  try {
+    res.setHeader("Content-Type", "application/pdf")
+    res.setHeader("Content-Disposition", "attachment; filename=laporan-keuangan.pdf")
+    const doc = await PdfReportService.buildFinancialsPdf()
+    doc.pipe(res)
   } catch (error) {
     next(error)
   }

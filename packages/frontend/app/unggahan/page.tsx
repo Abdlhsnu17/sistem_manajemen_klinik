@@ -28,6 +28,7 @@ import { buildApiBaseUrl } from "@/lib/api-base"
 import type { DocumentCategory, DocumentUpload } from "@/lib/auth-types"
 import { getCurrentUser } from "@/lib/auth-utils"
 import { deleteDocument, formatBytes, formatDate, getDocuments, uploadDocument } from "@/lib/clinic-utils"
+import { downloadWithAuth, openWithAuth } from "@/lib/download-with-auth"
 import { Download, Eye, FileText, Trash, UploadCloud } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
@@ -301,6 +302,7 @@ export default function UnggahanPage() {
             <DataLoading />
           ) : (
             <TooltipProvider>
+              <div className="rounded-md border overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -342,7 +344,15 @@ export default function UnggahanPage() {
                                   size="icon" 
                                   variant="ghost" 
                                   className="size-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                                  onClick={() => window.open(viewUrl(document.id), "_blank")}
+                                  onClick={() =>
+                                    openWithAuth(viewUrl(document.id)).catch((error) =>
+                                      toast({
+                                        title: "Gagal membuka dokumen",
+                                        description: error instanceof Error ? error.message : undefined,
+                                        variant: "destructive",
+                                      })
+                                    )
+                                  }
                                 >
                                   <Eye className="size-4" />
                                   <span className="sr-only">Lihat dokumen</span>
@@ -357,16 +367,23 @@ export default function UnggahanPage() {
                             
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button 
-                                  size="icon" 
+                                <Button
+                                  size="icon"
                                   variant="ghost"
                                   className="size-8 text-green-600 hover:text-green-700 hover:bg-green-50"
-                                  asChild
+                                  onClick={() =>
+                                    downloadWithAuth(downloadUrl(document.id), document.originalName).catch(
+                                      (error) =>
+                                        toast({
+                                          title: "Gagal mengunduh dokumen",
+                                          description: error instanceof Error ? error.message : undefined,
+                                          variant: "destructive",
+                                        })
+                                    )
+                                  }
                                 >
-                                  <a href={downloadUrl(document.id)} target="_blank" rel="noreferrer" download>
-                                    <Download className="size-4" />
-                                    <span className="sr-only">Unduh dokumen</span>
-                                  </a>
+                                  <Download className="size-4" />
+                                  <span className="sr-only">Unduh dokumen</span>
                                 </Button>
                               </TooltipTrigger>
                               <TooltipContent>
@@ -402,6 +419,7 @@ export default function UnggahanPage() {
                   )}
                 </TableBody>
               </Table>
+              </div>
             </TooltipProvider>
           )}
         </CardContent>

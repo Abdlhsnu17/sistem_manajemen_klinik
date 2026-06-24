@@ -1,8 +1,19 @@
 import { Router } from "express"
+import { body } from "express-validator"
 import { CommunicationService } from "../services/communicationService"
+import { validate } from "../middlewares/validate"
 
 export const communicationRouter = Router()
 
+/**
+ * @openapi
+ * /communications/notifications:
+ *   get:
+ *     tags: [Communication]
+ *     summary: List notifikasi pasien
+ *     responses:
+ *       200: { description: OK }
+ */
 communicationRouter.get("/notifications", async (req, res, next) => {
   try {
     const data = await CommunicationService.listNotifications()
@@ -12,15 +23,49 @@ communicationRouter.get("/notifications", async (req, res, next) => {
   }
 })
 
-communicationRouter.post("/notifications", async (req, res, next) => {
-  try {
-    const notification = await CommunicationService.createNotification(req.body)
-    res.status(201).json(notification)
-  } catch (error) {
-    next(error)
+/**
+ * @openapi
+ * /communications/notifications:
+ *   post:
+ *     tags: [Communication]
+ *     summary: Buat notifikasi pasien
+ *     responses:
+ *       201: { description: Created }
+ *       400: { description: Data tidak valid }
+ */
+communicationRouter.post(
+  "/notifications",
+  validate([
+    body("patientId").isString().trim().notEmpty(),
+    body("channel").isIn(["sms", "whatsapp", "email"]),
+    body("message").isString().trim().notEmpty(),
+    body("targetAt").isString().notEmpty(),
+  ]),
+  async (req, res, next) => {
+    try {
+      const notification = await CommunicationService.createNotification(req.body)
+      res.status(201).json(notification)
+    } catch (error) {
+      next(error)
+    }
   }
-})
+)
 
+/**
+ * @openapi
+ * /communications/notifications/{id}/sent:
+ *   post:
+ *     tags: [Communication]
+ *     summary: Tandai notifikasi sudah terkirim
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Updated }
+ *       404: { description: Tidak ditemukan }
+ */
 communicationRouter.post("/notifications/:id/sent", async (req, res, next) => {
   try {
     const updated = await CommunicationService.markAsSent(req.params.id)
@@ -33,6 +78,15 @@ communicationRouter.post("/notifications/:id/sent", async (req, res, next) => {
   }
 })
 
+/**
+ * @openapi
+ * /communications/surveys:
+ *   get:
+ *     tags: [Communication]
+ *     summary: List survei kepuasan pasien
+ *     responses:
+ *       200: { description: OK }
+ */
 communicationRouter.get("/surveys", async (req, res, next) => {
   try {
     const data = await CommunicationService.listSurveys()
@@ -42,11 +96,28 @@ communicationRouter.get("/surveys", async (req, res, next) => {
   }
 })
 
-communicationRouter.post("/surveys", async (req, res, next) => {
-  try {
-    const survey = await CommunicationService.submitSurvey(req.body)
-    res.status(201).json(survey)
-  } catch (error) {
-    next(error)
+/**
+ * @openapi
+ * /communications/surveys:
+ *   post:
+ *     tags: [Communication]
+ *     summary: Submit survei kepuasan pasien
+ *     responses:
+ *       201: { description: Created }
+ *       400: { description: Data tidak valid }
+ */
+communicationRouter.post(
+  "/surveys",
+  validate([
+    body("patientId").isString().trim().notEmpty(),
+    body("rating").isInt({ min: 1, max: 5 }),
+  ]),
+  async (req, res, next) => {
+    try {
+      const survey = await CommunicationService.submitSurvey(req.body)
+      res.status(201).json(survey)
+    } catch (error) {
+      next(error)
+    }
   }
-})
+)

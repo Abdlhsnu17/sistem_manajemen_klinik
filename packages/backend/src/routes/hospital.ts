@@ -1,8 +1,19 @@
 import { Router } from "express"
+import { body } from "express-validator"
 import { HospitalService } from "../services/hospitalService"
+import { requireNonEmptyBody, validate } from "../middlewares/validate"
 
 export const hospitalRouter = Router()
 
+/**
+ * @openapi
+ * /hospital/beds:
+ *   get:
+ *     tags: [Hospital]
+ *     summary: List tempat tidur
+ *     responses:
+ *       200: { description: OK }
+ */
 hospitalRouter.get("/beds", async (req, res, next) => {
   try {
     const data = await HospitalService.listBeds()
@@ -12,7 +23,23 @@ hospitalRouter.get("/beds", async (req, res, next) => {
   }
 })
 
-hospitalRouter.put("/beds/:id", async (req, res, next) => {
+/**
+ * @openapi
+ * /hospital/beds/{id}:
+ *   put:
+ *     tags: [Hospital]
+ *     summary: Update status tempat tidur
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Updated }
+ *       400: { description: Data tidak valid }
+ *       404: { description: Tidak ditemukan }
+ */
+hospitalRouter.put("/beds/:id", requireNonEmptyBody, async (req, res, next) => {
   try {
     const updated = await HospitalService.updateBed(req.params.id, req.body)
     if (!updated) {
@@ -24,6 +51,15 @@ hospitalRouter.put("/beds/:id", async (req, res, next) => {
   }
 })
 
+/**
+ * @openapi
+ * /hospital/admissions:
+ *   get:
+ *     tags: [Hospital]
+ *     summary: List rawat inap
+ *     responses:
+ *       200: { description: OK }
+ */
 hospitalRouter.get("/admissions", async (req, res, next) => {
   try {
     const data = await HospitalService.listAdmissions()
@@ -33,16 +69,49 @@ hospitalRouter.get("/admissions", async (req, res, next) => {
   }
 })
 
-hospitalRouter.post("/admissions", async (req, res, next) => {
-  try {
-    const admission = await HospitalService.createAdmission(req.body)
-    res.status(201).json(admission)
-  } catch (error) {
-    next(error)
+/**
+ * @openapi
+ * /hospital/admissions:
+ *   post:
+ *     tags: [Hospital]
+ *     summary: Buat admisi rawat inap baru
+ *     responses:
+ *       201: { description: Created }
+ *       400: { description: Data tidak valid }
+ */
+hospitalRouter.post(
+  "/admissions",
+  validate([
+    body("patientId").isString().trim().notEmpty(),
+    body("bedId").isString().trim().notEmpty(),
+  ]),
+  async (req, res, next) => {
+    try {
+      const admission = await HospitalService.createAdmission(req.body)
+      res.status(201).json(admission)
+    } catch (error) {
+      next(error)
+    }
   }
-})
+)
 
-hospitalRouter.put("/admissions/:id", async (req, res, next) => {
+/**
+ * @openapi
+ * /hospital/admissions/{id}:
+ *   put:
+ *     tags: [Hospital]
+ *     summary: Update admisi rawat inap
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Updated }
+ *       400: { description: Data tidak valid }
+ *       404: { description: Tidak ditemukan }
+ */
+hospitalRouter.put("/admissions/:id", requireNonEmptyBody, async (req, res, next) => {
   try {
     const result = await HospitalService.updateAdmission(req.params.id, req.body)
     if (!result) {
@@ -54,6 +123,21 @@ hospitalRouter.put("/admissions/:id", async (req, res, next) => {
   }
 })
 
+/**
+ * @openapi
+ * /hospital/admissions/{id}/discharge:
+ *   put:
+ *     tags: [Hospital]
+ *     summary: Discharge pasien rawat inap
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Updated }
+ *       404: { description: Tidak ditemukan }
+ */
 hospitalRouter.put("/admissions/:id/discharge", async (req, res, next) => {
   try {
     const result = await HospitalService.dischargeAdmission(req.params.id)
@@ -66,6 +150,22 @@ hospitalRouter.put("/admissions/:id/discharge", async (req, res, next) => {
   }
 })
 
+/**
+ * @openapi
+ * /hospital/admissions/{id}:
+ *   delete:
+ *     tags: [Hospital]
+ *     summary: Hapus data rawat inap
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       204: { description: Deleted }
+ *       400: { description: ID tidak diberikan }
+ *       404: { description: Tidak ditemukan }
+ */
 hospitalRouter.delete("/admissions/:id?", async (req, res, next) => {
   try {
     const admissionId =
@@ -86,6 +186,15 @@ hospitalRouter.delete("/admissions/:id?", async (req, res, next) => {
   }
 })
 
+/**
+ * @openapi
+ * /hospital/visits:
+ *   get:
+ *     tags: [Hospital]
+ *     summary: List catatan visit dokter
+ *     responses:
+ *       200: { description: OK }
+ */
 hospitalRouter.get("/visits", async (req, res, next) => {
   try {
     const data = await HospitalService.listVisitNotes()
@@ -95,16 +204,50 @@ hospitalRouter.get("/visits", async (req, res, next) => {
   }
 })
 
-hospitalRouter.post("/visits", async (req, res, next) => {
-  try {
-    const note = await HospitalService.addVisitNote(req.body)
-    res.status(201).json(note)
-  } catch (error) {
-    next(error)
+/**
+ * @openapi
+ * /hospital/visits:
+ *   post:
+ *     tags: [Hospital]
+ *     summary: Buat catatan visit dokter
+ *     responses:
+ *       201: { description: Created }
+ *       400: { description: Data tidak valid }
+ */
+hospitalRouter.post(
+  "/visits",
+  validate([
+    body("admissionId").isString().trim().notEmpty(),
+    body("doctorId").isString().trim().notEmpty(),
+    body("note").isString().trim().notEmpty(),
+  ]),
+  async (req, res, next) => {
+    try {
+      const note = await HospitalService.addVisitNote(req.body)
+      res.status(201).json(note)
+    } catch (error) {
+      next(error)
+    }
   }
-})
+)
 
-hospitalRouter.put("/visits/:id", async (req, res, next) => {
+/**
+ * @openapi
+ * /hospital/visits/{id}:
+ *   put:
+ *     tags: [Hospital]
+ *     summary: Update catatan visit dokter
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Updated }
+ *       400: { description: Data tidak valid }
+ *       404: { description: Tidak ditemukan }
+ */
+hospitalRouter.put("/visits/:id", requireNonEmptyBody, async (req, res, next) => {
   try {
     const updated = await HospitalService.updateVisitNote(req.params.id, req.body)
     if (!updated) {
@@ -116,6 +259,21 @@ hospitalRouter.put("/visits/:id", async (req, res, next) => {
   }
 })
 
+/**
+ * @openapi
+ * /hospital/visits/{id}:
+ *   delete:
+ *     tags: [Hospital]
+ *     summary: Hapus catatan visit dokter
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       204: { description: Deleted }
+ *       404: { description: Tidak ditemukan }
+ */
 hospitalRouter.delete("/visits/:id", async (req, res, next) => {
   try {
     const success = await HospitalService.deleteVisitNote(req.params.id)

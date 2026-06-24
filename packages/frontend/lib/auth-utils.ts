@@ -2,7 +2,23 @@ import { buildApiBaseUrl } from "./api-base"
 import type { SafeUser, User } from "./auth-types"
 
 const CURRENT_USER_KEY = "clinic_current_user"
+const AUTH_TOKEN_KEY = "clinic_auth_token"
 const API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
+
+export function getAuthToken(): string | null {
+  if (typeof window === "undefined") return null
+  return localStorage.getItem(AUTH_TOKEN_KEY)
+}
+
+function setAuthToken(token: string): void {
+  if (typeof window === "undefined") return
+  localStorage.setItem(AUTH_TOKEN_KEY, token)
+}
+
+function clearAuthToken(): void {
+  if (typeof window === "undefined") return
+  localStorage.removeItem(AUTH_TOKEN_KEY)
+}
 
 type RequestBody = Record<string, unknown> | unknown[]
 type RequestOptions = Omit<RequestInit, "body"> & {
@@ -26,8 +42,10 @@ function sanitizeUser(user: User): SafeUser {
 }
 
 async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+  const token = getAuthToken()
   const headers = {
     "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(init.headers ?? {}),
   }
 
@@ -49,6 +67,7 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
   const payload = isJson ? await response.json() : null
 
   if (!response.ok) {
+    if (response.status === 401) clearAuthToken()
     const message = payload?.message || "Permintaan gagal. Coba lagi."
     throw new Error(message)
   }
@@ -67,7 +86,7 @@ export type RegisterPayload = {
 export type UpdateUserPayload = Partial<RegisterPayload>
 
 export async function login(username: string, password: string): Promise<SafeUser> {
-  const user = await request<User>("/auth/login", {
+  const { user, token } = await request<{ user: User; token: string }>("/auth/login", {
     method: "POST",
     body: { username, password },
   })
@@ -75,12 +94,14 @@ export async function login(username: string, password: string): Promise<SafeUse
   if (typeof window !== "undefined") {
     localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(safeUser))
   }
+  setAuthToken(token)
   return safeUser
 }
 
 export function logout(): void {
   if (typeof window === "undefined") return
   localStorage.removeItem(CURRENT_USER_KEY)
+  clearAuthToken()
 }
 
 export function getCurrentUser(): SafeUser | null {
@@ -100,7 +121,7 @@ export function hasRole(allowedRoles: SafeUser["role"][]): boolean {
 }
 
 export async function registerUser(payload: RegisterPayload): Promise<SafeUser> {
-  const user = await request<User>("/auth/register", {
+  const { user } = await request<{ user: User; token: string }>("/auth/register", {
     method: "POST",
     body: payload,
   })

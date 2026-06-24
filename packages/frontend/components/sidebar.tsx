@@ -328,7 +328,7 @@ export default function Sidebar({
                               "flex items-center rounded-[1rem] px-3 py-2 text-sm font-medium transition-colors",
                               collapsed ? "justify-center gap-0" : "gap-3",
                               isActive
-                                ? "bg-gradient-to-br from-primary/80 via-accent/70 to-secondary/70 text-primary-foreground shadow-[0_15px_30px_rgba(103,103,255,0.35)]"
+                                ? "bg-linear-to-br from-primary/80 via-accent/70 to-secondary/70 text-primary-foreground shadow-[0_15px_30px_rgba(103,103,255,0.35)]"
                                 : "text-sidebar-foreground/80 hover:bg-surface-soft hover:text-foreground"
                             )}
                             aria-label={item.title}

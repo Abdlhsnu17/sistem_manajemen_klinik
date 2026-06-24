@@ -1,8 +1,19 @@
 import { Router } from "express"
+import { body } from "express-validator"
 import { InsuranceService } from "../services/insuranceService"
+import { validate } from "../middlewares/validate"
 
 export const insuranceRouter = Router()
 
+/**
+ * @openapi
+ * /insurance/profiles:
+ *   get:
+ *     tags: [Insurance]
+ *     summary: List profil asuransi pasien
+ *     responses:
+ *       200: { description: OK }
+ */
 insuranceRouter.get("/profiles", async (req, res, next) => {
   try {
     const data = await InsuranceService.listProfiles()
@@ -12,27 +23,76 @@ insuranceRouter.get("/profiles", async (req, res, next) => {
   }
 })
 
-insuranceRouter.post("/profiles", async (req, res, next) => {
-  try {
-    const record = await InsuranceService.createProfile(req.body)
-    res.status(201).json(record)
-  } catch (error) {
-    next(error)
-  }
-})
-
-insuranceRouter.put("/profiles/:id", async (req, res, next) => {
-  try {
-    const updated = await InsuranceService.updateProfile(req.params.id, req.body)
-    if (!updated) {
-      return res.status(404).json({ message: "Profil asuransi tidak ditemukan" })
+/**
+ * @openapi
+ * /insurance/profiles:
+ *   post:
+ *     tags: [Insurance]
+ *     summary: Buat profil asuransi pasien
+ *     responses:
+ *       201: { description: Created }
+ *       400: { description: Data tidak valid }
+ */
+insuranceRouter.post(
+  "/profiles",
+  validate([
+    body("patientId").isString().trim().notEmpty(),
+    body("provider").isIn(["bpjs", "asuransi-swasta"]),
+    body("policyNumber").isString().trim().notEmpty(),
+    body("planName").isString().trim().notEmpty(),
+    body("validUntil").isString().notEmpty(),
+  ]),
+  async (req, res, next) => {
+    try {
+      const record = await InsuranceService.createProfile(req.body)
+      res.status(201).json(record)
+    } catch (error) {
+      next(error)
     }
-    res.json(updated)
-  } catch (error) {
-    next(error)
   }
-})
+)
 
+/**
+ * @openapi
+ * /insurance/profiles/{id}:
+ *   put:
+ *     tags: [Insurance]
+ *     summary: Update profil asuransi pasien
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Updated }
+ *       400: { description: Data tidak valid }
+ *       404: { description: Tidak ditemukan }
+ */
+insuranceRouter.put(
+  "/profiles/:id",
+  validate([body().notEmpty().withMessage("Body request tidak boleh kosong")]),
+  async (req, res, next) => {
+    try {
+      const updated = await InsuranceService.updateProfile(req.params.id, req.body)
+      if (!updated) {
+        return res.status(404).json({ message: "Profil asuransi tidak ditemukan" })
+      }
+      res.json(updated)
+    } catch (error) {
+      next(error)
+    }
+  }
+)
+
+/**
+ * @openapi
+ * /insurance/bridge/members:
+ *   get:
+ *     tags: [Insurance]
+ *     summary: List anggota bridging asuransi
+ *     responses:
+ *       200: { description: OK }
+ */
 insuranceRouter.get("/bridge/members", async (req, res, next) => {
   try {
     const data = await InsuranceService.listBridgeMembers()
@@ -42,12 +102,34 @@ insuranceRouter.get("/bridge/members", async (req, res, next) => {
   }
 })
 
-insuranceRouter.post("/bridge/bpjs", async (req, res, next) => {
-  try {
-    const { participantNumber } = req.body
-    const result = await InsuranceService.verifyBpjs(participantNumber)
-    res.json(result)
-  } catch (error) {
-    next(error)
+/**
+ * @openapi
+ * /insurance/bridge/bpjs:
+ *   post:
+ *     tags: [Insurance]
+ *     summary: Verifikasi nomor peserta BPJS
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               participantNumber: { type: string }
+ *     responses:
+ *       200: { description: OK }
+ *       400: { description: Data tidak valid }
+ */
+insuranceRouter.post(
+  "/bridge/bpjs",
+  validate([body("participantNumber").isString().trim().notEmpty()]),
+  async (req, res, next) => {
+    try {
+      const { participantNumber } = req.body
+      const result = await InsuranceService.verifyBpjs(participantNumber)
+      res.json(result)
+    } catch (error) {
+      next(error)
+    }
   }
-})
+)

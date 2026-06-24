@@ -343,41 +343,43 @@ export default function LaboratoriumPage() {
                 : "Belum ada hasil laboratorium yang tersimpan."}
             </p>
           ) : (
-            <Table className="text-[13px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Tanggal</TableHead>
-                <TableHead>Pasien</TableHead>
-                <TableHead>Tes</TableHead>
-                <TableHead>Hasil</TableHead>
-                <TableHead>Catatan</TableHead>
-                <TableHead className="text-right">Aksi</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {previewResults.map((result) => (
-                <TableRow key={result.id}>
-                  <TableCell>{formatDate(result.performedAt)}</TableCell>
-                  <TableCell>{resolvePatientName(result.patientId)}</TableCell>
-                  <TableCell>{result.testName}</TableCell>
-                  <TableCell>{result.resultValue}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {result.notes ?? "-"}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleDeleteResult(result.id)}
-                      aria-label="Hapus hasil lab"
-                    >
-                      <Trash2 className="w-4 h-4 text-destructive" />
-                    </Button>
-                  </TableCell>
+            <div className="rounded-md border overflow-x-auto">
+              <Table className="text-[13px]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Tanggal</TableHead>
+                  <TableHead>Pasien</TableHead>
+                  <TableHead>Tes</TableHead>
+                  <TableHead>Hasil</TableHead>
+                  <TableHead>Catatan</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-            </Table>
+              </TableHeader>
+              <TableBody>
+                {previewResults.map((result) => (
+                  <TableRow key={result.id}>
+                    <TableCell>{formatDate(result.performedAt)}</TableCell>
+                    <TableCell>{resolvePatientName(result.patientId)}</TableCell>
+                    <TableCell>{result.testName}</TableCell>
+                    <TableCell>{result.resultValue}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {result.notes ?? "-"}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleDeleteResult(result.id)}
+                        aria-label="Hapus hasil lab"
+                      >
+                        <Trash2 className="w-4 h-4 text-destructive" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>
