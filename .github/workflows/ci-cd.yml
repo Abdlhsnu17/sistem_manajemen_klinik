@@ -96,8 +96,4 @@ jobs:
             set -e
             cd "${{ env.DEPLOY_PATH }}"
             git pull
-            npm ci
-            npm run build
-            if command -v pm2 >/dev/null 2>&1; then
-              pm2 restart sistem-klinik || pm2 start packages/backend/dist/index.js --name sistem-klinik
-            fi
+            docker compose up -d --build
