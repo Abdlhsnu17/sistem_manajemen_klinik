@@ -71,11 +71,11 @@ jobs:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
 
     env:
-      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
-      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      DEPLOY_HOST: ${{ secrets['DEPLOY_HOST'] }}
+      DEPLOY_USER: ${{ secrets['DEPLOY_USER'] }}
+      DEPLOY_SSH_KEY: ${{ secrets['DEPLOY_SSH_KEY'] }}
+      DEPLOY_PORT: ${{ secrets['DEPLOY_PORT'] }}
+      DEPLOY_PATH: ${{ secrets['DEPLOY_PATH'] }}
 
     steps:
       - name: Skip deploy when SSH secrets are not configured
@@ -91,7 +91,7 @@ jobs:
           host: ${{ env.DEPLOY_HOST }}
           username: ${{ env.DEPLOY_USER }}
           key: ${{ env.DEPLOY_SSH_KEY }}
-          port: ${{ env.DEPLOY_PORT }}
+          port: ${{ env.DEPLOY_PORT || '22' }}
           script: |
             set -e
             cd "${{ env.DEPLOY_PATH }}"

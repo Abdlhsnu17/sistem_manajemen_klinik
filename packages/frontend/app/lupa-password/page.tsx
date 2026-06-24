@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Eye, EyeOff, Loader2, Mail, CheckCircle } from "lucide-react"
+import { Eye, EyeOff, Loader2, Mail, Lock, KeyRound, CheckCircle } from "lucide-react"
 import { requestPasswordReset, resetPassword } from "@/lib/auth-utils"
 import AuthShell from "@/components/auth-shell"
 import BrandLogo from "@/components/brand-logo"
@@ -21,6 +21,7 @@ export default function LupaPasswordPage() {
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState("")
   const [isLoading, setIsLoading] = useState(false)
 
@@ -130,7 +131,7 @@ export default function LupaPasswordPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     required
                     disabled={isLoading}
-                    className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                    className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                   />
                 </div>
               </div>
@@ -176,21 +177,29 @@ export default function LupaPasswordPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="token">Token Reset</Label>
-                <Input
-                  id="token"
-                  type="text"
-                  placeholder="Masukkan token reset"
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                  required
-                  disabled={isLoading}
-                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
-                />
+                <div className="relative">
+                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-primary">
+                    <KeyRound className="h-4 w-4" />
+                  </span>
+                  <Input
+                    id="token"
+                    type="text"
+                    placeholder="Masukkan token reset"
+                    value={token}
+                    onChange={(e) => setToken(e.target.value)}
+                    required
+                    disabled={isLoading}
+                    className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                  />
+                </div>
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="newPassword">Password Baru</Label>
                 <div className="relative">
+                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-primary">
+                    <Lock className="h-4 w-4" />
+                  </span>
                   <Input
                     id="newPassword"
                     type={showPassword ? "text" : "password"}
@@ -199,7 +208,7 @@ export default function LupaPasswordPage() {
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
                     disabled={isLoading}
-                    className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pr-10 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                    className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                   />
                   <Button
                     type="button"
@@ -220,16 +229,35 @@ export default function LupaPasswordPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="confirmPassword">Konfirmasi Password Baru</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  placeholder="Ulangi password baru"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  disabled={isLoading}
-                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
-                />
+                <div className="relative">
+                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-primary">
+                    <Lock className="h-4 w-4" />
+                  </span>
+                  <Input
+                    id="confirmPassword"
+                    type={showConfirmPassword ? "text" : "password"}
+                    placeholder="Ulangi password baru"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    disabled={isLoading}
+                    className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full text-muted-foreground"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    disabled={isLoading}
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
               </div>
 
               <Button
@@ -272,6 +300,13 @@ export default function LupaPasswordPage() {
         </GlassCard>
         <p className="text-center text-xs text-muted-foreground">{BRAND_COPYRIGHT}</p>
       </div>
+
+      {isLoading && (
+        <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm">
+          <Loader2 className="h-12 w-12 animate-spin text-primary" />
+          <p className="mt-3 text-sm font-medium text-foreground">Memuat...</p>
+        </div>
+      )}
     </AuthShell>
   )
 }

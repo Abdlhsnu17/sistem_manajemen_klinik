@@ -211,6 +211,7 @@ export default function PenggunaPage() {
     resepsionis: "bg-chart-2 text-foreground",
     apoteker: "bg-chart-4 text-foreground",
     "analis-lab": "bg-cyan-500 text-white",
+    pasien: "bg-muted text-foreground",
   }
 
   const countByRoles = (roles: User["role"][]) =>

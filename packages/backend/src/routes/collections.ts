@@ -3,6 +3,8 @@ import { CollectionController } from "../controllers/collectionController"
 import type { CollectionName } from "../models/defaultData"
 import { requireNonEmptyBody, validate } from "../middlewares/validate"
 import { collectionCreateSchemas } from "../validators/collectionSchemas"
+import { collectionPermissions } from "../config/collectionPermissions"
+import { requireRole } from "../middlewares/auth"
 
 const pathMap: Record<CollectionName, string> = {
   users: "users",
@@ -34,12 +36,15 @@ function createCollectionRouter<K extends CollectionName>(collection: K) {
     ? validate(collectionCreateSchemas[collection]!)
     : requireNonEmptyBody
   const updateValidation = requireNonEmptyBody
+  const { read, write } = collectionPermissions[collection]
+  const requireRead = requireRole(...read)
+  const requireWrite = requireRole(...write)
 
-  router.get("/", (req, res) => CollectionController.list(req, res, collection))
-  router.get("/:id", (req, res) => CollectionController.getOne(req, res, collection))
-  router.post("/", createValidation, (req, res) => CollectionController.create(req, res, collection))
-  router.put("/:id", updateValidation, (req, res) => CollectionController.update(req, res, collection))
-  router.delete("/:id", (req, res) => CollectionController.remove(req, res, collection))
+  router.get("/", requireRead, (req, res) => CollectionController.list(req, res, collection))
+  router.get("/:id", requireRead, (req, res) => CollectionController.getOne(req, res, collection))
+  router.post("/", requireWrite, createValidation, (req, res) => CollectionController.create(req, res, collection))
+  router.put("/:id", requireWrite, updateValidation, (req, res) => CollectionController.update(req, res, collection))
+  router.delete("/:id", requireWrite, (req, res) => CollectionController.remove(req, res, collection))
 
   return router
 }

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Eye, EyeOff, Loader2, CheckCircle } from "lucide-react"
+import { Eye, EyeOff, Loader2, CheckCircle, User as UserIcon, Mail, Lock } from "lucide-react"
 import { registerUser } from "@/lib/auth-utils"
 import type { User } from "@/lib/auth-types"
 import AuthShell from "@/components/auth-shell"
@@ -127,44 +127,59 @@ export default function DaftarPage() {
 
             <div className="space-y-2">
               <Label htmlFor="name">Nama Lengkap</Label>
-              <Input
-                id="name"
-                type="text"
-                placeholder="Masukkan nama lengkap"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                required
-                disabled={isLoading}
-                className="rounded-[14px] border border-border bg-white/80 px-4 py-3 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-primary">
+                  <UserIcon className="h-4 w-4" />
+                </span>
+                <Input
+                  id="name"
+                  type="text"
+                  placeholder="Masukkan nama lengkap"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  required
+                  disabled={isLoading}
+                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                />
+              </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="username">Username</Label>
-              <Input
-                id="username"
-                type="text"
-                placeholder="Masukkan username"
-                value={formData.username}
-                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                required
-                disabled={isLoading}
-                className="rounded-[14px] border border-border bg-white/80 px-4 py-3 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-primary">
+                  <UserIcon className="h-4 w-4" />
+                </span>
+                <Input
+                  id="username"
+                  type="text"
+                  placeholder="Masukkan username"
+                  value={formData.username}
+                  onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                  required
+                  disabled={isLoading}
+                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                />
+              </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="Masukkan email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                required
-                disabled={isLoading}
-                className="rounded-[14px] border border-border bg-white/80 px-4 py-3 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-primary">
+                  <Mail className="h-4 w-4" />
+                </span>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="Masukkan email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  required
+                  disabled={isLoading}
+                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                />
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -174,7 +189,7 @@ export default function DaftarPage() {
                 onValueChange={(value) => setFormData({ ...formData, role: value as RegisterRole })}
                 disabled={isLoading}
               >
-                <SelectTrigger className="rounded-[14px] border border-border bg-white/80 px-3 py-3 shadow-[0_10px_20px_rgba(2,5,21,0.08)]">
+                <SelectTrigger className="rounded-[14px] border border-border bg-white/80 px-3 py-3 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]">
                   <SelectValue placeholder="Pilih peran" />
                 </SelectTrigger>
                 <SelectContent>
@@ -191,6 +206,9 @@ export default function DaftarPage() {
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-primary">
+                  <Lock className="h-4 w-4" />
+                </span>
                 <Input
                   id="password"
                   type={showPassword ? "text" : "password"}
@@ -199,7 +217,7 @@ export default function DaftarPage() {
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   required
                   disabled={isLoading}
-                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pr-10 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                 />
                 <Button
                   type="button"
@@ -221,6 +239,9 @@ export default function DaftarPage() {
             <div className="space-y-2">
               <Label htmlFor="confirmPassword">Konfirmasi Password</Label>
               <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-primary">
+                  <Lock className="h-4 w-4" />
+                </span>
                 <Input
                   id="confirmPassword"
                   type={showConfirmPassword ? "text" : "password"}
@@ -229,7 +250,7 @@ export default function DaftarPage() {
                   onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                   required
                   disabled={isLoading}
-                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pr-10 shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                 />
                 <Button
                   type="button"
@@ -274,6 +295,13 @@ export default function DaftarPage() {
 
         <p className="text-center text-xs text-muted-foreground">{BRAND_COPYRIGHT}</p>
       </div>
+
+      {isLoading && (
+        <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm">
+          <Loader2 className="h-12 w-12 animate-spin text-primary" />
+          <p className="mt-3 text-sm font-medium text-foreground">Memuat...</p>
+        </div>
+      )}
     </AuthShell>
   )
 }

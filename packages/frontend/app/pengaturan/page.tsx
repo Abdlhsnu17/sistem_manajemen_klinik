@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { useThemeMode } from "@/components/theme-mode-provider"
+import { useThemeMode, type ThemeMode } from "@/components/theme-mode-provider"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -17,12 +17,10 @@ import {
   RefreshCcw,
   Palette,
   CheckCircle2,
-  Shield,
-  Banknote,
 } from "lucide-react"
 import { getCurrentUser } from "@/lib/auth-utils"
-import type { ClinicSetting, Service } from "@/lib/auth-types"
-import { formatCurrency, getClinicSettings, getServices, updateClinicSetting } from "@/lib/clinic-utils"
+import type { ClinicSetting } from "@/lib/auth-types"
+import { getClinicSettings, updateClinicSetting } from "@/lib/clinic-utils"
 
 type ClinicSettingsPayload = Omit<ClinicSetting, "id" | "createdAt" | "updatedAt">
 
@@ -44,50 +42,7 @@ const toPayload = (record: ClinicSetting): ClinicSettingsPayload => ({
   description: record.description,
 })
 
-const PAYMENT_METHOD_OVERVIEW = [
-  {
-    id: "tunai",
-    title: "Tunai / Cash",
-    description:
-      "Pembayaran langsung di loket tanpa tautan luar. Cocok untuk pasien umum yang membawa uang tunai.",
-    badge: "Tunai",
-    hint: "Pastikan layanan dan obat tercatat di rekam medis sebelum mencetak kwitansi.",
-  },
-  {
-    id: "transfer",
-    title: "Transfer Bank / HIMBARA",
-    description:
-      "Nomor rekening HIMBARA atau swasta (BSI, Mandiri, BRI, BNI, BCA) tersedia di meja kasir.",
-    badge: "Elektronik",
-    hint: "Simpan bukti transfer dan tambahkan ke catatan rekam medis pasien.",
-  },
-  {
-    id: "qris",
-    title: "QRIS Klinik",
-    description:
-      "Scan QRIS untuk pembayaran cepat lewat e-wallet yang terdaftar di sistem bank Indonesia.",
-    badge: "Digital",
-    hint: "Tampilkan QRIS pada layar kasir begitu total tagihan sudah muncul di rekam medis.",
-  },
-  {
-    id: "asuransi-swasta",
-    title: "Asuransi Swasta",
-    description:
-      "Terima klaim dari Allianz, Prudential, Manulife, Astra Life, AXA, dan mitra swasta lainnya.",
-    badge: "Rekanan",
-    hint: "Pastikan nomor polis dan diagnosa tercatat dengan lengkap saat membuat rekam medis.",
-  },
-  {
-    id: "bpjs",
-    title: "BPJS Kesehatan",
-    description:
-      "Verifikasi nomor peserta dan kepesertaan aktif sebelum memproses klaim BPJS.",
-    badge: "Publik",
-    hint: "Gunakan rujukan dan diagnosa resmi agar dana klaim dapat diproses lancar.",
-  },
-]
-
-const THEME_OPTIONS = [
+const THEME_OPTIONS: { label: string; value: ThemeMode }[] = [
   { label: "Ikuti sistem", value: "system" },
   { label: "Terang", value: "light" },
   { label: "Gelap", value: "dark" },
@@ -100,7 +55,6 @@ export default function PengaturanPage() {
   const [settingsError, setSettingsError] = useState<string | null>(null)
   const [isLoadingSettings, setIsLoadingSettings] = useState(true)
   const [isSaved, setIsSaved] = useState(false)
-  const [services, setServices] = useState<Service[]>([])
   const currentUser = getCurrentUser()
   const { theme, resolvedTheme, setTheme, isReady: isThemeReady } = useThemeMode()
 
@@ -131,21 +85,6 @@ export default function PengaturanPage() {
           setIsLoadingSettings(false)
         }
       })
-
-    return () => {
-      isMounted = false
-    }
-  }, [])
-
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    let isMounted = true
-
-    getServices().then((data) => {
-      if (isMounted) {
-        setServices(data)
-      }
-    })
 
     return () => {
       isMounted = false
@@ -382,103 +321,6 @@ export default function PengaturanPage() {
                 <p className="text-muted-foreground">Storage</p>
                 <p className="font-medium">Local Storage</p>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="bg-white text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Banknote className="w-4 h-4" />
-              Tarif & Rekam Medis
-            </CardTitle>
-            <CardDescription>
-              Harga layanan yang tercatat akan digunakan untuk menyusun tagihan pada rekam medis.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Pastikan setiap layanan dan resep klinik sudah dimasukkan ke rekam medis sebelum mencatat pembayaran.
-            </p>
-            {services.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
-                Belum ada layanan tersimpan. Tambahkan layanan di halaman Layanan dan tetapkan tarifnya di sini.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {services.map((service) => (
-                  <div
-                    key={service.id}
-                    className="rounded-2xl border border-border bg-muted/40 p-4 space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold text-foreground">{service.name}</p>
-                        <p className="text-xs text-muted-foreground">{service.description}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xs text-muted-foreground">Harga</p>
-                        <p className="text-lg font-semibold text-foreground">
-                          {formatCurrency(service.price)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <Badge variant="secondary" className="uppercase px-2 py-0.5">
-                        {service.category}
-                      </Badge>
-                      <span className="tracking-wide">{service.status}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="flex justify-end">
-              <Button variant="ghost" size="sm" asChild>
-                <a href="/layanan">Kelola Layanan</a>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-white text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Shield className="w-4 h-4" />
-              Metode Pembayaran
-            </CardTitle>
-            <CardDescription>
-              Rekam medis lengkap menjadi dasar untuk mencatat metode pembayaran yang dipilih pasien.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Setelah layanan dan obat selesai dicatat, pilih salah satu opsi di bawah untuk mencatat pembayaran.
-            </p>
-            <div className="space-y-3">
-              {PAYMENT_METHOD_OVERVIEW.map((method) => (
-                <div
-                  key={method.id}
-                  className="rounded-2xl border border-border bg-muted/40 p-4 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="space-y-1">
-                      <p className="text-sm font-semibold text-foreground">{method.title}</p>
-                      <p className="text-xs text-muted-foreground">{method.description}</p>
-                    </div>
-                    <Badge variant="outline" className="uppercase text-[10px] tracking-[0.3em]">
-                      {method.badge}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">{method.hint}</p>
-                </div>
-              ))}
-            </div>
-            <div className="flex justify-end">
-              <Button variant="ghost" size="sm" asChild>
-                <a href="/pembayaran">Catat Pembayaran</a>
-              </Button>
             </div>
           </CardContent>
         </Card>

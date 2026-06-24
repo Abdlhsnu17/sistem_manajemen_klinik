@@ -9,15 +9,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import {
   getPatientNotifications,
+  getPatients,
   getSatisfactionSurveys,
   markNotificationAsSent,
   schedulePatientNotification,
   submitSatisfactionSurvey,
 } from "@/lib/clinic-utils"
-import type { PatientNotification, SatisfactionSurvey } from "@/lib/auth-types"
+import type { Patient, PatientNotification, SatisfactionSurvey } from "@/lib/auth-types"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 export default function KomunikasiPage() {
+  const [patients, setPatients] = useState<Patient[]>([])
   const [notifications, setNotifications] = useState<PatientNotification[]>([])
   const [surveys, setSurveys] = useState<SatisfactionSurvey[]>([])
   const [notifForm, setNotifForm] = useState<Partial<PatientNotification>>({
@@ -35,10 +37,12 @@ export default function KomunikasiPage() {
   })
 
   const refresh = async () => {
-    const [notificationData, surveyData] = await Promise.all([
+    const [patientData, notificationData, surveyData] = await Promise.all([
+      getPatients(),
       getPatientNotifications(),
       getSatisfactionSurveys(),
     ])
+    setPatients(patientData)
     setNotifications(notificationData)
     setSurveys(surveyData)
   }
@@ -87,18 +91,25 @@ export default function KomunikasiPage() {
         <CardContent className="space-y-3">
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1">
-              <Label>Nama Pasien</Label>
-              <Input
-                value={notifForm.patientName}
-                onChange={(event) => setNotifForm({ ...notifForm, patientName: event.target.value })}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>ID Pasien</Label>
-              <Input
+              <Label>Pasien</Label>
+              <Select
                 value={notifForm.patientId}
-                onChange={(event) => setNotifForm({ ...notifForm, patientId: event.target.value })}
-              />
+                onValueChange={(value) => {
+                  const patient = patients.find((item) => item.id === value)
+                  setNotifForm({ ...notifForm, patientId: value, patientName: patient?.name ?? "" })
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Pilih pasien" />
+                </SelectTrigger>
+                <SelectContent>
+                  {patients.map((patient) => (
+                    <SelectItem key={patient.id} value={patient.id}>
+                      {patient.name} ({patient.noRM})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1">
               <Label>Channel</Label>
@@ -187,11 +198,25 @@ export default function KomunikasiPage() {
         <CardContent className="space-y-3">
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1">
-              <Label>Nama Pasien</Label>
-              <Input
-                value={surveyForm.patientName}
-                onChange={(event) => setSurveyForm({ ...surveyForm, patientName: event.target.value })}
-              />
+              <Label>Pasien</Label>
+              <Select
+                value={surveyForm.patientId}
+                onValueChange={(value) => {
+                  const patient = patients.find((item) => item.id === value)
+                  setSurveyForm({ ...surveyForm, patientId: value, patientName: patient?.name ?? "" })
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Pilih pasien" />
+                </SelectTrigger>
+                <SelectContent>
+                  {patients.map((patient) => (
+                    <SelectItem key={patient.id} value={patient.id}>
+                      {patient.name} ({patient.noRM})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1">
               <Label>Rating</Label>
@@ -201,13 +226,6 @@ export default function KomunikasiPage() {
                 max={5}
                 value={surveyForm.rating}
                 onChange={(event) => setSurveyForm({ ...surveyForm, rating: Number(event.target.value) })}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>ID Pasien</Label>
-              <Input
-                value={surveyForm.patientId}
-                onChange={(event) => setSurveyForm({ ...surveyForm, patientId: event.target.value })}
               />
             </div>
           </div>

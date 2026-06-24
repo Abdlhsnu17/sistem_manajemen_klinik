@@ -303,7 +303,9 @@ export default function Sidebar({
                   <div
                     key={section.id}
                     className="space-y-2"
-                    ref={(el) => (sectionRefs.current[section.id] = el)}
+                    ref={(el) => {
+                      sectionRefs.current[section.id] = el
+                    }}
                   >
                     {!collapsed && section.label && (
                       <div className="space-y-1">

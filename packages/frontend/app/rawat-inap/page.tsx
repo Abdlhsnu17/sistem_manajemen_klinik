@@ -187,7 +187,7 @@ export default function RawatInapPage() {
       const appointment = firstAppointmentByPatient.get(record.patientId)
       return {
         patientId: record.patientId,
-        patientName: record.patientName,
+        patientName: patient?.name ?? "Pasien",
         recordId: record.id,
         admissionDate: record.date,
         diagnosis: record.diagnosis,
@@ -400,8 +400,9 @@ export default function RawatInapPage() {
               </TableHeader>
               <TableBody>
                 {beds.map((bed) => {
-                  const assignedPatient =
-                    bed.assignedPatientId && patientMap.get(bed.assignedPatientId)
+                  const assignedPatient = bed.assignedPatientId
+                    ? patientMap.get(bed.assignedPatientId)
+                    : undefined
                   return (
                     <TableRow key={bed.id}>
                       <TableCell>{bed.bedNumber}</TableCell>

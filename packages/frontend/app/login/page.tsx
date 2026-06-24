@@ -38,7 +38,7 @@ export default function LoginPage() {
 
   return (
     <AuthShell>
-      <div className="w-full max-w-125">
+      <div className="w-full max-w-130 space-y-6">
         <GlassCard className="space-y-6 px-8 py-10">
           <div className="flex flex-col items-center gap-1 text-center">
             <BrandLogo className="gap-2" />
@@ -67,7 +67,7 @@ export default function LoginPage() {
                   onChange={(e) => setUsername(e.target.value)}
                   required
                   disabled={isLoading}
-                  className="border rounded-[14px] bg-white/80 px-4 py-3 pl-11 pr-3 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 pr-3 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                 />
               </div>
               <p className="text-xs text-muted-foreground">0/20 digit</p>
@@ -87,7 +87,7 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   disabled={isLoading}
-                  className="border rounded-[14px] bg-white/80 px-4 py-3 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                  className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                 />
                 <Button
                   type="button"
@@ -145,6 +145,7 @@ export default function LoginPage() {
             </div>
           </form>
         </GlassCard>
+        <p className="text-center text-xs text-muted-foreground">{BRAND_COPYRIGHT}</p>
       </div>
 
       {isLoading && (
@@ -153,8 +154,6 @@ export default function LoginPage() {
           <p className="mt-3 text-sm font-medium text-foreground">Memuat...</p>
         </div>
       )}
-
-      <p className="mt-6 text-center text-xs text-muted-foreground">{BRAND_COPYRIGHT}</p>
     </AuthShell>
   )
 }

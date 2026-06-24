@@ -29,6 +29,14 @@ import type {
   MedicalEquipment,
   PaymentRecord,
   LabResult,
+  PharmacyRequest,
+  InsuranceProfile,
+  InsuranceBridgeMember,
+  Bed,
+  InpatientAdmission,
+  DoctorVisitNote,
+  PatientNotification,
+  SatisfactionSurvey,
 } from "@/lib/auth-types"
 import {
   getPatients,

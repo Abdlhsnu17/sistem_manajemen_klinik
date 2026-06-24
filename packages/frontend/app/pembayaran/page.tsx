@@ -181,8 +181,8 @@ export default function PembayaranPage() {
     }
   }, [])
 
-  const paymentSummaries = records
-    .map((record) => {
+  const paymentSummaries: PaymentSummary[] = records
+    .map((record): PaymentSummary => {
       const appointment = appointments.find((a) => a.id === record.appointmentId)
       const patient = patients.find((p) => p.id === record.patientId)
       const fallbackService = services.find((s) => s.id === appointment?.serviceId)
