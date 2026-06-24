@@ -607,7 +607,7 @@ export default function DashboardPage() {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <div className="flex items-center justify-center h-[200px] text-muted-foreground">
+              <div className="flex items-center justify-center h-50 text-muted-foreground">
                 Belum ada kunjungan hari ini
               </div>
             )}

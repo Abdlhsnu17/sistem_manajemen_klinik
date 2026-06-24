@@ -68,7 +68,7 @@ export default function LupaPasswordPage() {
   if (step === "success") {
     return (
       <AuthShell>
-        <div className="w-full max-w-[520px] space-y-6">
+        <div className="w-full max-w-130 space-y-6">
           <GlassCard className="space-y-6 px-8 py-10 text-center">
             <div className="flex justify-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent/20">
@@ -81,7 +81,7 @@ export default function LupaPasswordPage() {
             </p>
             <Button
               asChild
-              className="w-full rounded-[18px] bg-gradient-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+              className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
             >
               <Link href="/login">Kembali ke Halaman Login</Link>
             </Button>
@@ -94,7 +94,7 @@ export default function LupaPasswordPage() {
 
   return (
     <AuthShell>
-      <div className="w-full max-w-[520px] space-y-6">
+      <div className="w-full max-w-130 space-y-6">
         <GlassCard className="space-y-6 px-8 py-10">
           <div className="flex flex-col items-center gap-1 text-center">
             <BrandLogo className="gap-2" />
@@ -137,7 +137,7 @@ export default function LupaPasswordPage() {
 
               <Button
                 type="submit"
-                className="w-full rounded-[18px] bg-gradient-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+                className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
                 disabled={isLoading}
               >
                 {isLoading ? (
@@ -234,7 +234,7 @@ export default function LupaPasswordPage() {
 
               <Button
                 type="submit"
-                className="w-full rounded-[18px] bg-gradient-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+                className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
                 disabled={isLoading}
               >
                 {isLoading ? (

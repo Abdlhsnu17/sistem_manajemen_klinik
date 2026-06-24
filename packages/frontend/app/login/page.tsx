@@ -38,7 +38,7 @@ export default function LoginPage() {
 
   return (
     <AuthShell>
-      <div className="w-full max-w-[500px]">
+      <div className="w-full max-w-125">
         <GlassCard className="space-y-6 px-8 py-10">
           <div className="flex flex-col items-center gap-1 text-center">
             <BrandLogo className="gap-2" />
@@ -124,7 +124,7 @@ export default function LoginPage() {
 
             <Button
               type="submit"
-              className="w-full rounded-[18px] bg-gradient-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+              className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
               disabled={isLoading}
             >
               {isLoading ? (

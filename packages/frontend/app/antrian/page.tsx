@@ -376,9 +376,9 @@ export default function AntrianPage() {
                   <PopoverContent
                     align="start"
                     sideOffset={8}
-                    className="w-full max-w-[28rem] space-y-3 rounded-[1.5rem] border border-border/40 bg-background p-4 shadow-[0_25px_55px_rgba(15,23,42,0.2)]"
+                    className="w-full max-w-md space-y-3 rounded-3xl border border-border/40 bg-background p-4 shadow-[0_25px_55px_rgba(15,23,42,0.2)]"
                   >
-                    <div className="flex flex-col gap-3 max-h-[18rem] overflow-y-auto pr-1">
+                    <div className="flex flex-col gap-3 max-h-72 overflow-y-auto pr-1">
                       {services.filter((service) => service.status === "Aktif").length === 0 ? (
                         <p className="text-xs text-muted-foreground">
                           Tidak ada layanan aktif saat ini.
