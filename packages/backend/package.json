@@ -27,6 +27,7 @@
     "mysql2": "^3.6.5",
     "nodemailer": "^7.0.12",
     "redis": "^4.6.11",
+    "swagger-ui-express": "^5.0.1",
     "winston": "^3.11.0"
   },
   "devDependencies": {
