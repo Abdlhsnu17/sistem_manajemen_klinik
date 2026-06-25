@@ -1,0 +1,54 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: sistem_klinik
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+    ports:
+      - "8081:80"
+    depends_on:
+      - mysql
+
+  backend:
+    build:
+      context: packages/backend
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: development
+      PORT: 4004
+      FRONTEND_URL: http://localhost:3000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: sistem_klinik
+      DB_USER: root
+      DB_PASSWORD: root
+      JWT_SECRET: change_this_to_a_long_random_secret
+    ports:
+      - "4004:4004"
+    depends_on:
+      - mysql
+
+  frontend:
+    build:
+      context: packages/frontend
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: http://localhost:4004
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:

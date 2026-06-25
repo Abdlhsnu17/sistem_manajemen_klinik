@@ -21,7 +21,7 @@ services:
 
   backend:
     build:
-      context: ./packages/backend
+      context: .
       dockerfile: Dockerfile
     environment:
       NODE_ENV: development
