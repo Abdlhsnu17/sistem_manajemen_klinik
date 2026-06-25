@@ -273,7 +273,7 @@ export default function Sidebar({
                   alt="Logo aplikasi"
                   width={34}
                   height={34}
-                  className="h-full w-full rounded-[0.7rem] object-contain"
+                  className="h-full w-full rounded-[1rem] object-contain"
                   priority
                 />
               </div>
