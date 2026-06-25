@@ -13,7 +13,6 @@ const config: any = {
   user,
   password,
   database,
-  multipleStatements: true,
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
