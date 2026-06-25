@@ -5,7 +5,7 @@ services:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: sistem_klinik
     ports:
-      - "3306:3306"
+      - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
 
@@ -15,7 +15,7 @@ services:
       PMA_HOST: mysql
       PMA_PORT: 3306
     ports:
-      - "8081:80"
+      - "8082:80"
     depends_on:
       - mysql
 
@@ -26,7 +26,7 @@ services:
     environment:
       NODE_ENV: development
       PORT: 4004
-      FRONTEND_URL: http://localhost:3000
+      FRONTEND_URL: http://localhost:3001
       DB_HOST: mysql
       DB_PORT: 3306
       DB_NAME: sistem_klinik
@@ -46,7 +46,7 @@ services:
       NODE_ENV: production
       NEXT_PUBLIC_API_URL: http://localhost:4004
     ports:
-      - "3000:3000"
+      - "3001:3000"
     depends_on:
       - backend
 
