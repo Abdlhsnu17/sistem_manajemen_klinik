@@ -7,8 +7,20 @@ declare module "redis" {
   }
 
   export type RedisModuleShape = {
-    createClient(options?: { url?: string }): RedisClientShape
+    createClient(options?: {
+      url?: string
+      socket?: {
+        connectTimeout?: number
+        reconnectStrategy?: false | ((retries: number) => false | number | Error)
+      }
+    }): RedisClientShape
   }
 
-  export function createClient(options?: { url?: string }): RedisClientShape
+  export function createClient(options?: {
+    url?: string
+    socket?: {
+      connectTimeout?: number
+      reconnectStrategy?: false | ((retries: number) => false | number | Error)
+    }
+  }): RedisClientShape
 }

@@ -8,13 +8,21 @@ type RedisClientShape = {
 }
 
 type RedisModuleShape = {
-  createClient(options: { url?: string }): RedisClientShape
+  createClient(options: {
+    url?: string
+    socket?: {
+      connectTimeout?: number
+      reconnectStrategy?: false | ((retries: number) => false | number | Error)
+    }
+  }): RedisClientShape
 }
 
 let redisModule: RedisModuleShape | null | undefined
 let redisClient: RedisClientShape | null = null
 let isReady = false
 let pendingConnect: Promise<void> | null = null
+let hasLoggedConnectionError = false
+let isDisabled = false
 
 async function loadRedisModule(): Promise<RedisModuleShape | null> {
   if (redisModule !== undefined) return redisModule
@@ -30,13 +38,25 @@ async function loadRedisModule(): Promise<RedisModuleShape | null> {
 }
 
 async function ensureClientCreated() {
+  if (isDisabled) return
   if (redisClient) return
 
   const mod = await loadRedisModule()
-  if (!mod) return
+  if (!mod) {
+    isDisabled = true
+    return
+  }
 
-  redisClient = mod.createClient({ url: REDIS_URL })
+  redisClient = mod.createClient({
+    url: REDIS_URL,
+    socket: {
+      connectTimeout: 1000,
+      reconnectStrategy: false,
+    },
+  })
   redisClient.on("error", (error) => {
+    if (hasLoggedConnectionError) return
+    hasLoggedConnectionError = true
     console.warn("[redis] connection error:", error?.message ?? error)
   })
   redisClient.on("end", () => {
@@ -45,6 +65,7 @@ async function ensureClientCreated() {
 }
 
 async function ensureConnected() {
+  if (isDisabled) return
   if (isReady) return
   if (pendingConnect) {
     await pendingConnect
@@ -59,6 +80,8 @@ async function ensureConnected() {
       isReady = true
     } catch (error) {
       console.warn("[redis] unable to connect:", (error as Error)?.message ?? error)
+      isDisabled = true
+      redisClient = null
     } finally {
       pendingConnect = null
     }
