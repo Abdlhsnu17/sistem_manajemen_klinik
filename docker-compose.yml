@@ -1,54 +1,101 @@
 services:
   mysql:
     image: mysql:8.0
+    restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: sistem_klinik
-    ports:
-      - "3307:3306"
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_this_root_password}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-sistem_klinik}
+      MYSQL_USER: ${MYSQL_USER:-clinic}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_this_db_password}
     volumes:
       - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   phpmyadmin:
     image: phpmyadmin/phpmyadmin
+    profiles: ["tools"]
+    restart: unless-stopped
     environment:
       PMA_HOST: mysql
       PMA_PORT: 3306
     ports:
-      - "8082:80"
+      - "${PHPMYADMIN_PORT:-8082}:80"
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   backend:
     build:
-      context: packages/backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: packages/backend/Dockerfile
+    restart: unless-stopped
     environment:
-      NODE_ENV: development
-      PORT: 4004
-      FRONTEND_URL: http://localhost:3001
+      NODE_ENV: production
+      PORT: ${API_CONTAINER_PORT:-4004}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3001}
+      BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:-http://localhost:4004}
       DB_HOST: mysql
       DB_PORT: 3306
-      DB_NAME: sistem_klinik
-      DB_USER: root
-      DB_PASSWORD: root
-      JWT_SECRET: change_this_to_a_long_random_secret
+      DB_NAME: ${MYSQL_DATABASE:-sistem_klinik}
+      DB_USER: ${MYSQL_USER:-clinic}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-change_this_db_password}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env before deploying}
     ports:
-      - "4004:4004"
+      - "${API_PORT:-4004}:${API_CONTAINER_PORT:-4004}"
+    volumes:
+      - backend_uploads:/app/packages/backend/uploads
+      - backend_data:/app/packages/backend/dist/data
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:$${PORT}/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   frontend:
     build:
-      context: packages/frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: packages/frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api}
+    restart: unless-stopped
     environment:
       NODE_ENV: production
-      NEXT_PUBLIC_API_URL: http://localhost:4004
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api}
+      BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://backend:4004}
     ports:
-      - "3001:3000"
+      - "${APP_PORT:-3001}:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000 >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
 volumes:
   mysql_data:
+  redis_data:
+  backend_uploads:
+  backend_data:

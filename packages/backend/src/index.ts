@@ -11,7 +11,7 @@ import { reportsRouter } from "./routes/reports"
 import { insuranceRouter } from "./routes/insurance"
 import { hospitalRouter } from "./routes/hospital"
 import { communicationRouter } from "./routes/communication"
-import { DEFAULT_PORT, FRONTEND_URL, NODE_ENV, buildBackendUrl } from "./config/appConfig"
+import { DEFAULT_PORT, FRONTEND_ORIGINS, FRONTEND_URL, NODE_ENV, buildBackendUrl } from "./config/appConfig"
 import { success, warn, info } from "./config/logger"
 import { notFoundHandler, errorHandler } from "./middlewares/errorHandler"
 import { documentsRouter } from "./routes/documents"
@@ -24,7 +24,14 @@ const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHea
 export function createApp() {
   const app = express()
   app.use(helmet())
-  app.use(cors({ origin: FRONTEND_URL }))
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || FRONTEND_ORIGINS.includes(origin)) return callback(null, true)
+        callback(new Error("Not allowed by CORS"))
+      },
+    })
+  )
   app.use(express.json())
 
   const apiRouter = Router()

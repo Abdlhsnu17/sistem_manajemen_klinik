@@ -5,7 +5,7 @@ import { getRedisClient } from "../config/redisClient"
 import { CollectionName, defaultData, DefaultData } from "./defaultData"
 
 const DATA_DIR = path.resolve(__dirname, "../data")
-const SCHEMA_FILE = path.resolve(__dirname, "..", "..", "..", "..", "packages", "db", "seeds", "schema.sql")
+const SCHEMA_FILE = process.env.DB_SCHEMA_FILE || path.resolve(__dirname, "..", "..", "..", "db", "schema.sql")
 
 const REDIS_PREFIX = "clinic:collection:"
 const getFilePath = (collection: CollectionName) => path.join(DATA_DIR, `${collection}.json`)

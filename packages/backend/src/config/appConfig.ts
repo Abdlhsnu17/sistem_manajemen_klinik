@@ -2,10 +2,14 @@ import "dotenv/config"
 
 export const DEFAULT_PORT = Number(process.env.PORT) || 4004
 export const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:3000"
+export const FRONTEND_ORIGINS = FRONTEND_URL.split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean)
 export const NODE_ENV = process.env.NODE_ENV || "development"
 export const JWT_SECRET = process.env.JWT_SECRET || "dev-only-insecure-secret"
 export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "8h"
-export const buildBackendUrl = (port: number) => `http://localhost:${port}`
+export const BACKEND_PUBLIC_URL = (process.env.BACKEND_PUBLIC_URL || "").replace(/\/$/, "")
+export const buildBackendUrl = (port: number) => BACKEND_PUBLIC_URL || `http://localhost:${port}`
 
 if (NODE_ENV === "production" && JWT_SECRET === "dev-only-insecure-secret") {
   throw new Error("JWT_SECRET must be set in production")
