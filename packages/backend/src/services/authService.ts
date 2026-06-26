@@ -8,35 +8,38 @@ export class AuthService {
     try {
       const [rows] = await db.query("SELECT * FROM users WHERE username = ? LIMIT 1", [username])
       const found = (rows as any[])[0]
-      return found || null
+      if (found) return found
     } catch (error) {
       console.warn("[AuthService] mysql username lookup failed", (error as Error)?.message ?? error)
-      const users = await readCollection("users")
-      return users.find((u) => u.username === username) || null
     }
+
+    const users = await readCollection("users")
+    return users.find((u) => u.username === username) || null
   }
 
   static async findUserByEmail(email: string): Promise<User | null> {
     try {
       const [rows] = await db.query("SELECT * FROM users WHERE email = ? LIMIT 1", [email])
       const found = (rows as any[])[0]
-      return found || null
+      if (found) return found
     } catch (error) {
       console.warn("[AuthService] mysql email lookup failed", (error as Error)?.message ?? error)
-      const users = await readCollection("users")
-      return users.find((u) => u.email === email) || null
     }
+
+    const users = await readCollection("users")
+    return users.find((u) => u.email === email) || null
   }
 
   static async userExists(username: string, email: string): Promise<boolean> {
     try {
       const [rows] = await db.query("SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1", [username, email])
-      return (rows as any[]).length > 0
+      if ((rows as any[]).length > 0) return true
     } catch (error) {
       console.warn("[AuthService] mysql user existence check failed", (error as Error)?.message ?? error)
-      const users = await readCollection("users")
-      return users.some((u) => u.username === username || u.email === email)
     }
+
+    const users = await readCollection("users")
+    return users.some((u) => u.username === username || u.email === email)
   }
 
   static async createUser(user: User): Promise<void> {
