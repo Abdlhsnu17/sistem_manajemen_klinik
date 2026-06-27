@@ -1,16 +1,1 @@
-[
-  {
-    "id": "ins-1",
-    "patientId": "patient-1",
-    "patientName": "Rina Aditya",
-    "provider": "bpjs",
-    "policyNumber": "0001-123456789",
-    "planName": "Program BPJS Kesehatan",
-    "validUntil": "2027-02-14",
-    "rateMultiplier": 0.8,
-    "coverageNotes": "Klaim primer untuk tindakan rawat jalan",
-    "lastVerifiedAt": "2026-02-14T09:42:26.020Z",
-    "createdAt": "2026-02-14T09:42:26.020Z",
-    "updatedAt": "2026-02-14T09:42:26.020Z"
-  }
-]
+[]

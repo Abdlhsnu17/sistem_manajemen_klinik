@@ -45,13 +45,6 @@ CREATE TABLE `appointments` (
   `createdAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data untuk tabel `appointments`
---
-
-INSERT INTO `appointments` (`id`, `patientId`, `patientName`, `doctorId`, `doctorName`, `serviceId`, `serviceName`, `serviceIds`, `serviceNames`, `date`, `time`, `status`, `queueNumber`, `notes`, `createdAt`) VALUES
-('appointment-1', 'patient-1', 'Rina Aditya', 'doctor-1', 'Dr. Ahmad Setiawan, Sp.PD', 'service-1', 'Konsultasi Umum', '[\"service-1\"]', '[\"Konsultasi Umum\"]', '2026-02-11', '09:00:00', 'Menunggu', 1, 'Konsultasi keluhan demam ringan', '2026-02-11 11:14:57');
-
 -- --------------------------------------------------------
 
 --
@@ -62,13 +55,6 @@ CREATE TABLE `appointment_services` (
   `appointmentId` varchar(64) NOT NULL,
   `serviceId` varchar(64) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Dumping data untuk tabel `appointment_services`
---
-
-INSERT INTO `appointment_services` (`appointmentId`, `serviceId`) VALUES
-('appointment-1', 'service-1');
 
 -- --------------------------------------------------------
 
@@ -117,34 +103,6 @@ CREATE TABLE `collections` (
   `data` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`data`))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data untuk tabel `collections`
---
-
-INSERT INTO `collections` (`name`, `data`) VALUES
-('appointments', '[{\"id\":\"appointment-1\",\"patientId\":\"patient-1\",\"patientName\":\"Rina Aditya\",\"doctorId\":\"doctor-1\",\"doctorName\":\"Dr. Ahmad Setiawan, Sp.PD\",\"serviceId\":\"service-1\",\"serviceName\":\"Konsultasi Umum\",\"serviceIds\":[\"service-1\"],\"serviceNames\":[\"Konsultasi Umum\"],\"date\":\"2026-02-11\",\"time\":\"09:00\",\"status\":\"Menunggu\",\"queueNumber\":1,\"notes\":\"Konsultasi keluhan demam ringan\",\"createdAt\":\"2026-02-11T11:14:57.462Z\"}]'),
-('beds', '[{\"id\":\"bed-1\",\"bedNumber\":\"A201\",\"ward\":\"Kamar 1 - Ward A\",\"status\":\"available\",\"lastCleanedAt\":\"2026-02-14T09:42:26.020Z\"},{\"id\":\"bed-2\",\"bedNumber\":\"A202\",\"ward\":\"Kamar 1 - Ward A\",\"status\":\"occupied\",\"lastCleanedAt\":\"2026-02-14T09:42:26.020Z\",\"assignedPatientId\":\"patient-2\"}]'),
-('clinicSettings', '[{\"id\":\"clinic-settings\",\"name\":\"Klinik Anda\",\"address\":\"Jl. Kesehatan No. 12, Jakarta Selatan\",\"phone\":\"021-12345678\",\"email\":\"info@kliniksehat.com\",\"operationalHours\":\"Senin - Sabtu: 08:00 - 20:00\",\"description\":\"Klinik kesehatan terpercaya dengan layanan profesional dan peralatan modern.\",\"createdAt\":\"2026-02-14T14:56:29.263Z\",\"updatedAt\":\"2026-02-14T14:56:29.263Z\"}]'),
-('doctors', '[{\"id\":\"doctor-1\",\"name\":\"Dr. Ahmad Setiawan, Sp.PD\",\"specialization\":\"Penyakit Dalam\",\"phone\":\"081234567890\",\"email\":\"dr.ahmad@kliniksehat.com\",\"schedules\":[{\"day\":\"Senin\",\"startTime\":\"08:00\",\"endTime\":\"12:00\"},{\"day\":\"Rabu\",\"startTime\":\"08:00\",\"endTime\":\"12:00\"},{\"day\":\"Jumat\",\"startTime\":\"08:00\",\"endTime\":\"12:00\"}],\"status\":\"Aktif\",\"createdAt\":\"2026-02-11T11:14:57.462Z\"},{\"id\":\"doctor-2\",\"name\":\"Dr. Dewi Kartika, Sp.A\",\"specialization\":\"Anak\",\"phone\":\"081234567891\",\"email\":\"dr.dewi@kliniksehat.com\",\"schedules\":[{\"day\":\"Selasa\",\"startTime\":\"09:00\",\"endTime\":\"14:00\"},{\"day\":\"Kamis\",\"startTime\":\"09:00\",\"endTime\":\"14:00\"},{\"day\":\"Sabtu\",\"startTime\":\"09:00\",\"endTime\":\"12:00\"}],\"status\":\"Aktif\",\"createdAt\":\"2026-02-11T11:14:57.462Z\"}]'),
-('doctorVisitNotes', '[{\"id\":\"visit-1\",\"admissionId\":\"adm-1\",\"doctorId\":\"doctor-1\",\"doctorName\":\"Dr. Ahmad Setiawan, Sp.PD\",\"date\":\"2026-02-14\",\"note\":\"Pasien stabil, lanjut observasi dan fisioterapi ringan\",\"updatedAt\":\"2026-02-14T09:42:26.020Z\"}]'),
-('documents', '[{\"title\":\"laporan\",\"category\":\"berita-surat-masuk\",\"description\":\"14 februari\",\"filename\":\"1771076811143-1d794995-2577-4062-ac07-026cce9a6466.pdf\",\"originalName\":\"Tugas 6.pdf\",\"mimeType\":\"application/pdf\",\"size\":80108,\"uploader\":\"Fikri Abdillah S\",\"uploadedAt\":\"2026-02-14T13:46:51.156Z\",\"updatedAt\":\"2026-02-14T13:46:51.156Z\",\"id\":\"0f056ec8-e6df-47ee-a831-f4216b1379c6\",\"createdAt\":\"2026-02-14T13:46:51.160Z\"}]'),
-('inpatientAdmissions', '[{\"id\":\"adm-1\",\"patientId\":\"patient-2\",\"patientName\":\"Agus Pratama\",\"bedId\":\"bed-2\",\"bedNumber\":\"A202\",\"ward\":\"Kamar 1 - Ward A\",\"admittedAt\":\"2026-02-14T09:42:26.020Z\",\"status\":\"ongoing\",\"attendingDoctorId\":\"doctor-1\",\"attendingDoctorName\":\"Dr. Ahmad Setiawan, Sp.PD\",\"notes\":\"Pemantauan pasca rawat jalan\",\"updatedAt\":\"2026-02-14T09:42:26.020Z\"}]'),
-('insuranceBridgeMembers', '[{\"id\":\"bridge-1\",\"participantNumber\":\"000123456789\",\"name\":\"Rina Aditya\",\"facility\":\"Klinik Sehat Abdi\",\"status\":\"aktif\",\"coverageLevel\":\"primer\",\"lastClaimDate\":\"2026-02-14T09:42:26.020Z\"}]'),
-('insuranceProfiles', '[{\"id\":\"ins-1\",\"patientId\":\"patient-1\",\"patientName\":\"Rina Aditya\",\"provider\":\"bpjs\",\"policyNumber\":\"0001-123456789\",\"planName\":\"Program BPJS Kesehatan\",\"validUntil\":\"2027-02-14\",\"rateMultiplier\":0.8,\"coverageNotes\":\"Klaim primer untuk tindakan rawat jalan\",\"lastVerifiedAt\":\"2026-02-14T09:42:26.020Z\",\"createdAt\":\"2026-02-14T09:42:26.020Z\",\"updatedAt\":\"2026-02-14T09:42:26.020Z\"}]'),
-('labResults', '[{\"id\":\"lab-1\",\"patientId\":\"patient-1\",\"testName\":\"Complete Blood Count\",\"resultValue\":\"Normal\",\"unit\":\"\",\"performedAt\":\"2026-02-11T11:14:57.463Z\",\"createdAt\":\"2026-02-11T11:14:57.462Z\"}]'),
-('medicalEquipments', '[{\"id\":\"equip-1\",\"code\":\"ALT001\",\"name\":\"Stetoskop\",\"category\":\"Diagnostik\",\"brand\":\"Littmann\",\"model\":\"Classic III\",\"quantity\":5,\"condition\":\"Baik\",\"location\":\"Ruang Periksa 1\",\"purchaseDate\":\"2024-01-15\",\"lastMaintenanceDate\":\"2025-06-01\",\"nextMaintenanceDate\":\"2026-06-01\",\"status\":\"Tersedia\",\"createdAt\":\"2026-02-11T11:14:57.462Z\",\"updatedAt\":\"2026-02-11T11:14:57.462Z\"},{\"id\":\"equip-2\",\"code\":\"ALT002\",\"name\":\"Tensimeter Digital\",\"category\":\"Diagnostik\",\"brand\":\"Omron\",\"model\":\"HEM-7156\",\"quantity\":3,\"condition\":\"Baik\",\"location\":\"Ruang Periksa 1\",\"purchaseDate\":\"2024-03-20\",\"lastMaintenanceDate\":\"2025-03-20\",\"nextMaintenanceDate\":\"2026-03-20\",\"status\":\"Tersedia\",\"createdAt\":\"2026-02-11T11:14:57.462Z\",\"updatedAt\":\"2026-02-11T11:14:57.462Z\"}]'),
-('medicalRecords', '[{\"id\":\"record-1\",\"patientId\":\"patient-1\",\"appointmentId\":\"appointment-1\",\"doctorId\":\"doctor-1\",\"doctorName\":\"Dr. Ahmad Setiawan, Sp.PD\",\"date\":\"2026-02-11\",\"diagnosis\":\"Demam ringan\",\"symptoms\":\"Demam, sakit kepala, badan panas\",\"treatment\":\"Istirahat, minum larutan oralit, dan kontrol kembali 3 hari\",\"notes\":\"Perlu pantau suhu setiap 6 jam\",\"prescription\":[{\"medicineId\":\"med-1\",\"medicineName\":\"Paracetamol 500mg\",\"dosage\":\"1 tablet\",\"frequency\":\"3x sehari\",\"duration\":\"3 hari\",\"quantity\":6}],\"equipmentsUsed\":[{\"equipmentId\":\"equip-1\",\"equipmentName\":\"Stetoskop\",\"usageNotes\":\"Pemeriksaan paru-paru\"}],\"vitalSigns\":{\"bloodPressure\":\"120/80\",\"heartRate\":\"88\",\"temperature\":\"37.8\",\"respiratoryRate\":\"18\"},\"createdAt\":\"2026-02-11T11:14:57.462Z\"}]'),
-('medicines', '[{\"id\":\"med-1\",\"code\":\"OBT001\",\"name\":\"Paracetamol 500mg\",\"genericName\":\"Paracetamol\",\"category\":\"Obat Bebas\",\"form\":\"Tablet\",\"unit\":\"Strip (10 tablet)\",\"stock\":150,\"minStock\":50,\"price\":5000,\"manufacturer\":\"Kimia Farma\",\"expiryDate\":\"2027-12-31\",\"status\":\"Tersedia\",\"createdAt\":\"2026-02-11T11:14:57.462Z\",\"updatedAt\":\"2026-02-11T11:14:57.462Z\"},{\"id\":\"med-2\",\"code\":\"OBT002\",\"name\":\"Amoxicillin 500mg\",\"genericName\":\"Amoxicillin\",\"category\":\"Obat Keras\",\"form\":\"Kapsul\",\"unit\":\"Strip (10 kapsul)\",\"stock\":80,\"minStock\":30,\"price\":15000,\"manufacturer\":\"Sanbe Farma\",\"expiryDate\":\"2026-06-30\",\"status\":\"Tersedia\",\"createdAt\":\"2026-02-11T11:14:57.462Z\",\"updatedAt\":\"2026-02-11T11:14:57.462Z\"}]'),
-('passwordResetRequests', '[{\"id\":\"efb59513-1de7-4bd0-a0ee-4fcea665a8b9\",\"userId\":\"a0e63cce-2387-496d-9d98-7e09e653a815\",\"email\":\"abdh@gmail.com\",\"token\":\"90e41896-f08\",\"expiresAt\":\"2026-02-14T13:06:00.822Z\",\"used\":true,\"createdAt\":\"2026-02-14T12:06:00.822Z\"}]'),
-('patientNotifications', '[{\"id\":\"notice-1\",\"patientId\":\"patient-1\",\"patientName\":\"Rina Aditya\",\"channel\":\"whatsapp\",\"message\":\"Pengingat kontrol 3 hari untuk evaluasi demam\",\"targetAt\":\"2026-02-16T09:42:26.020Z\",\"status\":\"pending\",\"createdAt\":\"2026-02-14T09:42:26.020Z\",\"updatedAt\":\"2026-02-14T09:42:26.020Z\"},{\"patientId\":\"\",\"patientName\":\"\",\"channel\":\"whatsapp\",\"message\":\"\",\"targetAt\":\"2026-02-14\",\"id\":\"4901f882-5e41-421c-8170-f8fe2c889b4d\",\"createdAt\":\"2026-02-14T14:21:29.810Z\"},{\"patientId\":\"\",\"patientName\":\"\",\"channel\":\"whatsapp\",\"message\":\"\",\"targetAt\":\"2026-02-14\",\"id\":\"7b32e256-cb5f-4067-bd0e-aca081cad730\",\"createdAt\":\"2026-02-14T14:21:31.037Z\"},{\"patientId\":\"\",\"patientName\":\"\",\"channel\":\"whatsapp\",\"message\":\"\",\"targetAt\":\"2026-02-14\",\"id\":\"67af6924-8eeb-4feb-b2e3-d6081f6a650b\",\"createdAt\":\"2026-02-14T14:21:34.708Z\"}]'),
-('patients', '[{\"id\":\"patient-1\",\"noRM\":\"RM2407001\",\"nik\":\"3274012201010001\",\"name\":\"Rina Aditya\",\"birthDate\":\"1990-07-12\",\"gender\":\"Perempuan\",\"address\":\"Jl. Melati No. 45, Tebet, Jakarta Selatan\",\"phone\":\"081212121212\",\"email\":\"rina.aditya@example.com\",\"bloodType\":\"A\",\"allergies\":\"Alergi seafood\",\"createdAt\":\"2026-02-11T11:14:57.462Z\",\"updatedAt\":\"2026-02-11T11:14:57.462Z\"},{\"id\":\"patient-2\",\"noRM\":\"RM2407002\",\"nik\":\"3274012201020002\",\"name\":\"Agus Pratama\",\"birthDate\":\"1985-11-02\",\"gender\":\"Laki-laki\",\"address\":\"Jl. Bambu Apus No. 9, Pondok Gede\",\"phone\":\"081298765432\",\"email\":\"agus.pratama@example.com\",\"bloodType\":\"O\",\"createdAt\":\"2026-02-11T11:14:57.462Z\",\"updatedAt\":\"2026-02-11T11:14:57.462Z\"}]'),
-('payments', '[{\"id\":\"payment-1\",\"medicalRecordId\":\"record-1\",\"patientId\":\"patient-1\",\"amount\":125000,\"method\":\"tunai\",\"notes\":\"Pembayaran di loket\",\"createdAt\":\"2026-02-11T11:14:57.462Z\",\"paidAt\":\"2026-02-11T11:14:57.462Z\"}]'),
-('pharmacyRequests', '[{\"id\":\"phar-1\",\"medicalRecordId\":\"record-1\",\"patientId\":\"patient-1\",\"patientName\":\"Rina Aditya\",\"doctorId\":\"doctor-1\",\"doctorName\":\"Dr. Ahmad Setiawan, Sp.PD\",\"prescription\":[{\"medicineId\":\"med-1\",\"medicineName\":\"Paracetamol 500mg\",\"dosage\":\"1 tablet\",\"frequency\":\"3x sehari\",\"duration\":\"3 hari\",\"quantity\":6}],\"status\":\"dispensed\",\"requestedAt\":\"2026-02-14T09:42:26.020Z\",\"updatedAt\":\"2026-02-14T10:25:18.428Z\",\"verificationNotes\":\"Verifikasi aturan pakai dan etiket\",\"dispensingNotes\":\"Obat diserahkan ke pasien\"}]'),
-('preferences', '[]'),
-('satisfactionSurveys', '[{\"id\":\"survey-1\",\"patientId\":\"patient-1\",\"patientName\":\"Rina Aditya\",\"rating\":4,\"comments\":\"Staf ramah, ada sedikit antrean\",\"submittedAt\":\"2026-02-14T09:42:26.020Z\"}]'),
-('services', '[{\"id\":\"service-1\",\"name\":\"Konsultasi Umum\",\"category\":\"Konsultasi\",\"price\":75000,\"duration\":15,\"description\":\"Konsultasi dengan dokter umum\",\"status\":\"Aktif\"},{\"id\":\"service-2\",\"name\":\"Pemeriksaan Darah Lengkap\",\"category\":\"Laboratorium\",\"price\":250000,\"duration\":30,\"description\":\"Pemeriksaan darah lengkap termasuk hemoglobin, leukosit, trombosit\",\"status\":\"Aktif\"},{\"id\":\"service-3\",\"name\":\"Suntik Vitamin\",\"category\":\"Tindakan\",\"price\":100000,\"duration\":15,\"description\":\"Injeksi vitamin untuk meningkatkan daya tahan tubuh\",\"status\":\"Aktif\"}]'),
-('users', '[{\"id\":\"a0e63cce-2387-496d-9d98-7e09e653a815\",\"username\":\"abdillahs17\",\"password\":\"$2a$10$PwWcmJ.KtMe72Kq6h7DvC.BttilDQWrxwOmQ2EoVyaZftG60FHk3S\",\"name\":\"Fikri Abdillah S\",\"email\":\"abdh@gmail.com\",\"role\":\"admin\",\"createdAt\":\"2026-02-13T22:57:57.694Z\"},{\"id\":\"affeccd6-bd1e-4c8a-9e86-c239efa7786f\",\"username\":\"Ubiquiti17\",\"password\":\"$2a$10$cLlsYAUnf6kjIEh3KcQKxeeRN.CU3v35hh0SFM914MAIwBdPsXHwS\",\"name\":\"Ubiquiti\",\"email\":\"ubiquiti@gmail.com\",\"role\":\"admin-ruangan\",\"createdAt\":\"2026-02-15T01:35:12.410Z\"}]');
-
 -- --------------------------------------------------------
 
 --
@@ -179,14 +137,6 @@ CREATE TABLE `doctors` (
   `createdAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data untuk tabel `doctors`
---
-
-INSERT INTO `doctors` (`id`, `name`, `specialization`, `phone`, `email`, `status`, `createdAt`) VALUES
-('doctor-1', 'Dr. Ahmad Setiawan, Sp.PD', 'Penyakit Dalam', '081234567890', 'dr.ahmad@kliniksehat.com', 'Aktif', '2026-02-11 11:14:57'),
-('doctor-2', 'Dr. Dewi Kartika, Sp.A', 'Anak', '081234567891', 'dr.dewi@kliniksehat.com', 'Aktif', '2026-02-11 11:14:57');
-
 -- --------------------------------------------------------
 
 --
@@ -200,18 +150,6 @@ CREATE TABLE `doctor_schedules` (
   `startTime` time NOT NULL,
   `endTime` time NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Dumping data untuk tabel `doctor_schedules`
---
-
-INSERT INTO `doctor_schedules` (`id`, `doctorId`, `day`, `startTime`, `endTime`) VALUES
-('doctor-1-Jumat-08:00', 'doctor-1', 'Jumat', '08:00:00', '12:00:00'),
-('doctor-1-Rabu-08:00', 'doctor-1', 'Rabu', '08:00:00', '12:00:00'),
-('doctor-1-Senin-08:00', 'doctor-1', 'Senin', '08:00:00', '12:00:00'),
-('doctor-2-Kamis-09:00', 'doctor-2', 'Kamis', '09:00:00', '14:00:00'),
-('doctor-2-Sabtu-09:00', 'doctor-2', 'Sabtu', '09:00:00', '12:00:00'),
-('doctor-2-Selasa-09:00', 'doctor-2', 'Selasa', '09:00:00', '14:00:00');
 
 -- --------------------------------------------------------
 
@@ -319,13 +257,6 @@ CREATE TABLE `lab_results` (
   `createdAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data untuk tabel `lab_results`
---
-
-INSERT INTO `lab_results` (`id`, `patientId`, `testName`, `resultValue`, `unit`, `notes`, `performedAt`, `createdAt`) VALUES
-('lab-1', 'patient-1', 'Complete Blood Count', 'Normal', NULL, NULL, '2026-02-11 11:14:57', '2026-02-11 11:14:57');
-
 -- --------------------------------------------------------
 
 --
@@ -351,14 +282,6 @@ CREATE TABLE `medical_equipments` (
   `updatedAt` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data untuk tabel `medical_equipments`
---
-
-INSERT INTO `medical_equipments` (`id`, `code`, `name`, `category`, `brand`, `model`, `quantity`, `condition`, `location`, `purchaseDate`, `lastMaintenanceDate`, `nextMaintenanceDate`, `notes`, `status`, `createdAt`, `updatedAt`) VALUES
-('equip-1', 'ALT001', 'Stetoskop', 'Diagnostik', 'Littmann', 'Classic III', 5, 'Baik', 'Ruang Periksa 1', '2024-01-15', '2025-06-01', '2026-06-01', NULL, 'Tersedia', '2026-02-11 11:14:57', '2026-02-11 11:14:57'),
-('equip-2', 'ALT002', 'Tensimeter Digital', 'Diagnostik', 'Omron', 'HEM-7156', 3, 'Baik', 'Ruang Periksa 1', '2024-03-20', '2025-03-20', '2026-03-20', NULL, 'Tersedia', '2026-02-11 11:14:57', '2026-02-11 11:14:57');
-
 -- --------------------------------------------------------
 
 --
@@ -382,13 +305,6 @@ CREATE TABLE `medical_records` (
   `createdAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data untuk tabel `medical_records`
---
-
-INSERT INTO `medical_records` (`id`, `patientId`, `appointmentId`, `doctorId`, `doctorName`, `date`, `diagnosis`, `symptoms`, `treatment`, `notes`, `prescription`, `equipmentsUsed`, `vitalSigns`, `createdAt`) VALUES
-('record-1', 'patient-1', 'appointment-1', 'doctor-1', 'Dr. Ahmad Setiawan, Sp.PD', '2026-02-11', 'Demam ringan', 'Demam, sakit kepala, badan panas', 'Istirahat, minum larutan oralit, dan kontrol kembali 3 hari', 'Perlu pantau suhu setiap 6 jam', '[{\"medicineId\":\"med-1\",\"medicineName\":\"Paracetamol 500mg\",\"dosage\":\"1 tablet\",\"frequency\":\"3x sehari\",\"duration\":\"3 hari\",\"quantity\":6}]', '[{\"equipmentId\":\"equip-1\",\"equipmentName\":\"Stetoskop\",\"usageNotes\":\"Pemeriksaan paru-paru\"}]', '{\"bloodPressure\":\"120/80\",\"heartRate\":\"88\",\"temperature\":\"37.8\",\"respiratoryRate\":\"18\"}', '2026-02-11 11:14:57');
-
 -- --------------------------------------------------------
 
 --
@@ -402,13 +318,6 @@ CREATE TABLE `medical_record_equipments` (
   `equipmentName` varchar(128) NOT NULL,
   `usageNotes` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Dumping data untuk tabel `medical_record_equipments`
---
-
-INSERT INTO `medical_record_equipments` (`id`, `medicalRecordId`, `equipmentId`, `equipmentName`, `usageNotes`) VALUES
-('record-1-equip-1', 'record-1', 'equip-1', 'Stetoskop', 'Pemeriksaan paru-paru');
 
 -- --------------------------------------------------------
 
@@ -434,14 +343,6 @@ CREATE TABLE `medicines` (
   `createdAt` datetime NOT NULL DEFAULT current_timestamp(),
   `updatedAt` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Dumping data untuk tabel `medicines`
---
-
-INSERT INTO `medicines` (`id`, `code`, `name`, `genericName`, `category`, `form`, `unit`, `stock`, `minStock`, `price`, `manufacturer`, `expiryDate`, `description`, `status`, `createdAt`, `updatedAt`) VALUES
-('med-1', 'OBT001', 'Paracetamol 500mg', 'Paracetamol', 'Obat Bebas', 'Tablet', 'Strip (10 tablet)', 150, 50, 5000.00, 'Kimia Farma', '2027-12-31', NULL, 'Tersedia', '2026-02-11 11:14:57', '2026-02-11 11:14:57'),
-('med-2', 'OBT002', 'Amoxicillin 500mg', 'Amoxicillin', 'Obat Keras', 'Kapsul', 'Strip (10 kapsul)', 80, 30, 15000.00, 'Sanbe Farma', '2026-06-30', NULL, 'Tersedia', '2026-02-11 11:14:57', '2026-02-11 11:14:57');
 
 -- --------------------------------------------------------
 
@@ -483,14 +384,6 @@ CREATE TABLE `patients` (
   `updatedAt` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data untuk tabel `patients`
---
-
-INSERT INTO `patients` (`id`, `noRM`, `nik`, `name`, `birthDate`, `gender`, `address`, `phone`, `email`, `bloodType`, `allergies`, `emergencyContact`, `emergencyPhone`, `createdAt`, `updatedAt`) VALUES
-('patient-1', 'RM2407001', '3274012201010001', 'Rina Aditya', '1990-07-12', 'Perempuan', 'Jl. Melati No. 45, Tebet, Jakarta Selatan', '081212121212', 'rina.aditya@example.com', 'A', 'Alergi seafood', NULL, NULL, '2026-02-11 11:14:57', '2026-02-11 11:14:57'),
-('patient-2', 'RM2407002', '3274012201020002', 'Agus Pratama', '1985-11-02', 'Laki-laki', 'Jl. Bambu Apus No. 9, Pondok Gede', '081298765432', 'agus.pratama@example.com', 'O', NULL, NULL, NULL, '2026-02-11 11:14:57', '2026-02-11 11:14:57');
-
 -- --------------------------------------------------------
 
 --
@@ -523,13 +416,6 @@ CREATE TABLE `payment_records` (
   `createdAt` datetime NOT NULL DEFAULT current_timestamp(),
   `paidAt` datetime NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Dumping data untuk tabel `payment_records`
---
-
-INSERT INTO `payment_records` (`id`, `medicalRecordId`, `patientId`, `amount`, `method`, `notes`, `createdAt`, `paidAt`) VALUES
-('payment-1', 'record-1', 'patient-1', 125000.00, 'tunai', 'Pembayaran di loket', '2026-02-11 11:14:57', '2026-02-11 11:14:57');
 
 -- --------------------------------------------------------
 
@@ -567,13 +453,6 @@ CREATE TABLE `prescriptions` (
   `notes` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data untuk tabel `prescriptions`
---
-
-INSERT INTO `prescriptions` (`id`, `medicalRecordId`, `medicineId`, `medicineName`, `dosage`, `frequency`, `duration`, `quantity`, `notes`) VALUES
-('record-1-med-1', 'record-1', 'med-1', 'Paracetamol 500mg', '1 tablet', '3x sehari', '3 hari', 6, NULL);
-
 -- --------------------------------------------------------
 
 --
@@ -605,15 +484,6 @@ CREATE TABLE `services` (
   `status` enum('Aktif','Tidak Aktif') NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data untuk tabel `services`
---
-
-INSERT INTO `services` (`id`, `name`, `category`, `price`, `duration`, `description`, `status`) VALUES
-('service-1', 'Konsultasi Umum', 'Konsultasi', 75000.00, 15, 'Konsultasi dengan dokter umum', 'Aktif'),
-('service-2', 'Pemeriksaan Darah Lengkap', 'Laboratorium', 250000.00, 30, 'Pemeriksaan darah lengkap termasuk hemoglobin, leukosit, trombosit', 'Aktif'),
-('service-3', 'Suntik Vitamin', 'Tindakan', 100000.00, 15, 'Injeksi vitamin untuk meningkatkan daya tahan tubuh', 'Aktif');
-
 -- --------------------------------------------------------
 
 --
@@ -629,14 +499,6 @@ CREATE TABLE `users` (
   `password` varchar(255) NOT NULL,
   `createdAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Dumping data untuk tabel `users`
---
-
-INSERT INTO `users` (`id`, `username`, `name`, `email`, `role`, `password`, `createdAt`) VALUES
-('a0e63cce-2387-496d-9d98-7e09e653a815', 'abdillahs17', 'Fikri Abdillah S', 'abdh@gmail.com', 'admin', '$2a$10$GiN4.LVdxYaOpsrYDcNZHe17DhGkBWJkOsSMDLAfVzlLzbH6Cdr.q', '2026-02-13 22:57:57'),
-('affeccd6-bd1e-4c8a-9e86-c239efa7786f', 'Ubiquiti17', 'Ubiquiti', 'ubiquiti@gmail.com', 'admin-ruangan', '$2a$10$cLlsYAUnf6kjIEh3KcQKxeeRN.CU3v35hh0SFM914MAIwBdPsXHwS', '2026-02-15 01:35:12');
 
 -- --------------------------------------------------------
 

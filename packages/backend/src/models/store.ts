@@ -14,7 +14,22 @@ const getRedisKey = (collection: CollectionName) => `${REDIS_PREFIX}${collection
 async function ensureSchema() {
   try {
     const sql = await fs.readFile(SCHEMA_FILE, "utf-8")
-    await db.query(sql)
+    const statements = sql
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("--"))
+      .join("\n")
+      .split(";")
+      .map((statement) => statement.trim())
+      .filter(Boolean)
+
+    for (const statement of statements) {
+      try {
+        await db.query(statement)
+      } catch {
+        // Keep startup tolerant for existing databases where tables,
+        // indexes, or constraints may already exist.
+      }
+    }
   } catch {
     // ignore schema init failures (e.g., when database user lacks privileges)
   }

@@ -1,11 +1,1 @@
-[
-  {
-    "id": "lab-1",
-    "patientId": "patient-1",
-    "testName": "Complete Blood Count",
-    "resultValue": "Normal",
-    "unit": "",
-    "performedAt": "2026-02-08T23:05:55.452Z",
-    "createdAt": "2026-02-08T23:05:55.451Z"
-  }
-]
+[]
