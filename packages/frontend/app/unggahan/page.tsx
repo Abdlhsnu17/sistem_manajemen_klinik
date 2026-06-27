@@ -47,7 +47,7 @@ const DOCUMENT_API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
 const formatCategoryLabel = (value: DocumentCategory) =>
   DOCUMENT_CATEGORIES.find((item) => item.value === value)?.label ?? value
 
-const allowedRoles = ["admin", "admin-ruangan"]
+const allowedRoles = ["admin", "admin-ruangan", "super-admin"]
 
 export default function UnggahanPage() {
   const router = useRouter()

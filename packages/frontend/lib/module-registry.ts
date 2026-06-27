@@ -1,25 +1,25 @@
-import type { User } from "@/lib/auth-types"
+import type { User } from "@/lib/auth-types";
+import type { LucideIcon } from "lucide-react";
 import {
-  BedDouble,
-  CalendarDays,
-  ChartBar,
-  ClipboardList,
-  CreditCard,
-  FileText,
-  FlaskConical,
-  LayoutDashboard,
-  MessageCircle,
-  Package,
-  Pill,
-  Settings,
-  ShieldCheck,
-  Stethoscope,
-  UploadCloud,
-  UserCog,
-  Users,
-  Wrench,
-} from "lucide-react"
-import type { LucideIcon } from "lucide-react"
+    BedDouble,
+    CalendarDays,
+    ChartBar,
+    ClipboardList,
+    CreditCard,
+    FileText,
+    FlaskConical,
+    LayoutDashboard,
+    MessageCircle,
+    Package,
+    Pill,
+    Settings,
+    ShieldCheck,
+    Stethoscope,
+    UploadCloud,
+    UserCog,
+    Users,
+    Wrench,
+} from "lucide-react";
 
 export type UserRole = User["role"]
 
@@ -187,7 +187,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Simpan dan unduh dokumen operasional klinik.",
         href: "/unggahan",
         icon: UploadCloud,
-        roles: ["admin", "admin-ruangan"],
+        roles: ["admin", "admin-ruangan", "super-admin"],
         toneClassName: "bg-chart-3/10 text-chart-3",
       },
       {

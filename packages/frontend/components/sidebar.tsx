@@ -1,20 +1,20 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { getCurrentUser, logout } from "@/lib/auth-utils"
-import { cn } from "@/lib/utils"
-import Image from "next/image"
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { getCurrentUser, logout } from "@/lib/auth-utils";
+import { LOGO_SRC } from "@/lib/brand";
+import { getAllowedModuleSections } from "@/lib/module-registry";
+import { cn } from "@/lib/utils";
 import {
     ChevronLeft,
     LogOut,
     Menu,
-} from "lucide-react"
-import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { useRef } from "react"
-import { LOGO_SRC } from "@/lib/brand"
-import { getAllowedModuleSections } from "@/lib/module-registry"
+} from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useRef } from "react";
 
 type SidebarProps = {
   collapsed?: boolean
@@ -71,35 +71,37 @@ export default function Sidebar({
         <div className={cn("flex h-full flex-col", collapsed ? "md:gap-2" : "gap-3")}>
           <div
             className={cn(
-              "neumorphic-surface flex h-14 items-center justify-between gap-3 px-3 transition-all duration-300",
-              collapsed ? "md:h-auto md:flex-col md:justify-center md:gap-1.5 md:px-2 md:py-2" : ""
+              "neumorphic-surface flex h-14 items-center justify-between gap-2 px-3 transition-all duration-300"
             )}
           >
-            <div className={cn("flex items-center gap-2", collapsed && "justify-center")}>
-              <div className="flex h-10 w-10 items-center justify-center rounded-[1rem] bg-sidebar-primary text-sidebar-primary-foreground">
+            <Link
+              href="/dashboard"
+              className="flex min-w-0 items-center gap-2.5 overflow-hidden"
+              onClick={handleLinkClick}
+            >
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[0.875rem] bg-sidebar-primary text-sidebar-primary-foreground">
                 <Image
                   src={LOGO_SRC}
                   alt="Logo aplikasi"
-                  width={34}
-                  height={34}
-                  className="h-full w-full rounded-[1rem] object-contain"
+                  width={32}
+                  height={32}
+                  className="h-8 w-8 object-contain"
                   priority
                 />
               </div>
-              {!collapsed && (
-                <div className="flex flex-col">
-                  <span className="text-[0.65rem] uppercase tracking-[0.3em] text-muted-foreground">
-                    Sistem Klinik
-                  </span>
-                </div>
-              )}
-            </div>
+              <span
+                className={cn("truncate text-lg font-semibold text-foreground", collapsed && "sr-only")}
+              >
+                SIMKLAB
+              </span>
+            </Link>
             <Button
               variant="ghost"
               size="icon"
               onClick={handleToggleDesktop}
               aria-label={collapsed ? "Tampilkan sidebar" : "Sembunyikan sidebar"}
               aria-expanded={!collapsed}
+              className="hidden shrink-0 md:flex"
             >
               {collapsed ? <Menu className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
             </Button>
