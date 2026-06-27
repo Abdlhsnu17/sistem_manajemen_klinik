@@ -68,20 +68,20 @@ export default function ClientLayout({
     <>
       {showLayout ? (
         <ThemeModeProvider>
-          <div className="flex h-screen bg-background">
+          <div className="flex h-screen bg-background md:gap-6 lg:gap-8">
             <Sidebar
               collapsed={isSidebarCollapsed}
               isMobileOpen={isMobileSidebarOpen}
               onMobileClose={() => setIsMobileSidebarOpen(false)}
               onToggleDesktop={toggleDesktopSidebar}
             />
-            <div className="flex flex-1 flex-col overflow-hidden transition-all duration-300">
+            <div className="flex min-w-0 flex-1 flex-col gap-6 overflow-hidden pt-4 pr-4 pb-4 transition-all duration-300 sm:pt-6 sm:pr-6 sm:pb-6 md:pt-6 md:pr-8 md:pb-8">
               <Header
                 onToggleMobileSidebar={toggleMobileSidebar}
                 isMobileSidebarOpen={isMobileSidebarOpen}
               />
-              <main className="flex-1 overflow-auto bg-transparent">
-                <div className="mx-auto flex w-full max-w-full flex-col gap-6 px-4 py-6 sm:px-6 md:px-10 lg:px-12">
+              <main className="min-h-0 flex-1 overflow-auto bg-transparent">
+                <div className="flex w-full max-w-full flex-col gap-6 px-0 pb-6">
                   {children}
                 </div>
               </main>

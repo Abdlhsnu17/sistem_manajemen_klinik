@@ -2,8 +2,10 @@ import { Router } from "express"
 import { body } from "express-validator"
 import { InsuranceService } from "../services/insuranceService"
 import { validate } from "../middlewares/validate"
+import { requireRole } from "../middlewares/auth"
 
 export const insuranceRouter = Router()
+const requireInsuranceAccess = requireRole("admin", "admin-ruangan", "resepsionis")
 
 /**
  * @openapi
@@ -14,7 +16,7 @@ export const insuranceRouter = Router()
  *     responses:
  *       200: { description: OK }
  */
-insuranceRouter.get("/profiles", async (req, res, next) => {
+insuranceRouter.get("/profiles", requireInsuranceAccess, async (req, res, next) => {
   try {
     const data = await InsuranceService.listProfiles()
     res.json(data)
@@ -35,6 +37,7 @@ insuranceRouter.get("/profiles", async (req, res, next) => {
  */
 insuranceRouter.post(
   "/profiles",
+  requireInsuranceAccess,
   validate([
     body("patientId").isString().trim().notEmpty(),
     body("provider").isIn(["bpjs", "asuransi-swasta"]),
@@ -70,6 +73,7 @@ insuranceRouter.post(
  */
 insuranceRouter.put(
   "/profiles/:id",
+  requireInsuranceAccess,
   validate([body().notEmpty().withMessage("Body request tidak boleh kosong")]),
   async (req, res, next) => {
     try {
@@ -93,7 +97,7 @@ insuranceRouter.put(
  *     responses:
  *       200: { description: OK }
  */
-insuranceRouter.get("/bridge/members", async (req, res, next) => {
+insuranceRouter.get("/bridge/members", requireInsuranceAccess, async (req, res, next) => {
   try {
     const data = await InsuranceService.listBridgeMembers()
     res.json(data)
@@ -122,6 +126,7 @@ insuranceRouter.get("/bridge/members", async (req, res, next) => {
  */
 insuranceRouter.post(
   "/bridge/bpjs",
+  requireInsuranceAccess,
   validate([body("participantNumber").isString().trim().notEmpty()]),
   async (req, res, next) => {
     try {

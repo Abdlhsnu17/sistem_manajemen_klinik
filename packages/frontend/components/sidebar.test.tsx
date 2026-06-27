@@ -47,4 +47,15 @@ describe("Sidebar", () => {
     render(<Sidebar />)
     expect(screen.queryByText("Dashboard")).not.toBeInTheDocument()
   })
+
+  it("meminimize panel user dan menyisakan tombol keluar berbentuk ikon saat collapsed", () => {
+    mockGetCurrentUser.mockReturnValue({ name: "Admin Klinik", role: "admin" })
+    render(<Sidebar collapsed />)
+
+    expect(screen.queryByText("Admin Klinik")).not.toBeInTheDocument()
+
+    const logoutButton = screen.getByRole("button", { name: "Keluar" })
+    expect(logoutButton).toHaveClass("md:w-11")
+    expect(logoutButton).toHaveClass("md:h-11")
+  })
 })

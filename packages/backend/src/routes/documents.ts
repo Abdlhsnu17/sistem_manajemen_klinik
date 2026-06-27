@@ -1,9 +1,11 @@
 import fs from "fs"
 import path from "path"
 import { randomUUID } from "crypto"
+import type { NextFunction, Request, Response } from "express"
 import { Router } from "express"
 import multer from "multer"
 import { DocumentController } from "../controllers/documentController"
+import { requireRole } from "../middlewares/auth"
 
 const UPLOAD_DIR = path.resolve(__dirname, "..", "..", "uploads")
 fs.mkdirSync(UPLOAD_DIR, { recursive: true })
@@ -18,14 +20,45 @@ const storage = multer.diskStorage({
   },
 })
 
+const allowedFileTypes = new Map([
+  [".pdf", new Set(["application/pdf"])],
+  [".png", new Set(["image/png"])],
+  [".jpg", new Set(["image/jpeg"])],
+  [".jpeg", new Set(["image/jpeg"])],
+  [".doc", new Set(["application/msword"])],
+  [".docx", new Set(["application/vnd.openxmlformats-officedocument.wordprocessingml.document"])],
+  [".xls", new Set(["application/vnd.ms-excel"])],
+  [".xlsx", new Set(["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"])],
+])
+
 const upload = multer({
   storage,
   limits: {
     fileSize: 25 * 1024 * 1024,
   },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase()
+    const mimeTypes = allowedFileTypes.get(ext)
+    if (mimeTypes?.has(file.mimetype)) return cb(null, true)
+    cb(new Error("Tipe file tidak diizinkan"))
+  },
 })
 
+function uploadDocument(req: Request, res: Response, next: NextFunction) {
+  upload.single("file")(req, res, (error) => {
+    if (!error) return next()
+
+    if (error instanceof multer.MulterError) {
+      return res.status(400).json({ message: error.code === "LIMIT_FILE_SIZE" ? "Ukuran file maksimal 25MB" : error.message })
+    }
+
+    return res.status(400).json({ message: error instanceof Error ? error.message : "Upload file gagal" })
+  })
+}
+
 export const documentsRouter = Router()
+const requireDocumentRead = requireRole("admin", "admin-ruangan", "resepsionis")
+const requireDocumentWrite = requireRole("admin", "admin-ruangan")
 
 /**
  * @openapi
@@ -40,7 +73,7 @@ export const documentsRouter = Router()
  *     responses:
  *       200: { description: OK }
  */
-documentsRouter.get("/", DocumentController.list)
+documentsRouter.get("/", requireDocumentRead, DocumentController.list)
 
 /**
  * @openapi
@@ -57,7 +90,7 @@ documentsRouter.get("/", DocumentController.list)
  *       200: { description: OK }
  *       404: { description: Tidak ditemukan }
  */
-documentsRouter.get("/:id/view", DocumentController.view)
+documentsRouter.get("/:id/view", requireDocumentRead, DocumentController.view)
 
 /**
  * @openapi
@@ -74,7 +107,7 @@ documentsRouter.get("/:id/view", DocumentController.view)
  *       200: { description: OK }
  *       404: { description: Tidak ditemukan }
  */
-documentsRouter.get("/:id/download", DocumentController.download)
+documentsRouter.get("/:id/download", requireDocumentRead, DocumentController.download)
 
 /**
  * @openapi
@@ -91,7 +124,7 @@ documentsRouter.get("/:id/download", DocumentController.download)
  *       200: { description: OK }
  *       404: { description: Tidak ditemukan }
  */
-documentsRouter.get("/:id", DocumentController.getOne)
+documentsRouter.get("/:id", requireDocumentRead, DocumentController.getOne)
 
 /**
  * @openapi
@@ -115,7 +148,7 @@ documentsRouter.get("/:id", DocumentController.getOne)
  *       201: { description: Created }
  *       400: { description: Data tidak valid }
  */
-documentsRouter.post("/", upload.single("file"), DocumentController.upload)
+documentsRouter.post("/", requireDocumentWrite, uploadDocument, DocumentController.upload)
 
 /**
  * @openapi
@@ -132,4 +165,4 @@ documentsRouter.post("/", upload.single("file"), DocumentController.upload)
  *       204: { description: Deleted }
  *       404: { description: Tidak ditemukan }
  */
-documentsRouter.delete("/:id", DocumentController.delete)
+documentsRouter.delete("/:id", requireDocumentWrite, DocumentController.delete)

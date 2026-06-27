@@ -485,7 +485,7 @@ export default function RekamMedisPage() {
     : []
 
   return (
-    <div className="p-6 md:p-8 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
@@ -543,7 +543,7 @@ export default function RekamMedisPage() {
                   </Select>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-border/60 bg-muted/40 p-4 space-y-1">
+                <div className="rounded-2xl border border-border/60 bg-transparent p-4 space-y-1">
                   <p className="text-xs text-muted-foreground">Kunjungan</p>
                   <p className="font-medium">
                     {selectedAppointment?.patientName ??
@@ -575,7 +575,7 @@ export default function RekamMedisPage() {
                   </TabsList>
 
                   <TabsContent value="info" className="space-y-4 mt-4">
-                    <div className="p-3 bg-muted rounded-lg">
+                    <div className="rounded-lg border border-border/60 bg-transparent p-3">
                       <p className="text-sm font-medium">{selectedAppointment.patientName}</p>
                       <p className="text-xs text-muted-foreground">
                         Dokter: {selectedAppointment.doctorName} | {formatDate(selectedAppointment.date)}
@@ -664,7 +664,7 @@ export default function RekamMedisPage() {
                   </TabsContent>
 
                   <TabsContent value="vitals" className="space-y-4 mt-4">
-                    <div className="p-4 bg-muted/50 rounded-lg">
+                    <div className="rounded-lg border border-border/60 bg-transparent p-4">
                       <h4 className="font-medium mb-4 flex items-center gap-2">
                         <Heart className="w-4 h-4 text-destructive" />
                         Tanda-Tanda Vital
@@ -750,7 +750,7 @@ export default function RekamMedisPage() {
                                 className={`p-2 rounded-lg border cursor-pointer transition-colors ${
                                   prescriptions.some((p) => p.medicineId === med.id)
                                     ? "border-primary bg-primary/5"
-                                    : "hover:bg-muted"
+                                    : "hover:bg-transparent"
                                 }`}
                                 onClick={() => addPrescription(med)}
                               >
@@ -777,7 +777,7 @@ export default function RekamMedisPage() {
                           {prescriptions.map((rx, index) => {
                             const med = medicines.find((m) => m.id === rx.medicineId)
                             return (
-                              <div key={index} className="p-3 bg-muted rounded-lg space-y-3">
+                              <div key={index} className="rounded-lg border border-border/60 bg-transparent p-3 space-y-3">
                                 <div className="flex justify-between items-center">
                                   <div>
                                     <span className="font-medium">{rx.medicineName}</span>
@@ -891,7 +891,7 @@ export default function RekamMedisPage() {
                     </div>
 
                     {selectedEquipments.length > 0 && (
-                      <div className="p-3 bg-muted rounded-lg">
+                      <div className="rounded-lg border border-border/60 bg-transparent p-3">
                         <p className="text-sm font-medium mb-2">
                           Alat yang dipilih: {selectedEquipments.length}
                         </p>
@@ -1109,7 +1109,7 @@ export default function RekamMedisPage() {
                 const patient = getPatientById(viewingRecord.patientId)
                 return (
                   <>
-                    <div className="p-4 bg-muted rounded-lg">
+                    <div className="rounded-lg border border-border/60 bg-transparent p-4">
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <p className="text-sm text-muted-foreground">Pasien</p>
@@ -1142,37 +1142,37 @@ export default function RekamMedisPage() {
                         </h4>
                         <div className="grid grid-cols-3 gap-3">
                           {viewingRecord.vitalSigns.bloodPressure && (
-                            <div className="p-2 bg-muted/50 rounded">
+                            <div className="rounded border border-border/60 bg-transparent p-2">
                               <p className="text-xs text-muted-foreground">Tekanan Darah</p>
                               <p className="font-medium">{viewingRecord.vitalSigns.bloodPressure}</p>
                             </div>
                           )}
                           {viewingRecord.vitalSigns.heartRate && (
-                            <div className="p-2 bg-muted/50 rounded">
+                            <div className="rounded border border-border/60 bg-transparent p-2">
                               <p className="text-xs text-muted-foreground">Detak Jantung</p>
                               <p className="font-medium">{viewingRecord.vitalSigns.heartRate}</p>
                             </div>
                           )}
                           {viewingRecord.vitalSigns.temperature && (
-                            <div className="p-2 bg-muted/50 rounded">
+                            <div className="rounded border border-border/60 bg-transparent p-2">
                               <p className="text-xs text-muted-foreground">Suhu</p>
                               <p className="font-medium">{viewingRecord.vitalSigns.temperature}</p>
                             </div>
                           )}
                           {viewingRecord.vitalSigns.weight && (
-                            <div className="p-2 bg-muted/50 rounded">
+                            <div className="rounded border border-border/60 bg-transparent p-2">
                               <p className="text-xs text-muted-foreground">Berat Badan</p>
                               <p className="font-medium">{viewingRecord.vitalSigns.weight}</p>
                             </div>
                           )}
                           {viewingRecord.vitalSigns.height && (
-                            <div className="p-2 bg-muted/50 rounded">
+                            <div className="rounded border border-border/60 bg-transparent p-2">
                               <p className="text-xs text-muted-foreground">Tinggi Badan</p>
                               <p className="font-medium">{viewingRecord.vitalSigns.height}</p>
                             </div>
                           )}
                           {viewingRecord.vitalSigns.respiratoryRate && (
-                            <div className="p-2 bg-muted/50 rounded">
+                            <div className="rounded border border-border/60 bg-transparent p-2">
                               <p className="text-xs text-muted-foreground">Laju Pernapasan</p>
                               <p className="font-medium">{viewingRecord.vitalSigns.respiratoryRate}</p>
                             </div>
@@ -1184,13 +1184,13 @@ export default function RekamMedisPage() {
                     <div className="grid md:grid-cols-2 gap-4">
                       <div>
                         <h4 className="font-medium mb-1">Keluhan</h4>
-                        <p className="text-sm text-muted-foreground bg-muted/50 p-3 rounded">
+                        <p className="rounded border border-border/60 bg-transparent p-3 text-sm text-muted-foreground">
                           {viewingRecord.symptoms}
                         </p>
                       </div>
                       <div>
                         <h4 className="font-medium mb-1">Diagnosis</h4>
-                        <p className="text-sm text-muted-foreground bg-muted/50 p-3 rounded">
+                        <p className="rounded border border-border/60 bg-transparent p-3 text-sm text-muted-foreground">
                           {viewingRecord.diagnosis}
                         </p>
                       </div>
@@ -1198,7 +1198,7 @@ export default function RekamMedisPage() {
 
                     <div>
                       <h4 className="font-medium mb-1">Tindakan</h4>
-                      <p className="text-sm text-muted-foreground bg-muted/50 p-3 rounded">
+                      <p className="rounded border border-border/60 bg-transparent p-3 text-sm text-muted-foreground">
                         {viewingRecord.treatment}
                       </p>
                     </div>
@@ -1213,7 +1213,7 @@ export default function RekamMedisPage() {
                           {viewingRecordLabResults.slice(0, 3).map((result) => (
                             <div
                               key={result.id}
-                              className="rounded-2xl border border-border bg-muted/40 p-3 space-y-1"
+                              className="rounded-2xl border border-border bg-transparent p-3 space-y-1"
                             >
                               <p className="text-sm font-semibold">{result.testName}</p>
                               <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
@@ -1264,7 +1264,7 @@ export default function RekamMedisPage() {
                         </h4>
                         <div className="flex flex-wrap gap-2">
                           {viewingRecord.equipmentsUsed.map((eq, i) => (
-                            <div key={i} className="p-2 bg-muted rounded-lg">
+                            <div key={i} className="rounded-lg border border-border/60 bg-transparent p-2">
                               <p className="font-medium text-sm">{eq.equipmentName}</p>
                               {eq.usageNotes && (
                                 <p className="text-xs text-muted-foreground">{eq.usageNotes}</p>
@@ -1278,13 +1278,13 @@ export default function RekamMedisPage() {
                     {viewingRecord.notes && (
                       <div>
                         <h4 className="font-medium mb-1">Catatan Tambahan</h4>
-                        <p className="text-sm text-muted-foreground bg-muted/50 p-3 rounded">
+                        <p className="rounded border border-border/60 bg-transparent p-3 text-sm text-muted-foreground">
                           {viewingRecord.notes}
                         </p>
                       </div>
                     )}
                     {viewingRecordPricing && (
-                      <div className="rounded-2xl border border-border bg-muted/60 p-4 space-y-3">
+                      <div className="rounded-2xl border border-border bg-transparent p-4 space-y-3">
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="text-xs text-muted-foreground">Ringkasan Tagihan</p>

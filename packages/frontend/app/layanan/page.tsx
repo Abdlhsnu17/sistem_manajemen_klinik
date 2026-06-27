@@ -154,7 +154,7 @@ export default function LayananPage() {
   const categoryBadgeClass = "bg-primary/10 text-primary"
 
   return (
-    <div className="p-6 md:p-8 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
@@ -445,7 +445,7 @@ export default function LayananPage() {
                           className={
                             service.status === "Aktif"
                               ? "bg-chart-2 text-foreground"
-                              : "bg-muted text-muted-foreground"
+                              : "border border-border bg-transparent text-muted-foreground"
                           }
                         >
                           {service.status}

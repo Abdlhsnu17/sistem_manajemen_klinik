@@ -351,12 +351,14 @@ Di root project, script utama yang tersedia adalah:
 npm run dev
 npm run dev:frontend
 npm run dev:backend
+npm run build
+npm run build:backend
 npm run build:frontend
 npm run start:frontend
 npm run lint:frontend
 ```
 
-Catatan: saat ini root project belum menyediakan script build backend dari level root, tetapi backend memiliki script sendiri di `packages/backend/package.json`.
+Catatan: root project sudah menyediakan script build backend dan frontend. Test package tetap dijalankan dari package masing-masing, misalnya `npm test --prefix packages/backend` dan `npm test --prefix packages/frontend`.
 
 ## Ringkasan Implementasi Kode
 
@@ -365,9 +367,10 @@ Secara umum, kode aplikasi ini dibangun dengan pola berikut:
 - Frontend Next.js menangani navigasi halaman, form input, dashboard, dan interaksi pengguna.
 - Frontend menggunakan helper `api-client.ts` untuk berkomunikasi dengan backend melalui endpoint `/api`.
 - Backend Express memisahkan routing, controller, dan service agar logika bisnis tidak tercampur dengan handler HTTP.
+- Registrasi publik membuat akun `pasien`; pembuatan dan perubahan akun petugas dilakukan oleh admin melalui modul pengguna.
 - Data utama diupayakan tersimpan ke MySQL, lalu dicache ke Redis bila tersedia.
 - Backend juga menyimpan backup/fallback data ke file JSON dalam `packages/backend/src/data`.
-- Dokumen diunggah ke folder `packages/backend/uploads`.
+- Dokumen diunggah ke folder `packages/backend/uploads` melalui endpoint dokumen khusus dengan validasi tipe file.
 
 ## Ringkasan Struktur Halaman Frontend
 

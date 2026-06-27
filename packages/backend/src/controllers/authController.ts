@@ -2,7 +2,8 @@ import bcrypt from "bcryptjs"
 import type { Request, Response } from "express"
 import { AuthService } from "../services/authService"
 import { generateId, now, sanitizeUser } from "../utils"
-import { signAuthToken } from "../middlewares/auth"
+import { clearAuthCookie, setAuthCookie, signAuthToken } from "../middlewares/auth"
+import { NODE_ENV } from "../config/appConfig"
 import type { User } from "../types"
 
 export class AuthController {
@@ -17,7 +18,8 @@ export class AuthController {
       if (!passwordMatch) return res.status(401).json({ message: "Kredensial tidak valid" })
 
       const token = signAuthToken(found)
-      return res.json({ user: sanitizeUser(found), token })
+      setAuthCookie(res, token)
+      return res.json({ user: sanitizeUser(found) })
     } catch (error) {
       console.error("/auth/login error", error)
       return res.status(500).json({ message: "Internal server error" })
@@ -25,9 +27,7 @@ export class AuthController {
   }
 
   static async register(req: Request, res: Response) {
-    const { username, password, name, email, role } = req.body as Required<
-      Pick<User, "username" | "password" | "name" | "email" | "role">
-    >
+    const { username, password, name, email } = req.body as Required<Pick<User, "username" | "password" | "name" | "email">>
     try {
       const exists = await AuthService.userExists(username, email)
       if (exists) {
@@ -36,10 +36,11 @@ export class AuthController {
       const id = generateId()
       const createdAt = now()
       const hashedPassword = await bcrypt.hash(password, 10)
-      const newUser: User = { id, username, password: hashedPassword, name, email, role: role as User["role"], createdAt }
+      const newUser: User = { id, username, password: hashedPassword, name, email, role: "pasien", createdAt }
       await AuthService.createUser(newUser)
       const token = signAuthToken(newUser)
-      return res.status(201).json({ user: sanitizeUser(newUser), token })
+      setAuthCookie(res, token)
+      return res.status(201).json({ user: sanitizeUser(newUser) })
     } catch (error) {
       console.error("/auth/register error", error)
       return res.status(500).json({ message: "Internal server error" })
@@ -50,10 +51,15 @@ export class AuthController {
     const { email } = req.body as { email: string }
     try {
       const userRow = await AuthService.findUserByEmail(email)
-      if (!userRow) return res.status(404).json({ message: "Email tidak ditemukan" })
+      if (!userRow) {
+        return res.status(201).json({ message: "Jika email terdaftar, instruksi reset password akan dibuat." })
+      }
 
       const payload = await AuthService.createPasswordResetRequest(userRow)
-      return res.status(201).json({ token: payload.token })
+      return res.status(201).json({
+        message: "Instruksi reset password telah dibuat.",
+        ...(NODE_ENV !== "production" ? { devToken: payload.token } : {}),
+      })
     } catch (error) {
       console.error("/auth/request-password-reset error", error)
       return res.status(500).json({ message: "Internal server error" })
@@ -75,5 +81,10 @@ export class AuthController {
       console.error("/auth/reset-password error", error)
       return res.status(500).json({ message: "Internal server error" })
     }
+  }
+
+  static logout(req: Request, res: Response) {
+    clearAuthCookie(res)
+    return res.status(204).send()
   }
 }

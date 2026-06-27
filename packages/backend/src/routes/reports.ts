@@ -1,8 +1,10 @@
 import { Router } from "express"
 import { ReportService } from "../services/reportService"
 import { PdfReportService } from "../services/pdfReportService"
+import { requireRole } from "../middlewares/auth"
 
 export const reportsRouter = Router()
+const requireReportsAccess = requireRole("admin", "admin-ruangan")
 
 /**
  * @openapi
@@ -13,7 +15,7 @@ export const reportsRouter = Router()
  *     responses:
  *       200: { description: OK }
  */
-reportsRouter.get("/morbiditas", async (req, res, next) => {
+reportsRouter.get("/morbiditas", requireReportsAccess, async (req, res, next) => {
   try {
     const data = await ReportService.getMorbidity(10)
     res.json(data)
@@ -34,7 +36,7 @@ reportsRouter.get("/morbiditas", async (req, res, next) => {
  *         content:
  *           application/pdf: {}
  */
-reportsRouter.get("/morbiditas/pdf", async (req, res, next) => {
+reportsRouter.get("/morbiditas/pdf", requireReportsAccess, async (req, res, next) => {
   try {
     res.setHeader("Content-Type", "application/pdf")
     res.setHeader("Content-Disposition", "attachment; filename=laporan-morbiditas.pdf")
@@ -54,7 +56,7 @@ reportsRouter.get("/morbiditas/pdf", async (req, res, next) => {
  *     responses:
  *       200: { description: OK }
  */
-reportsRouter.get("/kunjungan", async (req, res, next) => {
+reportsRouter.get("/kunjungan", requireReportsAccess, async (req, res, next) => {
   try {
     const data = await ReportService.getVisits()
     res.json(data)
@@ -75,7 +77,7 @@ reportsRouter.get("/kunjungan", async (req, res, next) => {
  *         content:
  *           application/pdf: {}
  */
-reportsRouter.get("/kunjungan/pdf", async (req, res, next) => {
+reportsRouter.get("/kunjungan/pdf", requireReportsAccess, async (req, res, next) => {
   try {
     res.setHeader("Content-Type", "application/pdf")
     res.setHeader("Content-Disposition", "attachment; filename=laporan-kunjungan.pdf")
@@ -95,7 +97,7 @@ reportsRouter.get("/kunjungan/pdf", async (req, res, next) => {
  *     responses:
  *       200: { description: OK }
  */
-reportsRouter.get("/keuangan", async (req, res, next) => {
+reportsRouter.get("/keuangan", requireReportsAccess, async (req, res, next) => {
   try {
     const data = await ReportService.getFinancials()
     res.json(data)
@@ -116,7 +118,7 @@ reportsRouter.get("/keuangan", async (req, res, next) => {
  *         content:
  *           application/pdf: {}
  */
-reportsRouter.get("/keuangan/pdf", async (req, res, next) => {
+reportsRouter.get("/keuangan/pdf", requireReportsAccess, async (req, res, next) => {
   try {
     res.setHeader("Content-Type", "application/pdf")
     res.setHeader("Content-Disposition", "attachment; filename=laporan-keuangan.pdf")

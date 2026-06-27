@@ -232,7 +232,7 @@ export default function AlatMedisPage() {
   }
 
   return (
-    <div className="flex-1 p-4 md:p-6 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

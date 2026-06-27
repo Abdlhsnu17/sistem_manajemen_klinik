@@ -61,7 +61,6 @@ authRouter.post(
     body("password").isString().isLength({ min: 6 }),
     body("name").isString().trim().notEmpty(),
     body("email").isEmail(),
-    body("role").isString().trim().notEmpty(),
   ]),
   AuthController.register
 )
@@ -115,3 +114,5 @@ authRouter.post(
   validate([body("token").isString().trim().notEmpty(), body("password").isString().isLength({ min: 6 })]),
   AuthController.resetPassword
 )
+
+authRouter.post("/logout", AuthController.logout)

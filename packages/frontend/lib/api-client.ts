@@ -61,6 +61,7 @@ class ApiClient {
         ...init,
         headers,
         body,
+        credentials: "include",
       })
     } catch (error) {
       throw new Error("Tidak dapat terhubung ke server. Periksa kembali koneksi backend.")
@@ -255,6 +256,7 @@ class ApiClient {
         method: "POST",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body: formData,
+        credentials: "include",
       })
     } catch (error) {
       throw new Error("Tidak dapat terhubung ke server. Periksa kembali koneksi backend.")

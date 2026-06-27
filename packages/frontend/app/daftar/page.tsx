@@ -6,26 +6,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Eye, EyeOff, Loader2, CheckCircle, User as UserIcon, Mail, Lock } from "lucide-react"
 import { registerUser } from "@/lib/auth-utils"
-import type { User } from "@/lib/auth-types"
 import AuthShell from "@/components/auth-shell"
 import BrandLogo from "@/components/brand-logo"
 import GlassCard from "@/components/glass-card"
 import { BRAND_COPYRIGHT } from "@/lib/brand"
-
-type RegisterRole = User["role"] | ""
-const roleOptions: { value: User["role"]; label: string }[] = [
-  { value: "admin", label: "Admin" },
-  { value: "admin-ruangan", label: "Admin Ruangan" },
-  { value: "dokter", label: "Dokter" },
-  { value: "bidan", label: "Bidan" },
-  { value: "perawat", label: "Perawat" },
-  { value: "apoteker", label: "Apoteker" },
-  { value: "analis-lab", label: "Analis Lab" },
-  { value: "resepsionis", label: "Resepsionis" },
-]
 
 export default function DaftarPage() {
   const [formData, setFormData] = useState({
@@ -34,7 +20,6 @@ export default function DaftarPage() {
     email: "",
     password: "",
     confirmPassword: "",
-    role: "" as RegisterRole,
   })
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -59,19 +44,12 @@ export default function DaftarPage() {
       return
     }
 
-    if (!formData.role) {
-      setError("Silakan pilih peran")
-      setIsLoading(false)
-      return
-    }
-
     try {
       await registerUser({
         name: formData.name,
         username: formData.username,
         email: formData.email,
         password: formData.password,
-        role: formData.role as User["role"],
       })
       setSuccess(true)
     } catch (error) {
@@ -93,7 +71,7 @@ export default function DaftarPage() {
             </div>
             <p className="text-2xl font-semibold text-foreground">Pendaftaran Berhasil!</p>
             <p className="text-sm text-muted-foreground">
-              Akun Anda telah berhasil dibuat. Silakan hubungi Administrator untuk aktivasi akun sebelum dapat login.
+              Akun pasien Anda telah berhasil dibuat. Akun petugas hanya dapat dibuat oleh administrator.
             </p>
             <Button
               asChild
@@ -180,27 +158,6 @@ export default function DaftarPage() {
                   className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                 />
               </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="role">Peran</Label>
-              <Select
-                value={formData.role}
-                onValueChange={(value) => setFormData({ ...formData, role: value as RegisterRole })}
-                disabled={isLoading}
-              >
-                <SelectTrigger className="rounded-[14px] border border-border bg-white/80 px-3 py-3 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]">
-                  <SelectValue placeholder="Pilih peran" />
-                </SelectTrigger>
-                <SelectContent>
-                  {roleOptions.map((roleOption) => (
-                    <SelectItem key={roleOption.value} value={roleOption.value}>
-                      {roleOption.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">Pilih peran yang sesuai untuk akun Anda</p>
             </div>
 
             <div className="space-y-2">

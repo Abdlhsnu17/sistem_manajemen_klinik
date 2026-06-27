@@ -185,7 +185,7 @@ export default function DokterPage() {
   if (error) return <DataError error={error} onRetry={refetchDoctors} />
 
   return (
-    <div className="p-6 md:p-8 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
@@ -306,7 +306,7 @@ export default function DokterPage() {
                     {schedules.map((schedule, index) => (
                       <div
                         key={index}
-                        className="flex items-center gap-2 p-3 bg-muted rounded-lg"
+                        className="flex items-center gap-2 rounded-lg border border-border/60 bg-transparent p-3"
                       >
                         <Select
                           value={schedule.day}
@@ -494,7 +494,7 @@ export default function DokterPage() {
                           className={
                             doctor.status === "Aktif"
                               ? "bg-chart-2 text-foreground"
-                              : "bg-muted text-muted-foreground"
+                              : "border border-border bg-transparent text-muted-foreground"
                           }
                         >
                           {doctor.status}

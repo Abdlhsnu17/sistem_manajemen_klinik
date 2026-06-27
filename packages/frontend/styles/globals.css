@@ -33,12 +33,13 @@
   --muted-foreground: rgba(31, 35, 64, 0.65);
   --sidebar: rgba(248, 249, 255, 0.7);
   --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
+  --sidebar-primary: #5b5ce2;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgba(103, 103, 255, 0.4);
-  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-accent: rgba(91, 92, 226, 0.12);
+  --sidebar-accent-foreground: #3f3f9f;
   --sidebar-border: rgba(24, 30, 91, 0.12);
-  --sidebar-ring: var(--primary);
+  --sidebar-ring: var(--sidebar-primary);
+  --sidebar-active-shadow: 0 14px 28px rgba(91, 92, 226, 0.24);
 }
 
 .dark {
@@ -69,12 +70,13 @@
   --muted-foreground: rgba(244, 245, 255, 0.7);
   --sidebar: rgba(15, 19, 38, 0.9);
   --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--background);
-  --sidebar-accent: rgba(111, 110, 255, 0.3);
-  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-primary: #8f8dff;
+  --sidebar-primary-foreground: #090b12;
+  --sidebar-accent: rgba(143, 141, 255, 0.16);
+  --sidebar-accent-foreground: #f4f5ff;
   --sidebar-border: rgba(255, 255, 255, 0.1);
-  --sidebar-ring: var(--primary);
+  --sidebar-ring: var(--sidebar-primary);
+  --sidebar-active-shadow: 0 14px 28px rgba(143, 141, 255, 0.22);
 }
 
 @theme inline {

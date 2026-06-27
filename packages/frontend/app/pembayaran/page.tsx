@@ -286,7 +286,7 @@ export default function PembayaranPage() {
   }
 
   return (
-    <div className="p-6 md:p-8 space-y-6">
+    <div className="space-y-6">
       <div>
         <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Pembayaran</p>
         <h1 className="text-3xl font-bold text-foreground">Metode Pembayaran Klinik</h1>
@@ -332,7 +332,7 @@ export default function PembayaranPage() {
               {outstandingSummaries.map((summary) => (
                 <div
                   key={summary.id}
-                  className="rounded-2xl border border-border bg-muted/60 p-4 space-y-4"
+                  className="rounded-2xl border border-border bg-transparent p-4 space-y-4"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
@@ -344,7 +344,7 @@ export default function PembayaranPage() {
                       </p>
                       <p className="text-xs text-muted-foreground">{formatDate(summary.date)}</p>
                     </div>
-                    <Badge className="border border-border bg-muted/30 text-xs uppercase">
+                    <Badge className="border border-border bg-transparent text-xs uppercase">
                       {summary.category}
                     </Badge>
                   </div>
@@ -415,7 +415,7 @@ export default function PembayaranPage() {
               {recentPaidEntries.map((entry) => (
                 <div
                   key={entry.payment.id}
-                  className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-muted/60 p-4"
+                  className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-transparent p-4"
                 >
                   <div className="min-w-0 space-y-1">
                     <p className="text-[11px] uppercase tracking-[0.4em] text-muted-foreground">
@@ -481,7 +481,7 @@ export default function PembayaranPage() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-border bg-muted/60 text-muted-foreground transition group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-border bg-transparent text-muted-foreground transition group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
                         <Icon className="h-5 w-5" />
                       </div>
                       <div>

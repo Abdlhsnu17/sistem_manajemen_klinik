@@ -48,7 +48,7 @@ import {
 import {
   getCurrentUser,
   fetchUsers,
-  registerUser,
+  createUser,
   updateUser,
   deleteUser,
   RegisterPayload,
@@ -137,7 +137,7 @@ export default function PenggunaPage() {
       if (editingUser) {
         await updateUser(editingUser.id, payload)
       } else {
-        await registerUser(payload as RegisterPayload)
+        await createUser(payload as RegisterPayload)
       }
       resetForm()
       await loadUsers()
@@ -211,7 +211,7 @@ export default function PenggunaPage() {
     resepsionis: "bg-chart-2 text-foreground",
     apoteker: "bg-chart-4 text-foreground",
     "analis-lab": "bg-cyan-500 text-white",
-    pasien: "bg-muted text-foreground",
+    pasien: "border border-border bg-transparent text-foreground",
   }
 
   const countByRoles = (roles: User["role"][]) =>
@@ -272,7 +272,7 @@ export default function PenggunaPage() {
   ]
 
   return (
-    <div className="p-6 md:p-8 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>

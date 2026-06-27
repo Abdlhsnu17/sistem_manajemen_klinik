@@ -2,22 +2,10 @@ import { buildApiBaseUrl } from "./api-base"
 import type { SafeUser, User } from "./auth-types"
 
 const CURRENT_USER_KEY = "clinic_current_user"
-const AUTH_TOKEN_KEY = "clinic_auth_token"
 const API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
 
 export function getAuthToken(): string | null {
-  if (typeof window === "undefined") return null
-  return localStorage.getItem(AUTH_TOKEN_KEY)
-}
-
-function setAuthToken(token: string): void {
-  if (typeof window === "undefined") return
-  localStorage.setItem(AUTH_TOKEN_KEY, token)
-}
-
-function clearAuthToken(): void {
-  if (typeof window === "undefined") return
-  localStorage.removeItem(AUTH_TOKEN_KEY)
+  return null
 }
 
 type RequestBody = Record<string, unknown> | unknown[]
@@ -42,10 +30,8 @@ function sanitizeUser(user: User): SafeUser {
 }
 
 async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
-  const token = getAuthToken()
   const headers = {
     "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(init.headers ?? {}),
   }
 
@@ -57,6 +43,7 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
       ...init,
       headers,
       body,
+      credentials: "include",
     })
   } catch (error) {
     throw new Error("Tidak dapat terhubung ke server. Periksa kembali koneksi backend.")
@@ -67,7 +54,7 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
   const payload = isJson ? await response.json() : null
 
   if (!response.ok) {
-    if (response.status === 401) clearAuthToken()
+    if (response.status === 401) clearLocalSession()
     const message = payload?.message || "Permintaan gagal. Coba lagi."
     throw new Error(message)
   }
@@ -80,13 +67,13 @@ export type RegisterPayload = {
   password: string
   name: string
   email: string
-  role: User["role"]
+  role?: User["role"]
 }
 
 export type UpdateUserPayload = Partial<RegisterPayload>
 
 export async function login(username: string, password: string): Promise<SafeUser> {
-  const { user, token } = await request<{ user: User; token: string }>("/auth/login", {
+  const { user } = await request<{ user: User }>("/auth/login", {
     method: "POST",
     body: { username, password },
   })
@@ -94,14 +81,20 @@ export async function login(username: string, password: string): Promise<SafeUse
   if (typeof window !== "undefined") {
     localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(safeUser))
   }
-  setAuthToken(token)
   return safeUser
 }
 
-export function logout(): void {
+function clearLocalSession(): void {
   if (typeof window === "undefined") return
   localStorage.removeItem(CURRENT_USER_KEY)
-  clearAuthToken()
+}
+
+export function logout(): void {
+  clearLocalSession()
+  void fetch(`${API_BASE}/auth/logout`, {
+    method: "POST",
+    credentials: "include",
+  }).catch(() => undefined)
 }
 
 export function getCurrentUser(): SafeUser | null {
@@ -121,7 +114,7 @@ export function hasRole(allowedRoles: SafeUser["role"][]): boolean {
 }
 
 export async function registerUser(payload: RegisterPayload): Promise<SafeUser> {
-  const { user } = await request<{ user: User; token: string }>("/auth/register", {
+  const { user } = await request<{ user: User }>("/auth/register", {
     method: "POST",
     body: payload,
   })
@@ -130,7 +123,7 @@ export async function registerUser(payload: RegisterPayload): Promise<SafeUser> 
 
 export async function requestPasswordReset(
   email: string
-): Promise<{ token: string; message?: string }> {
+): Promise<{ devToken?: string; message?: string }> {
   return request("/auth/request-password-reset", {
     method: "POST",
     body: { email },
@@ -150,6 +143,14 @@ export async function resetPassword(
 export async function fetchUsers(): Promise<SafeUser[]> {
   const users = await request<User[]>("/users")
   return users.map(sanitizeUser)
+}
+
+export async function createUser(payload: RegisterPayload): Promise<SafeUser> {
+  const user = await request<User>("/users", {
+    method: "POST",
+    body: payload,
+  })
+  return sanitizeUser(user)
 }
 
 export async function updateUser(id: string, payload: UpdateUserPayload): Promise<SafeUser> {

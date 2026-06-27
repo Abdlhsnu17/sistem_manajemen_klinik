@@ -73,6 +73,9 @@ export async function initDataStore() {
     }
   }
 
+  let mysqlAvailable = false
+  const mysqlCollectionData: Partial<Record<CollectionName, DefaultData[CollectionName]>> = {}
+
   try {
     await db.query(
       `CREATE TABLE IF NOT EXISTS collections (
@@ -89,32 +92,28 @@ export async function initDataStore() {
           JSON.stringify(collectionFileData[collection]),
         ])
       }
+
+      const [dataRows] = await db.query("SELECT data FROM collections WHERE name = ? LIMIT 1", [collection])
+      const row = (dataRows as any[])[0]
+      if (row?.data) {
+        mysqlCollectionData[collection] = typeof row.data === "string" ? JSON.parse(row.data) : row.data
+      }
     }
+    mysqlAvailable = true
   } catch {
     // ignore collections init errors to keep startup clean when privileges are limited
   }
   
-  // Also cache to Redis using the file-backed values
+  // Cache the effective primary values. Prefer MySQL when available, otherwise
+  // fall back to the file-backed values used during local/offline operation.
   for (const collection of Object.keys(defaultData) as CollectionName[]) {
-    await cacheToRedis(collection, collectionFileData[collection])
+    await cacheToRedis(collection, (mysqlAvailable ? mysqlCollectionData[collection] : undefined) ?? collectionFileData[collection])
   }
 }
 
 export async function readCollection<K extends CollectionName>(collection: K): Promise<DefaultData[K]> {
   const filePath = getFilePath(collection)
   const redis = await getRedisClient()
-  
-  // Try Redis cache first
-  if (redis) {
-    try {
-      const cached = await redis.get(getRedisKey(collection))
-      if (cached) {
-        return JSON.parse(cached) as DefaultData[K]
-      }
-    } catch (error) {
-      console.warn(`[store] redis read failed for ${collection}:`, (error as Error)?.message ?? error)
-    }
-  }
 
   // Try MySQL as primary storage
   try {
@@ -127,6 +126,18 @@ export async function readCollection<K extends CollectionName>(collection: K): P
     }
   } catch (error) {
     console.warn(`[store] mysql read failed for ${collection}:`, (error as Error)?.message ?? error)
+  }
+
+  // Try Redis cache after MySQL so stale cache cannot mask primary data.
+  if (redis) {
+    try {
+      const cached = await redis.get(getRedisKey(collection))
+      if (cached) {
+        return JSON.parse(cached) as DefaultData[K]
+      }
+    } catch (error) {
+      console.warn(`[store] redis read failed for ${collection}:`, (error as Error)?.message ?? error)
+    }
   }
 
   // Fallback to JSON files

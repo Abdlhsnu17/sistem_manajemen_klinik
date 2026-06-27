@@ -174,7 +174,7 @@ export default function PasienPage() {
   )
 
   return (
-    <div className="p-6 md:p-8 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
@@ -565,7 +565,7 @@ export default function PasienPage() {
                     {patientRecords.slice(0, 5).map((record) => (
                       <div
                         key={record.id}
-                        className="p-3 bg-muted rounded-lg"
+                        className="rounded-lg border border-border/60 bg-transparent p-3"
                       >
                         <div className="flex justify-between items-start">
                           <div>

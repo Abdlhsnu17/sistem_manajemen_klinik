@@ -1,6 +1,12 @@
 import type { NextFunction, Request, Response } from "express"
 import jwt from "jsonwebtoken"
-import { JWT_EXPIRES_IN, JWT_SECRET } from "../config/appConfig"
+import {
+  AUTH_COOKIE_MAX_AGE_MS,
+  AUTH_COOKIE_NAME,
+  JWT_EXPIRES_IN,
+  JWT_SECRET,
+  NODE_ENV,
+} from "../config/appConfig"
 import type { User } from "../types"
 
 export interface AuthTokenPayload {
@@ -22,9 +28,37 @@ export function signAuthToken(user: Pick<User, "id" | "username" | "role">): str
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN } as jwt.SignOptions)
 }
 
+function parseCookie(header: string | undefined, name: string): string | undefined {
+  if (!header) return undefined
+  const match = header
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${name}=`))
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : undefined
+}
+
+const authCookieOptions = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: NODE_ENV === "production",
+  path: "/",
+}
+
+export function setAuthCookie(res: Response, token: string) {
+  res.cookie(AUTH_COOKIE_NAME, token, {
+    ...authCookieOptions,
+    maxAge: AUTH_COOKIE_MAX_AGE_MS,
+  })
+}
+
+export function clearAuthCookie(res: Response) {
+  res.clearCookie(AUTH_COOKIE_NAME, authCookieOptions)
+}
+
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization
-  const token = header?.startsWith("Bearer ") ? header.slice("Bearer ".length) : undefined
+  const bearerToken = header?.startsWith("Bearer ") ? header.slice("Bearer ".length) : undefined
+  const token = bearerToken || parseCookie(req.headers.cookie, AUTH_COOKIE_NAME)
   if (!token) {
     return res.status(401).json({ message: "Token akses diperlukan" })
   }

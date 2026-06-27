@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -11,7 +12,7 @@ import {
   CalendarDays,
   TrendingUp,
   Activity,
-  UserPlus,
+  ArrowRight,
   ClipboardList,
   Download,
   Wallet,
@@ -40,6 +41,7 @@ import {
   getAppointments,
 } from "@/lib/clinic-utils"
 import type { Appointment, Doctor, Patient, User } from "@/lib/auth-types"
+import { getAllowedModuleSections } from "@/lib/module-registry"
 
 type DashboardStats = {
   totalPatients: number
@@ -235,6 +237,31 @@ const paymentOptions = [
   },
 ]
 
+const dashboardQuickAccessByRole: Partial<Record<User["role"], string[]>> = {
+  admin: [
+    "/pasien",
+    "/antrian",
+    "/rekam-medis",
+    "/farmasi",
+    "/pembayaran",
+    "/laporan",
+  ],
+  "admin-ruangan": [
+    "/pasien",
+    "/antrian",
+    "/rawat-inap",
+    "/rekam-medis",
+    "/laboratorium",
+    "/pembayaran",
+  ],
+  dokter: ["/antrian", "/rekam-medis", "/laboratorium", "/pasien"],
+  perawat: ["/antrian", "/rawat-inap", "/rekam-medis", "/laboratorium", "/pasien"],
+  bidan: ["/antrian", "/rekam-medis", "/laboratorium", "/pasien"],
+  resepsionis: ["/pasien", "/antrian", "/pembayaran", "/asuransi", "/komunikasi"],
+  apoteker: ["/farmasi", "/obat", "/pembayaran"],
+  "analis-lab": ["/laboratorium"],
+}
+
 export default function DashboardPage() {
   const router = useRouter()
   const [currentUser, setCurrentUser] = useState<Omit<User, "password"> | null>(null)
@@ -253,6 +280,29 @@ export default function DashboardPage() {
   const [patientsList, setPatientsList] = useState<Patient[]>([])
   const [doctorsList, setDoctorsList] = useState<Doctor[]>([])
   const [appointmentsList, setAppointmentsList] = useState<Appointment[]>([])
+  const allowedModuleSections = useMemo(
+    () => getAllowedModuleSections(currentUser?.role),
+    [currentUser?.role]
+  )
+  const quickAccessModules = useMemo(() => {
+    const allowedModules = allowedModuleSections
+      .flatMap((section) => section.items)
+      .filter((item) => item.href !== "/dashboard")
+
+    const allowedByHref = new Map(allowedModules.map((item) => [item.href, item]))
+    const preferredHrefs = currentUser?.role
+      ? dashboardQuickAccessByRole[currentUser.role] ?? []
+      : []
+    const selectedModules = preferredHrefs
+      .map((href) => allowedByHref.get(href))
+      .filter((item): item is (typeof allowedModules)[number] => Boolean(item))
+
+    if (selectedModules.length > 0) {
+      return selectedModules
+    }
+
+    return allowedModules.slice(0, 6)
+  }, [allowedModuleSections, currentUser?.role])
 
   const reportRows = useMemo(
     () =>
@@ -356,7 +406,7 @@ export default function DashboardPage() {
   if (!currentUser) return null
 
   return (
-    <div className="p-6 md:p-8 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="space-y-1">
         <h1 className="text-2xl font-bold text-foreground">
@@ -427,46 +477,46 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Quick Actions */}
+      {/* Module Actions */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Akses Cepat</CardTitle>
-          <CardDescription>Navigasi ke fitur utama sistem</CardDescription>
+          <CardTitle className="text-base">Akses Cepat Modul</CardTitle>
+          <CardDescription>
+            Pilihan modul utama sesuai peran. Menu lain tetap tersedia melalui sidebar.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Button
-              variant="outline"
-              className="h-auto py-4 flex flex-col gap-2 bg-transparent"
-              onClick={() => router.push("/pasien")}
-            >
-              <UserPlus className="w-5 h-5 text-primary" />
-              <span className="text-xs">Daftar Pasien</span>
-            </Button>
-            <Button
-              variant="outline"
-              className="h-auto py-4 flex flex-col gap-2 bg-transparent"
-              onClick={() => router.push("/antrian")}
-            >
-              <CalendarDays className="w-5 h-5 text-chart-4" />
-              <span className="text-xs">Antrian</span>
-            </Button>
-            <Button
-              variant="outline"
-              className="h-auto py-4 flex flex-col gap-2 bg-transparent"
-              onClick={() => router.push("/dokter")}
-            >
-              <Stethoscope className="w-5 h-5 text-accent" />
-              <span className="text-xs">Dokter</span>
-            </Button>
-            <Button
-              variant="outline"
-              className="h-auto py-4 flex flex-col gap-2 bg-transparent"
-              onClick={() => router.push("/layanan")}
-            >
-              <ClipboardList className="w-5 h-5 text-chart-5" />
-              <span className="text-xs">Layanan</span>
-            </Button>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {quickAccessModules.map((item) => {
+              const Icon = item.icon
+              return (
+                <Button
+                  key={item.href}
+                  asChild
+                  variant="outline"
+                  className="group h-full min-h-24 justify-between gap-3 whitespace-normal bg-transparent p-4 text-left"
+                >
+                  <Link href={item.href}>
+                    <span className="flex min-w-0 items-start gap-3">
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${item.toneClassName}`}
+                      >
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 space-y-1">
+                        <span className="block text-sm font-semibold text-foreground">
+                          {item.shortTitle ?? item.title}
+                        </span>
+                        <span className="block text-xs leading-5 text-muted-foreground">
+                          {item.description}
+                        </span>
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
+                  </Link>
+                </Button>
+              )
+            })}
           </div>
         </CardContent>
       </Card>
@@ -494,7 +544,7 @@ export default function DashboardPage() {
                   className="group block rounded-xl border border-border p-4 transition hover:border-primary/80 hover:bg-primary/5"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/70 text-muted-foreground transition group-hover:bg-primary group-hover:text-primary-foreground">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-transparent text-muted-foreground transition group-hover:bg-primary group-hover:text-primary-foreground">
                       <Icon className="h-5 w-5" />
                     </div>
                     <div>
@@ -635,19 +685,19 @@ export default function DashboardPage() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="flex justify-between items-center p-3 bg-muted rounded-lg">
+            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
               <span className="text-sm text-foreground">Total Pasien Terdaftar</span>
               <Badge>{stats.totalPatients}</Badge>
             </div>
-            <div className="flex justify-between items-center p-3 bg-muted rounded-lg">
+            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
               <span className="text-sm text-foreground">Dokter Tersedia</span>
               <Badge variant="secondary">{stats.activeDoctors}</Badge>
             </div>
-            <div className="flex justify-between items-center p-3 bg-muted rounded-lg">
+            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
               <span className="text-sm text-foreground">Antrian Menunggu</span>
               <Badge className="bg-chart-4 text-foreground">{stats.waitingQueue}</Badge>
             </div>
-            <div className="flex justify-between items-center p-3 bg-muted rounded-lg">
+            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
               <span className="text-sm text-foreground">Selesai Hari Ini</span>
               <Badge className="bg-chart-2 text-foreground">{stats.completed}</Badge>
             </div>

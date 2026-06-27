@@ -1,18 +1,23 @@
+export const USER_ROLES = [
+  "admin",
+  "admin-ruangan",
+  "dokter",
+  "bidan",
+  "perawat",
+  "apoteker",
+  "analis-lab",
+  "resepsionis",
+  "pasien",
+] as const
+
+export type UserRole = (typeof USER_ROLES)[number]
+
 export interface User {
   id: string
   username: string
   name: string
   email: string
-  role:
-    | "admin"
-    | "admin-ruangan"
-    | "dokter"
-    | "bidan"
-    | "perawat"
-    | "apoteker"
-    | "analis-lab"
-    | "resepsionis"
-    | "pasien"
+  role: UserRole
   password: string
   createdAt: string
 }

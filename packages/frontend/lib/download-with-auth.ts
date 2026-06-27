@@ -4,6 +4,7 @@ async function fetchAsBlob(url: string): Promise<Blob> {
   const token = getAuthToken()
   const response = await fetch(url, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    credentials: "include",
   })
   if (!response.ok) {
     throw new Error(`Gagal mengambil berkas (HTTP ${response.status})`)

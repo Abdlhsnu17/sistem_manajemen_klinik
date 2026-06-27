@@ -30,6 +30,7 @@ export function createApp() {
         if (!origin || FRONTEND_ORIGINS.includes(origin)) return callback(null, true)
         callback(new Error("Not allowed by CORS"))
       },
+      credentials: true,
     })
   )
   app.use(express.json())

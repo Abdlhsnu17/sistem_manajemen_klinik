@@ -1,5 +1,6 @@
 import { body, type ValidationChain } from "express-validator"
 import type { CollectionName } from "../models/defaultData"
+import { USER_ROLES } from "../types"
 
 export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationChain[]>> = {
   users: [
@@ -7,7 +8,7 @@ export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationC
     body("password").isString().isLength({ min: 6 }),
     body("name").isString().trim().notEmpty(),
     body("email").isEmail(),
-    body("role").isString().trim().notEmpty(),
+    body("role").isIn(USER_ROLES),
   ],
   patients: [
     body("noRM").isString().trim().notEmpty(),
@@ -55,5 +56,21 @@ export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationC
   inpatientAdmissions: [
     body("patientId").isString().trim().notEmpty(),
     body("bedId").isString().trim().notEmpty(),
+  ],
+}
+
+export const collectionUpdateSchemas: Partial<Record<CollectionName, ValidationChain[]>> = {
+  users: [
+    body().custom((value) => {
+      if (typeof value !== "object" || value === null || Array.isArray(value) || Object.keys(value).length === 0) {
+        throw new Error("Body request tidak boleh kosong")
+      }
+      return true
+    }),
+    body("username").optional().isString().trim().notEmpty(),
+    body("password").optional().isString().isLength({ min: 6 }),
+    body("name").optional().isString().trim().notEmpty(),
+    body("email").optional().isEmail(),
+    body("role").optional().isIn(USER_ROLES),
   ],
 }

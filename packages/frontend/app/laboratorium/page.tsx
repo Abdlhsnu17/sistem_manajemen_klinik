@@ -190,7 +190,7 @@ export default function LaboratoriumPage() {
     patients.find((patient) => patient.id === id)?.name ?? "Pasien tidak ditemukan"
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="space-y-6">
       <Card className="max-w-4xl">
         <CardHeader className="space-y-2">
           <div className="flex items-center gap-3">
@@ -229,7 +229,7 @@ export default function LaboratoriumPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="rounded-2xl border border-border bg-muted/40 p-4 space-y-2">
+            <div className="rounded-2xl border border-border bg-transparent p-4 space-y-2">
               <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Catatan EMR</p>
               <p className="text-sm text-foreground">
                 {selectedPatient
@@ -278,7 +278,7 @@ export default function LaboratoriumPage() {
               <Label>Input hasil tes laboratorium</Label>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {activeTests.map((test) => (
-                  <div key={test} className="rounded-2xl border border-border bg-muted/40 p-3 space-y-2">
+                  <div key={test} className="rounded-2xl border border-border bg-transparent p-3 space-y-2">
                     <p className="text-sm font-medium text-foreground">{test}</p>
                     <Input
                       placeholder="Masukkan hasil (misal: 5.6 mmol/L)"
@@ -311,7 +311,7 @@ export default function LaboratoriumPage() {
               Reset daftar standar
             </Button>
           </div>
-          <div className="rounded-2xl border border-border bg-muted/40 p-4 space-y-2">
+          <div className="rounded-2xl border border-border bg-transparent p-4 space-y-2">
             <p className="text-sm font-medium text-foreground">Ringkasan penyimpanan</p>
             <p className="text-xs text-muted-foreground">
               Data hasil laboratorium akan otomatis muncul di halaman Rekam Medis. Simpan dan buka halaman Rekam Medis untuk meninjau riwayat pasien.

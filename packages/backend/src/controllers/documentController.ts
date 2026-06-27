@@ -1,4 +1,4 @@
-import { access } from "fs/promises"
+import { access, unlink } from "fs/promises"
 import type { Request, Response, NextFunction } from "express"
 import { DocumentService } from "../services/documentService"
 import type { DocumentCategory } from "../types"
@@ -12,6 +12,17 @@ const DOCUMENT_CATEGORIES: DocumentCategory[] = [
 
 function isValidCategory(value: unknown): value is DocumentCategory {
   return typeof value === "string" && DOCUMENT_CATEGORIES.includes(value as DocumentCategory)
+}
+
+async function cleanupUploadedFile(file?: Express.Multer.File) {
+  if (!file) return
+  try {
+    await unlink(file.path)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      console.warn("[documents] failed to cleanup rejected upload", (error as Error)?.message ?? error)
+    }
+  }
 }
 
 export class DocumentController {
@@ -67,10 +78,12 @@ export class DocumentController {
 
       const { title, category, description, uploader } = req.body
       if (!title || typeof title !== "string" || !title.trim()) {
+        await cleanupUploadedFile(file)
         return res.status(400).json({ message: "Judul dokumen diperlukan" })
       }
 
       if (!isValidCategory(category)) {
+        await cleanupUploadedFile(file)
         return res.status(400).json({ message: "Kategori dokumen tidak valid" })
       }
 

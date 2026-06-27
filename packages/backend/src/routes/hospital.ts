@@ -2,8 +2,10 @@ import { Router } from "express"
 import { body } from "express-validator"
 import { HospitalService } from "../services/hospitalService"
 import { requireNonEmptyBody, validate } from "../middlewares/validate"
+import { requireRole } from "../middlewares/auth"
 
 export const hospitalRouter = Router()
+const requireHospitalAccess = requireRole("admin", "admin-ruangan", "perawat")
 
 /**
  * @openapi
@@ -14,7 +16,7 @@ export const hospitalRouter = Router()
  *     responses:
  *       200: { description: OK }
  */
-hospitalRouter.get("/beds", async (req, res, next) => {
+hospitalRouter.get("/beds", requireHospitalAccess, async (req, res, next) => {
   try {
     const data = await HospitalService.listBeds()
     res.json(data)
@@ -39,7 +41,7 @@ hospitalRouter.get("/beds", async (req, res, next) => {
  *       400: { description: Data tidak valid }
  *       404: { description: Tidak ditemukan }
  */
-hospitalRouter.put("/beds/:id", requireNonEmptyBody, async (req, res, next) => {
+hospitalRouter.put("/beds/:id", requireHospitalAccess, requireNonEmptyBody, async (req, res, next) => {
   try {
     const updated = await HospitalService.updateBed(req.params.id, req.body)
     if (!updated) {
@@ -60,7 +62,7 @@ hospitalRouter.put("/beds/:id", requireNonEmptyBody, async (req, res, next) => {
  *     responses:
  *       200: { description: OK }
  */
-hospitalRouter.get("/admissions", async (req, res, next) => {
+hospitalRouter.get("/admissions", requireHospitalAccess, async (req, res, next) => {
   try {
     const data = await HospitalService.listAdmissions()
     res.json(data)
@@ -81,6 +83,7 @@ hospitalRouter.get("/admissions", async (req, res, next) => {
  */
 hospitalRouter.post(
   "/admissions",
+  requireHospitalAccess,
   validate([
     body("patientId").isString().trim().notEmpty(),
     body("bedId").isString().trim().notEmpty(),
@@ -111,7 +114,7 @@ hospitalRouter.post(
  *       400: { description: Data tidak valid }
  *       404: { description: Tidak ditemukan }
  */
-hospitalRouter.put("/admissions/:id", requireNonEmptyBody, async (req, res, next) => {
+hospitalRouter.put("/admissions/:id", requireHospitalAccess, requireNonEmptyBody, async (req, res, next) => {
   try {
     const result = await HospitalService.updateAdmission(req.params.id, req.body)
     if (!result) {
@@ -138,7 +141,7 @@ hospitalRouter.put("/admissions/:id", requireNonEmptyBody, async (req, res, next
  *       200: { description: Updated }
  *       404: { description: Tidak ditemukan }
  */
-hospitalRouter.put("/admissions/:id/discharge", async (req, res, next) => {
+hospitalRouter.put("/admissions/:id/discharge", requireHospitalAccess, async (req, res, next) => {
   try {
     const result = await HospitalService.dischargeAdmission(req.params.id)
     if (!result) {
@@ -166,7 +169,7 @@ hospitalRouter.put("/admissions/:id/discharge", async (req, res, next) => {
  *       400: { description: ID tidak diberikan }
  *       404: { description: Tidak ditemukan }
  */
-hospitalRouter.delete("/admissions/:id?", async (req, res, next) => {
+hospitalRouter.delete("/admissions/:id?", requireHospitalAccess, async (req, res, next) => {
   try {
     const admissionId =
       typeof req.params.id === "string" && req.params.id.trim() !== "" ? req.params.id : undefined
@@ -195,7 +198,7 @@ hospitalRouter.delete("/admissions/:id?", async (req, res, next) => {
  *     responses:
  *       200: { description: OK }
  */
-hospitalRouter.get("/visits", async (req, res, next) => {
+hospitalRouter.get("/visits", requireHospitalAccess, async (req, res, next) => {
   try {
     const data = await HospitalService.listVisitNotes()
     res.json(data)
@@ -216,6 +219,7 @@ hospitalRouter.get("/visits", async (req, res, next) => {
  */
 hospitalRouter.post(
   "/visits",
+  requireHospitalAccess,
   validate([
     body("admissionId").isString().trim().notEmpty(),
     body("doctorId").isString().trim().notEmpty(),
@@ -247,7 +251,7 @@ hospitalRouter.post(
  *       400: { description: Data tidak valid }
  *       404: { description: Tidak ditemukan }
  */
-hospitalRouter.put("/visits/:id", requireNonEmptyBody, async (req, res, next) => {
+hospitalRouter.put("/visits/:id", requireHospitalAccess, requireNonEmptyBody, async (req, res, next) => {
   try {
     const updated = await HospitalService.updateVisitNote(req.params.id, req.body)
     if (!updated) {
@@ -274,7 +278,7 @@ hospitalRouter.put("/visits/:id", requireNonEmptyBody, async (req, res, next) =>
  *       204: { description: Deleted }
  *       404: { description: Tidak ditemukan }
  */
-hospitalRouter.delete("/visits/:id", async (req, res, next) => {
+hospitalRouter.delete("/visits/:id", requireHospitalAccess, async (req, res, next) => {
   try {
     const success = await HospitalService.deleteVisitNote(req.params.id)
     if (!success) {

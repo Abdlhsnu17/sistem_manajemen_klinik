@@ -3,7 +3,40 @@ import { readCollection, writeCollection } from "../models/store"
 import type { PasswordResetRequest, User } from "../types"
 import { generateId, now } from "../utils"
 
+type CreateUserPayload = Pick<User, "username" | "password" | "name" | "email" | "role">
+type UpdateUserPayload = Partial<CreateUserPayload>
+
+function toMysqlDatetime(value?: string) {
+  return value
+    ? new Date(value).toISOString().slice(0, 19).replace("T", " ")
+    : new Date().toISOString().slice(0, 19).replace("T", " ")
+}
+
 export class AuthService {
+  static async listUsers(): Promise<User[]> {
+    try {
+      const [rows] = await db.query("SELECT * FROM users ORDER BY createdAt DESC")
+      return rows as User[]
+    } catch (error) {
+      console.warn("[AuthService] mysql users list failed", (error as Error)?.message ?? error)
+    }
+
+    return await readCollection("users")
+  }
+
+  static async findUserById(id: string): Promise<User | null> {
+    try {
+      const [rows] = await db.query("SELECT * FROM users WHERE id = ? LIMIT 1", [id])
+      const found = (rows as User[])[0]
+      if (found) return found
+    } catch (error) {
+      console.warn("[AuthService] mysql id lookup failed", (error as Error)?.message ?? error)
+    }
+
+    const users = await readCollection("users")
+    return users.find((u) => u.id === id) || null
+  }
+
   static async findUserByUsername(username: string): Promise<User | null> {
     try {
       const [rows] = await db.query("SELECT * FROM users WHERE username = ? LIMIT 1", [username])
@@ -44,14 +77,9 @@ export class AuthService {
 
   static async createUser(user: User): Promise<void> {
     try {
-      // ensure createdAt is in MySQL DATETIME format (YYYY-MM-DD HH:MM:SS)
-      const createdAtForDb = user.createdAt
-        ? new Date(user.createdAt).toISOString().slice(0, 19).replace("T", " ")
-        : new Date().toISOString().slice(0, 19).replace("T", " ")
-
       await db.query(
         "INSERT INTO users (id, username, name, email, role, password, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [user.id, user.username, user.name, user.email, user.role, user.password, createdAtForDb]
+        [user.id, user.username, user.name, user.email, user.role, user.password, toMysqlDatetime(user.createdAt)]
       )
     } catch (error) {
       console.warn("[AuthService] mysql create user failed", (error as Error)?.message ?? error)
@@ -60,17 +88,85 @@ export class AuthService {
     await this.syncCollectionStore(user)
   }
 
+  static async createUserWithPassword(payload: CreateUserPayload, hashedPassword: string): Promise<User> {
+    const exists = await this.userExists(payload.username, payload.email)
+    if (exists) {
+      throw new Error("Username atau email sudah terdaftar")
+    }
+
+    const user: User = {
+      id: generateId(),
+      username: payload.username,
+      name: payload.name,
+      email: payload.email,
+      role: payload.role,
+      password: hashedPassword,
+      createdAt: now(),
+    }
+    await this.createUser(user)
+    return user
+  }
+
+  static async updateUser(userId: string, payload: UpdateUserPayload): Promise<User | null> {
+    const existing = await this.findUserById(userId)
+    if (!existing) return null
+
+    const updated: User = {
+      ...existing,
+      ...(payload.username !== undefined ? { username: payload.username } : {}),
+      ...(payload.name !== undefined ? { name: payload.name } : {}),
+      ...(payload.email !== undefined ? { email: payload.email } : {}),
+      ...(payload.role !== undefined ? { role: payload.role } : {}),
+      ...(payload.password !== undefined ? { password: payload.password } : {}),
+    }
+
+    try {
+      await db.query("UPDATE users SET username = ?, name = ?, email = ?, role = ?, password = ? WHERE id = ?", [
+        updated.username,
+        updated.name,
+        updated.email,
+        updated.role,
+        updated.password,
+        userId,
+      ])
+    } catch (error) {
+      console.warn("[AuthService] mysql update user failed", (error as Error)?.message ?? error)
+    }
+
+    await this.syncCollectionStore(updated)
+    return updated
+  }
+
+  static async deleteUser(userId: string): Promise<boolean> {
+    const existing = await this.findUserById(userId)
+    if (!existing) return false
+
+    try {
+      await db.query("DELETE FROM users WHERE id = ?", [userId])
+    } catch (error) {
+      console.warn("[AuthService] mysql delete user failed", (error as Error)?.message ?? error)
+    }
+
+    const users = await readCollection("users")
+    await writeCollection(
+      "users",
+      users.filter((user) => user.id !== userId)
+    )
+    return true
+  }
+
   static async updateUserPassword(userId: string, password: string): Promise<void> {
     try {
       await db.query("UPDATE users SET password = ? WHERE id = ?", [password, userId])
     } catch (error) {
       console.warn("[AuthService] mysql password update failed", (error as Error)?.message ?? error)
-      const users = await readCollection("users")
-      const idx = users.findIndex((u) => u.id === userId)
-      if (idx !== -1) {
-        users[idx].password = password
-        await writeCollection("users", users)
-      }
+    }
+
+    const users = await readCollection("users")
+    const idx = users.findIndex((u) => u.id === userId)
+    if (idx !== -1) {
+      users[idx].password = password
+      await writeCollection("users", users)
     }
   }
 

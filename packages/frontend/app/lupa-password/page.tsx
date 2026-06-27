@@ -17,7 +17,7 @@ export default function LupaPasswordPage() {
   const [step, setStep] = useState<"request" | "reset" | "success">("request")
   const [email, setEmail] = useState("")
   const [token, setToken] = useState("")
-  const [generatedToken, setGeneratedToken] = useState("")
+  const [devToken, setDevToken] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
@@ -32,7 +32,7 @@ export default function LupaPasswordPage() {
 
     try {
       const result = await requestPasswordReset(email)
-      setGeneratedToken(result.token)
+      setDevToken(result.devToken ?? "")
       setStep("reset")
     } catch (error) {
       setError(error instanceof Error ? error.message : "Permintaan gagal. Coba kembali.")
@@ -167,11 +167,17 @@ export default function LupaPasswordPage() {
 
               <Alert className="bg-accent/10 border-accent/30">
                 <AlertDescription className="text-sm">
-                  <strong>Token reset password Anda:</strong>
-                  <code className="block mt-2 p-2 bg-background rounded text-xs break-all">{generatedToken}</code>
-                  <span className="text-xs text-muted-foreground mt-2 block">
-                    Dalam implementasi nyata, token ini akan dikirim via email.
-                  </span>
+                  {devToken ? (
+                    <>
+                      <strong>Token reset lokal:</strong>
+                      <code className="block mt-2 p-2 bg-background rounded text-xs break-all">{devToken}</code>
+                      <span className="text-xs text-muted-foreground mt-2 block">
+                        Token ini hanya ditampilkan pada mode pengembangan.
+                      </span>
+                    </>
+                  ) : (
+                    "Instruksi reset password telah dibuat. Masukkan token yang Anda terima untuk melanjutkan."
+                  )}
                 </AlertDescription>
               </Alert>
 
@@ -282,6 +288,7 @@ export default function LupaPasswordPage() {
                   setStep("request")
                   setError("")
                   setToken("")
+                  setDevToken("")
                   setNewPassword("")
                   setConfirmPassword("")
                 }}

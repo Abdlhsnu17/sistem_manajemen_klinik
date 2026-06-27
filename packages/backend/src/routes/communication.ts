@@ -2,8 +2,10 @@ import { Router } from "express"
 import { body } from "express-validator"
 import { CommunicationService } from "../services/communicationService"
 import { validate } from "../middlewares/validate"
+import { requireRole } from "../middlewares/auth"
 
 export const communicationRouter = Router()
+const requireCommunicationAccess = requireRole("admin", "resepsionis")
 
 /**
  * @openapi
@@ -14,7 +16,7 @@ export const communicationRouter = Router()
  *     responses:
  *       200: { description: OK }
  */
-communicationRouter.get("/notifications", async (req, res, next) => {
+communicationRouter.get("/notifications", requireCommunicationAccess, async (req, res, next) => {
   try {
     const data = await CommunicationService.listNotifications()
     res.json(data)
@@ -35,6 +37,7 @@ communicationRouter.get("/notifications", async (req, res, next) => {
  */
 communicationRouter.post(
   "/notifications",
+  requireCommunicationAccess,
   validate([
     body("patientId").isString().trim().notEmpty(),
     body("channel").isIn(["sms", "whatsapp", "email"]),
@@ -66,7 +69,7 @@ communicationRouter.post(
  *       200: { description: Updated }
  *       404: { description: Tidak ditemukan }
  */
-communicationRouter.post("/notifications/:id/sent", async (req, res, next) => {
+communicationRouter.post("/notifications/:id/sent", requireCommunicationAccess, async (req, res, next) => {
   try {
     const updated = await CommunicationService.markAsSent(req.params.id)
     if (!updated) {
@@ -87,7 +90,7 @@ communicationRouter.post("/notifications/:id/sent", async (req, res, next) => {
  *     responses:
  *       200: { description: OK }
  */
-communicationRouter.get("/surveys", async (req, res, next) => {
+communicationRouter.get("/surveys", requireCommunicationAccess, async (req, res, next) => {
   try {
     const data = await CommunicationService.listSurveys()
     res.json(data)
@@ -108,6 +111,7 @@ communicationRouter.get("/surveys", async (req, res, next) => {
  */
 communicationRouter.post(
   "/surveys",
+  requireCommunicationAccess,
   validate([
     body("patientId").isString().trim().notEmpty(),
     body("rating").isInt({ min: 1, max: 5 }),
