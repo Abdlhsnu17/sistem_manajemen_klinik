@@ -8,6 +8,12 @@ import type { Appointment, Doctor, Patient, User } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import { getAllowedModuleSections } from "@/lib/module-registry";
 import {
+  getAllowedModuleHrefs,
+  loadRoleAccessSettings,
+  ROLE_ACCESS_CHANGED_EVENT,
+  type RoleAccessSettings,
+} from "@/lib/role-access";
+import {
     Activity,
     ArrowRight,
     CalendarDays,
@@ -257,6 +263,7 @@ const dashboardQuickAccessByRole: Partial<Record<User["role"], string[]>> = {
 export default function DashboardPage() {
   const router = useRouter()
   const [currentUser, setCurrentUser] = useState<Omit<User, "password"> | null>(null)
+  const [roleAccessSettings, setRoleAccessSettings] = useState<RoleAccessSettings>({})
   
   const { data: patientsList = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
   const { data: doctorsList = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors")
@@ -264,8 +271,12 @@ export default function DashboardPage() {
   const { data: todayAppointmentsList = [], loading: todayAppointmentsLoading, error: todayAppointmentsError, refetch: refetchTodayAppointments } = useClinicData<Appointment>("appointments/today")
 
   const allowedModuleSections = useMemo(
-    () => getAllowedModuleSections(currentUser?.role),
-    [currentUser?.role],
+    () =>
+      getAllowedModuleSections(
+        currentUser?.role,
+        getAllowedModuleHrefs(currentUser?.role, roleAccessSettings)
+      ),
+    [currentUser?.role, roleAccessSettings],
   )
   const quickAccessModules = useMemo(() => {
     const allowedModules = allowedModuleSections
@@ -363,6 +374,19 @@ export default function DashboardPage() {
       setCurrentUser(user)
     }
   }, [router])
+
+  useEffect(() => {
+    const refreshRoleAccess = () => setRoleAccessSettings(loadRoleAccessSettings())
+
+    refreshRoleAccess()
+    window.addEventListener(ROLE_ACCESS_CHANGED_EVENT, refreshRoleAccess)
+    window.addEventListener("storage", refreshRoleAccess)
+
+    return () => {
+      window.removeEventListener(ROLE_ACCESS_CHANGED_EVENT, refreshRoleAccess)
+      window.removeEventListener("storage", refreshRoleAccess)
+    }
+  }, [])
 
   useEffect(() => {
     const refetchAll = () => {

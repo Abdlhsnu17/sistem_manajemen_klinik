@@ -220,7 +220,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Kelola akun, peran, dan akses pengguna.",
         href: "/pengguna",
         icon: UserCog,
-        roles: ["admin", "admin-ruangan"],
+        roles: ["admin"],
         toneClassName: "bg-primary/10 text-primary",
       },
       {
@@ -246,13 +246,17 @@ export const moduleSections: ModuleSection[] = [
   },
 ]
 
-export function getAllowedModuleSections(role?: UserRole | null) {
+export function getAllowedModuleSections(role?: UserRole | null, allowedHrefs?: Set<string>) {
   if (!role) return []
 
   return moduleSections
     .map((section) => ({
       ...section,
-      items: role === "super-admin" ? section.items : section.items.filter((item) => item.roles.includes(role)),
+      items: allowedHrefs
+        ? section.items.filter((item) => allowedHrefs.has(item.href))
+        : role === "super-admin"
+          ? section.items
+          : section.items.filter((item) => item.roles.includes(role)),
     }))
     .filter((section) => section.items.length > 0)
 }

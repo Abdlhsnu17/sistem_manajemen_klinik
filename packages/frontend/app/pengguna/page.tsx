@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
     Dialog,
     DialogContent,
@@ -43,12 +44,23 @@ import {
     updateUser,
 } from "@/lib/auth-utils";
 import {
+    getAllAccessModules,
+    getDefaultRoleAccessSettings,
+    MANAGED_ROLE_ORDER,
+    saveRoleAccessSettings,
+    loadRoleAccessSettings,
+    type RoleAccessSettings,
+} from "@/lib/role-access";
+import {
     Activity,
     Bandage,
     Edit,
+    RotateCcw,
+    Save,
     Plus,
     Search,
     Shield,
+    ShieldCheck,
     Stethoscope,
     Trash2,
     UserCog,
@@ -74,6 +86,9 @@ const EDITABLE_ROLES = (Object.keys(ROLE_DETAILS) as User["role"][]).filter(
   (role) => role !== "super-admin" && role !== "pasien"
 );
 
+const ACCESS_MODULES = getAllAccessModules();
+const ACCESS_ROLE_OPTIONS = MANAGED_ROLE_ORDER.filter((role) => role !== "pasien");
+
 export default function PenggunaPage() {
   const router = useRouter()
   const [users, setUsers] = useState<User[]>([])
@@ -91,6 +106,11 @@ export default function PenggunaPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [loadError, setLoadError] = useState("")
   const [formError, setFormError] = useState("")
+  const [selectedAccessRole, setSelectedAccessRole] = useState<User["role"]>("admin")
+  const [roleAccessSettings, setRoleAccessSettings] = useState<RoleAccessSettings>(
+    getDefaultRoleAccessSettings()
+  )
+  const [accessMessage, setAccessMessage] = useState("")
   const currentUser = getCurrentUser()
 
   const loadUsers = useCallback(async () => {
@@ -116,6 +136,10 @@ export default function PenggunaPage() {
   useEffect(() => {
     loadUsers()
   }, [loadUsers])
+
+  useEffect(() => {
+    setRoleAccessSettings(loadRoleAccessSettings())
+  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -202,6 +226,36 @@ export default function PenggunaPage() {
     }
   }
 
+  const updateSelectedRoleAccess = (href: string, checked: boolean) => {
+    setAccessMessage("")
+    setRoleAccessSettings((currentSettings) => {
+      const currentHrefs = currentSettings[selectedAccessRole] ?? []
+      const nextHrefs = checked
+        ? Array.from(new Set([...currentHrefs, href]))
+        : currentHrefs.filter((item) => item !== href)
+
+      return {
+        ...currentSettings,
+        [selectedAccessRole]: nextHrefs,
+      }
+    })
+  }
+
+  const handleSaveRoleAccess = () => {
+    const savedSettings = saveRoleAccessSettings(roleAccessSettings)
+    setRoleAccessSettings(savedSettings)
+    setAccessMessage(`Hak akses ${ROLE_DETAILS[selectedAccessRole].label} berhasil disimpan.`)
+  }
+
+  const handleResetSelectedRoleAccess = () => {
+    const defaultSettings = getDefaultRoleAccessSettings()
+    setAccessMessage("")
+    setRoleAccessSettings((currentSettings) => ({
+      ...currentSettings,
+      [selectedAccessRole]: defaultSettings[selectedAccessRole],
+    }))
+  }
+
   const filteredUsers = users.filter(
     (u) =>
       u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -211,6 +265,8 @@ export default function PenggunaPage() {
 
   const countByRoles = (roles: User["role"][]) =>
     users.filter((user) => roles.includes(user.role)).length
+
+  const selectedRoleAllowedHrefs = new Set(roleAccessSettings[selectedAccessRole] ?? [])
 
   type StatCard = {
     title: string
@@ -408,6 +464,118 @@ export default function PenggunaPage() {
             </CardContent>
           </Card>
         ))}
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[20rem_minmax(0,1fr)]">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldCheck className="h-4 w-4 text-primary" />
+              Role
+            </CardTitle>
+            <CardDescription>Pilih role staf yang akan diatur akses menunya.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+            {ACCESS_ROLE_OPTIONS.map((role) => {
+              const isSelected = selectedAccessRole === role
+
+              return (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => {
+                    setSelectedAccessRole(role)
+                    setAccessMessage("")
+                  }}
+                  className={[
+                    "w-full rounded-xl border px-4 py-3 text-left transition-colors",
+                    isSelected
+                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                      : "border-transparent hover:border-border hover:bg-muted/60",
+                  ].join(" ")}
+                >
+                  <span className="block text-sm font-semibold">{ROLE_DETAILS[role].label}</span>
+                  <span
+                    className={[
+                      "mt-1 block text-xs leading-relaxed",
+                      isSelected ? "text-primary-foreground/80" : "text-muted-foreground",
+                    ].join(" ")}
+                  >
+                    {roleAccessSettings[role]?.length ?? 0} menu aktif
+                  </span>
+                </button>
+              )
+            })}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+              <div>
+                <CardTitle className="text-base">Hak Akses Menu</CardTitle>
+                <CardDescription>
+                  Centang menu yang boleh tampil untuk role {ROLE_DETAILS[selectedAccessRole].label}.
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={handleResetSelectedRoleAccess}>
+                  <RotateCcw className="mr-2 h-4 w-4" />
+                  Reset Default
+                </Button>
+                <Button type="button" onClick={handleSaveRoleAccess}>
+                  <Save className="mr-2 h-4 w-4" />
+                  Simpan Hak Akses
+                </Button>
+              </div>
+            </div>
+            {accessMessage && (
+              <Alert>
+                <AlertDescription>{accessMessage}</AlertDescription>
+              </Alert>
+            )}
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+              {ACCESS_MODULES.map((module) => {
+                const Icon = module.icon
+                const isUserManagementLocked = module.href === "/pengguna" && selectedAccessRole !== "admin"
+                const checked = selectedRoleAllowedHrefs.has(module.href)
+                const checkboxId = `access-${selectedAccessRole}-${module.href.replace(/\W/g, "-")}`
+
+                return (
+                  <label
+                    key={module.href}
+                    htmlFor={checkboxId}
+                    className={[
+                      "flex min-h-20 items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors",
+                      isUserManagementLocked
+                        ? "cursor-not-allowed opacity-50"
+                        : "cursor-pointer hover:bg-muted/50",
+                    ].join(" ")}
+                  >
+                    <Checkbox
+                      id={checkboxId}
+                      checked={isUserManagementLocked ? false : checked}
+                      disabled={isUserManagementLocked}
+                      onCheckedChange={(value) => updateSelectedRoleAccess(module.href, value === true)}
+                      aria-label={`Akses ${module.title}`}
+                    />
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold">{module.title}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {module.sectionLabel}
+                      </span>
+                    </span>
+                  </label>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Search and Table */}

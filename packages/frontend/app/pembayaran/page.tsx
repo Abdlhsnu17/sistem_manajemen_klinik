@@ -418,13 +418,11 @@ export default function PembayaranPage() {
                         rel: "noreferrer",
                       }
                     : {})}
-                  className="group flex flex-col gap-3 rounded-2xl border border-border p-4 transition hover:border-primary hover:bg-primary/5"
+                  className="group flex flex-col justify-between gap-3 rounded-2xl border border-border p-4 transition hover:border-primary hover:bg-primary/5"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-border bg-transparent text-muted-foreground transition group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
-                        <Icon className="h-5 w-5" />
-                      </div>
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-start gap-4">
+                      <Icon className="h-6 w-6 shrink-0 text-muted-foreground transition group-hover:text-primary" />
                       <div>
                         <p className="text-base font-semibold text-foreground">{option.title}</p>
                         <p className="text-xs text-muted-foreground">{option.description}</p>

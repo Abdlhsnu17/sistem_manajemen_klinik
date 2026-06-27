@@ -287,7 +287,7 @@ export default function PengaturanPage() {
                   className="rounded-full w-24 h-24 object-cover border"
                 />
               </div>
-              <div className="space-y-2 flex-grow">
+              <div className="space-y-2 grow">
                 <Label htmlFor="avatar-upload">Ubah Foto Profil</Label>
                 <Input id="avatar-upload" type="file" accept="image/png, image/jpeg" onChange={handleAvatarFileChange} className="max-w-xs" />
                 <p className="text-xs text-muted-foreground">PNG atau JPG, maks 5MB.</p>

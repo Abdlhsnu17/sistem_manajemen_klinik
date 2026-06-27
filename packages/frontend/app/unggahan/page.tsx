@@ -57,8 +57,10 @@ export default function UnggahanPage() {
   const [filterCategory, setFilterCategory] = useState<DocumentCategory | typeof ALL_CATEGORY_FILTER_VALUE>(
     ALL_CATEGORY_FILTER_VALUE,
   )
+  const documentEndpoint =
+    filterCategory === ALL_CATEGORY_FILTER_VALUE ? "documents" : `documents?category=${filterCategory}`
   const { data: documents = [], loading, error, refetch: loadDocuments } = useClinicData<DocumentUpload>(
-    "documents",
+    documentEndpoint,
     filterCategory,
   )
 
@@ -285,7 +287,7 @@ export default function UnggahanPage() {
 
           {error && (
             <Alert className="bg-destructive/10 border-destructive">
-              <AlertDescription>{error.message}</AlertDescription>
+              <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
 
@@ -333,8 +335,7 @@ export default function UnggahanPage() {
                               <TooltipTrigger asChild>
                                 <Button 
                                   size="icon" 
-                                  variant="ghost" 
-                                  className="size-8 text-blue-600 hover:text-blue-700 hover:bg-blue-100/50 dark:hover:bg-blue-900/50"
+                                  variant="ghost"
                                   onClick={() =>
                                     openWithAuth(viewUrl(document.id)).catch((error) =>
                                       toast({
@@ -361,7 +362,6 @@ export default function UnggahanPage() {
                                 <Button
                                   size="icon"
                                   variant="ghost"
-                                  className="size-8 text-green-600 hover:text-green-700 hover:bg-green-100/50 dark:hover:bg-green-900/50"
                                   onClick={() =>
                                     downloadWithAuth(downloadUrl(document.id), document.originalName).catch(
                                       (error) =>
@@ -389,11 +389,11 @@ export default function UnggahanPage() {
                                 <Button
                                   size="icon"
                                   variant="ghost"
-                                  className="size-8 text-red-600 hover:text-red-700 hover:bg-red-100/50 dark:hover:bg-red-900/50 disabled:opacity-50"
+                                  className="disabled:opacity-50"
                                   disabled={deletingDocumentId === document.id}
                                   onClick={() => openDeleteDialog(document)}
                                 >
-                                  <Trash className="size-4" />
+                                  <Trash className="size-4 text-destructive" />
                                   <span className="sr-only">
                                     {deletingDocumentId === document.id ? "Menghapus..." : "Hapus dokumen"}
                                   </span>

@@ -5,6 +5,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { getCurrentUser, logout } from "@/lib/auth-utils";
 import { LOGO_SRC } from "@/lib/brand";
 import { getAllowedModuleSections } from "@/lib/module-registry";
+import {
+  getAllowedModuleHrefs,
+  loadRoleAccessSettings,
+  ROLE_ACCESS_CHANGED_EVENT,
+  type RoleAccessSettings,
+} from "@/lib/role-access";
 import { cn } from "@/lib/utils";
 import {
     ChevronLeft,
@@ -14,6 +20,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 type SidebarProps = {
   collapsed?: boolean
@@ -31,6 +38,7 @@ export default function Sidebar({
   const pathname = usePathname()
   const router = useRouter()
   const user = getCurrentUser()
+  const [roleAccessSettings, setRoleAccessSettings] = useState<RoleAccessSettings>({})
 
   const sidebarWidthClass = collapsed ? "md:w-16" : "md:w-64"
   const handleLinkClick = () => {
@@ -44,7 +52,23 @@ export default function Sidebar({
     router.push("/login")
   }
 
-  const filteredSections = getAllowedModuleSections(user?.role)
+  useEffect(() => {
+    const refreshRoleAccess = () => setRoleAccessSettings(loadRoleAccessSettings())
+
+    refreshRoleAccess()
+    window.addEventListener(ROLE_ACCESS_CHANGED_EVENT, refreshRoleAccess)
+    window.addEventListener("storage", refreshRoleAccess)
+
+    return () => {
+      window.removeEventListener(ROLE_ACCESS_CHANGED_EVENT, refreshRoleAccess)
+      window.removeEventListener("storage", refreshRoleAccess)
+    }
+  }, [])
+
+  const filteredSections = getAllowedModuleSections(
+    user?.role,
+    getAllowedModuleHrefs(user?.role, roleAccessSettings)
+  )
 
   const handleToggleDesktop = () => {
     onToggleDesktop?.()
