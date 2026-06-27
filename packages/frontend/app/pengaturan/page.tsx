@@ -10,8 +10,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import type { ClinicSetting, User } from "@/lib/auth-types";
-import { getCurrentUser, hasAdminAccess } from "@/lib/auth-utils";
-import { getClinicSettings, updateClinicSetting } from "@/lib/clinic-utils";
+import { getCurrentUser, hasAdminAccess, logout } from "@/lib/auth-utils";
+import {
+    changeUserPassword,
+    getClinicSettings,
+    updateClinicSetting,
+    updateUserAvatar,
+} from "@/lib/clinic-utils";
 import {
     Building2,
     CheckCircle2,
@@ -26,9 +31,6 @@ import {
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ChangeEvent } from "react";
-
-import { buildApiBaseUrl } from "@/lib/api-base";
-const API_BASE_URL = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 type ClinicSettingsPayload = Omit<ClinicSetting, "id" | "createdAt" | "updatedAt">
 
@@ -167,32 +169,20 @@ export default function PengaturanPage() {
     if (!avatarFile) return;
     setIsUploadingAvatar(true);
     try {
-      const token = localStorage.getItem("token");
-      if (!token) throw new Error("Otentikasi diperlukan.");
-
       const formData = new FormData();
       formData.append('avatar', avatarFile);
 
-      // This API call should be extracted to a utility file
-      const response = await fetch(`${API_BASE_URL}/auth/avatar`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` },
-        body: formData,
-      });
+      // Panggil fungsi utilitas yang sudah mengelola otentikasi
+      const updatedUser = await updateUserAvatar(formData);
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Gagal mengunggah foto profil.');
-      }
-
-      const updatedUser = await response.json();
       const userFromStorage = getCurrentUser();
       if (userFromStorage) {
         const newUserState = { ...userFromStorage, ...updatedUser };
-        localStorage.setItem('user', JSON.stringify(newUserState));
+        // Perbarui state lokal dan localStorage
+        localStorage.setItem('clinic_current_user', JSON.stringify(newUserState));
         setCurrentUser(newUserState);
-        // Reload to reflect changes in other components like sidebar
-        window.location.reload();
+        // Idealnya, state management yang lebih canggih akan menghindari reload.
+        // Untuk saat ini, reload memastikan sidebar dan komponen lain ikut terupdate.
       }
 
       toast({ title: "Foto Profil Diperbarui", description: "Foto profil Anda berhasil diubah." });
@@ -202,6 +192,7 @@ export default function PengaturanPage() {
       toast({ title: "Gagal Mengubah Foto", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
     } finally {
       setIsUploadingAvatar(false);
+      window.location.reload(); // Reload untuk memastikan avatar di sidebar terupdate
     }
   };
 
@@ -217,24 +208,15 @@ export default function PengaturanPage() {
     }
     setIsChangingPassword(true);
     try {
-      const token = localStorage.getItem("token");
-      if (!token) throw new Error("Otentikasi diperlukan.");
+      await changeUserPassword({ currentPassword, newPassword });
 
-      // This API call should be extracted to a utility file
-      const response = await fetch(`${API_BASE_URL}/auth/change-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Gagal mengubah password.');
-      }
-      toast({ title: "Password Berhasil Diubah", description: "Anda dapat menggunakan password baru saat login berikutnya." });
+      toast({ title: "Password Berhasil Diubah", description: "Silakan login kembali dengan password baru Anda." });
       setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+      
+      // Logout setelah ganti password untuk keamanan
+      setTimeout(() => logout(() => router.push("/login")), 2000);
     } catch (error) {
-      setPasswordError(error instanceof Error ? error.message : "Terjadi kesalahan.");
+      setPasswordError(error instanceof Error ? error.message : "Password saat ini salah atau terjadi kesalahan lain.");
     } finally {
       setIsChangingPassword(false);
     }

@@ -1,52 +1,54 @@
 "use client"
 
-import React from "react"
+import React from "react";
 
-import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Textarea } from "@/components/ui/textarea"
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
+import { useToast } from "@/hooks/use-toast";
+import type { Service } from "@/lib/auth-types";
+import { getCurrentUser, hasAdminAccess } from "@/lib/auth-utils";
+import { createService, deleteService, formatCurrency, updateService } from "@/lib/clinic-utils";
 import {
-  Search,
-  Plus,
-  Edit,
-  Trash2,
-  ClipboardList,
-  Clock,
-  Banknote,
-} from "lucide-react"
-import { getCurrentUser, hasAdminAccess } from "@/lib/auth-utils"
-import { createService, deleteService, updateService, formatCurrency } from "@/lib/clinic-utils"
-import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data"
-import type { Service } from "@/lib/auth-types"
+    AlertTriangle,
+    Banknote,
+    ClipboardList,
+    Clock,
+    Edit,
+    Plus,
+    Search,
+    Trash2,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 const CATEGORIES: Service["category"][] = ["Konsultasi", "Pemeriksaan", "Tindakan", "Laboratorium"]
 
@@ -62,6 +64,8 @@ export default function LayananPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [filterCategory, setFilterCategory] = useState<string>("all")
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [deletingService, setDeletingService] = useState<Service | null>(null)
   const [editingService, setEditingService] = useState<Service | null>(null)
   const [formData, setFormData] = useState<Partial<Service>>({
     name: "",
@@ -72,6 +76,7 @@ export default function LayananPage() {
     status: "Aktif",
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const { toast } = useToast()
 
   useEffect(() => {
     const user = getCurrentUser()
@@ -99,15 +104,26 @@ export default function LayananPage() {
     try {
       if (editingService) {
         await updateService(editingService.id, payload)
+        toast({
+          title: "Layanan Diperbarui",
+          description: `Layanan "${payload.name}" telah berhasil diperbarui.`,
+        })
       } else {
         await createService(payload)
+        toast({
+          title: "Layanan Ditambahkan",
+          description: `Layanan "${payload.name}" telah berhasil ditambahkan.`,
+        })
       }
 
       await refetchServices()
       resetForm()
     } catch (error) {
-      console.error("Error saving service:", error)
-      alert(`Error: ${error instanceof Error ? error.message : "Unknown error"}`)
+      toast({
+        title: "Gagal Menyimpan Layanan",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan yang tidak diketahui.",
+        variant: "destructive",
+      })
     } finally {
       setIsSubmitting(false)
     }
@@ -132,15 +148,29 @@ export default function LayananPage() {
     setIsDialogOpen(true)
   }
 
-  const handleDelete = async (id: string) => {
-    if (confirm("Apakah Anda yakin ingin menghapus layanan ini?")) {
-      try {
-        await deleteService(id)
-        await refetchServices()
-      } catch (error) {
-        console.error("Error deleting service:", error)
-        alert(`Error: ${error instanceof Error ? error.message : "Unknown error"}`)
-      }
+  const openDeleteDialog = (service: Service) => {
+    setDeletingService(service)
+    setIsDeleteDialogOpen(true)
+  }
+
+  const handleDelete = async () => {
+    if (!deletingService) return
+    try {
+      await deleteService(deletingService.id)
+      toast({
+        title: "Layanan Dihapus",
+        description: `Layanan "${deletingService.name}" telah berhasil dihapus.`,
+      })
+      await refetchServices()
+    } catch (error) {
+      toast({
+        title: "Gagal Menghapus Layanan",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan yang tidak diketahui.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsDeleteDialogOpen(false)
+      setDeletingService(null)
     }
   }
 
@@ -152,10 +182,10 @@ export default function LayananPage() {
     return matchesSearch && matchesCategory
   })
 
+  const categoryBadgeClass = "bg-primary/10 text-primary"
+
   if (loading) return <DataLoading />
   if (error) return <DataError error={error} onRetry={refetchServices} />
-
-  const categoryBadgeClass = "bg-primary/10 text-primary"
 
   return (
     <div className="space-y-6">
@@ -295,6 +325,26 @@ export default function LayananPage() {
                 </Button>
               </DialogFooter>
             </form>
+            </DialogContent>
+          </Dialog>
+        )}
+        {canManageServices && (
+          <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5 text-destructive" />
+                  Hapus Layanan
+                </DialogTitle>
+                <DialogDescription>
+                  Apakah Anda yakin ingin menghapus layanan{" "}
+                  <span className="font-semibold text-foreground">{deletingService?.name}</span>? Tindakan ini tidak dapat dibatalkan.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>Batal</Button>
+                <Button variant="destructive" onClick={handleDelete}>Hapus</Button>
+              </DialogFooter>
             </DialogContent>
           </Dialog>
         )}
@@ -473,7 +523,7 @@ export default function LayananPage() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => handleDelete(service.id)}
+                              onClick={() => openDeleteDialog(service)}
                             >
                               <Trash2 className="w-4 h-4 text-destructive" />
                             </Button>

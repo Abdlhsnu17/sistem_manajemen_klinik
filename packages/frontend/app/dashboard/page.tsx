@@ -8,12 +8,6 @@ import type { Appointment, Doctor, Patient, User } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import { getAllowedModuleSections } from "@/lib/module-registry";
 import {
-  getAllowedModuleHrefs,
-  loadRoleAccessSettings,
-  ROLE_ACCESS_CHANGED_EVENT,
-  type RoleAccessSettings,
-} from "@/lib/role-access";
-import {
     Activity,
     ArrowRight,
     CalendarDays,
@@ -263,7 +257,6 @@ const dashboardQuickAccessByRole: Partial<Record<User["role"], string[]>> = {
 export default function DashboardPage() {
   const router = useRouter()
   const [currentUser, setCurrentUser] = useState<Omit<User, "password"> | null>(null)
-  const [roleAccessSettings, setRoleAccessSettings] = useState<RoleAccessSettings>({})
   
   const { data: patientsList = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
   const { data: doctorsList = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors")
@@ -271,12 +264,8 @@ export default function DashboardPage() {
   const { data: todayAppointmentsList = [], loading: todayAppointmentsLoading, error: todayAppointmentsError, refetch: refetchTodayAppointments } = useClinicData<Appointment>("appointments/today")
 
   const allowedModuleSections = useMemo(
-    () =>
-      getAllowedModuleSections(
-        currentUser?.role,
-        getAllowedModuleHrefs(currentUser?.role, roleAccessSettings)
-      ),
-    [currentUser?.role, roleAccessSettings],
+    () => getAllowedModuleSections(currentUser?.role),
+    [currentUser?.role],
   )
   const quickAccessModules = useMemo(() => {
     const allowedModules = allowedModuleSections
@@ -374,19 +363,6 @@ export default function DashboardPage() {
       setCurrentUser(user)
     }
   }, [router])
-
-  useEffect(() => {
-    const refreshRoleAccess = () => setRoleAccessSettings(loadRoleAccessSettings())
-
-    refreshRoleAccess()
-    window.addEventListener(ROLE_ACCESS_CHANGED_EVENT, refreshRoleAccess)
-    window.addEventListener("storage", refreshRoleAccess)
-
-    return () => {
-      window.removeEventListener(ROLE_ACCESS_CHANGED_EVENT, refreshRoleAccess)
-      window.removeEventListener("storage", refreshRoleAccess)
-    }
-  }, [])
 
   useEffect(() => {
     const refetchAll = () => {
@@ -543,28 +519,25 @@ export default function DashboardPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Fasilitas Pembayaran</CardTitle>
+          <CardTitle className="text-base">Metode Pembayaran Diterima</CardTitle>
           <CardDescription>
-            Pilih metode yang sesuai lalu ikuti tautan resmi untuk menyelesaikan pembayaran.
+            Informasi metode pembayaran yang didukung oleh klinik.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Klinik mendukung tunai, debit bank, QRIS, asuransi swasta, dan BPJS. Setiap opsi mengarah ke laman resmi terkait.
+            Klinik mendukung berbagai metode pembayaran untuk kemudahan Anda, mulai dari tunai, debit, QRIS, hingga asuransi.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {paymentOptions.map((option) => {
               const Icon = option.icon
               return (
-                <a
+                <div
                   key={option.title}
-                  href={option.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="group block rounded-xl border border-border p-4 transition hover:border-primary/80 hover:bg-primary/5"
+                  className="group block rounded-xl border border-border p-4"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-transparent text-muted-foreground transition group-hover:bg-primary group-hover:text-primary-foreground">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-transparent text-muted-foreground">
                       <Icon className="h-5 w-5" />
                     </div>
                     <div>
@@ -572,7 +545,7 @@ export default function DashboardPage() {
                       <p className="text-xs text-muted-foreground">{option.description}</p>
                     </div>
                   </div>
-                </a>
+                </div>
               )
             })}
           </div>

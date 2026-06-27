@@ -27,7 +27,7 @@ import type {
     PaymentRecord,
 } from "@/lib/auth-types";
 import { addPayment, formatCurrency, formatDate } from "@/lib/clinic-utils";
-import { ArrowUpRightSquare, CreditCard, QrCode, Shield, ShieldCheck, Wallet } from "lucide-react";
+import { CreditCard, QrCode, Shield, ShieldCheck, Wallet } from "lucide-react";
 import type { ElementType } from "react";
 import { useState } from "react";
 
@@ -122,13 +122,13 @@ type PaymentSummary = {
 
 export default function PembayaranPage() {
   const { toast } = useToast()
-  // Diasumsikan ada endpoint baru di backend: `GET /api/payment-summaries`
+  // Mengambil data ringkasan tagihan dari endpoint backend.
   const { 
     data: paymentSummaries = [], 
     loading: summariesLoading, 
     error: summariesError, 
     refetch: refetchSummaries 
-  } = useClinicData<PaymentSummary>("payment-summaries")
+  } = useClinicData<PaymentSummary>("reports/payment-summaries")
   
   const { 
     data: paymentRecords = [], 
@@ -229,10 +229,10 @@ export default function PembayaranPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Pembayaran</p>
-        <h1 className="text-3xl font-bold text-foreground">Metode Pembayaran Klinik</h1>
+        <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Administrasi</p>
+        <h1 className="text-3xl font-bold text-foreground">Pencatatan Pembayaran</h1>
         <p className="text-sm text-muted-foreground">
-          Pilih metode yang paling nyaman. Setiap opsi memuat tautan ke laman resmi mitra untuk memverifikasi detail dan prosedur.
+          Catat pembayaran untuk tagihan yang belum lunas dan lihat riwayat transaksi yang sudah tercatat dalam sistem.
         </p>
       </div>
 
@@ -328,11 +328,6 @@ export default function PembayaranPage() {
             </div>
           )}
 
-          <div className="flex justify-end">
-            <Button variant="outline" size="sm" asChild>
-              <a href="#metode-pembayaran">Lihat Metode Pembayaran</a>
-            </Button>
-          </div>
         </CardContent>
       </Card>
 
@@ -386,60 +381,6 @@ export default function PembayaranPage() {
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
-
-      <Card id="metode-pembayaran">
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Shield className="w-4 h-4" />
-            Daftar Metode Pembayaran
-          </CardTitle>
-          <CardDescription>
-            Pilih setelah melihat estimasi tagihan di atas dan ikuti prosedur resmi mitra pembayaran.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            Klinik menerima pembayaran tunai maupun digital, termasuk asuransi pemeriksaan. Klik opsi di bawah untuk membuka informasi lengkapnya.
-          </p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {paymentOptions.map((option) => {
-              const Icon = option.icon
-              const Wrapper: ElementType = option.href ? "a" : "div"
-
-              return (
-                <Wrapper
-                  key={option.title}
-                  {...(option.href
-                    ? {
-                        href: option.href,
-                        target: "_blank",
-                        rel: "noreferrer",
-                      }
-                    : {})}
-                  className="group flex flex-col justify-between gap-3 rounded-2xl border border-border p-4 transition hover:border-primary hover:bg-primary/5"
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-start gap-4">
-                      <Icon className="h-6 w-6 shrink-0 text-muted-foreground transition group-hover:text-primary" />
-                      <div>
-                        <p className="text-base font-semibold text-foreground">{option.title}</p>
-                        <p className="text-xs text-muted-foreground">{option.description}</p>
-                      </div>
-                    </div>
-                    <Badge className="capitalize">{option.badge}</Badge>
-                  </div>
-                  {option.href && (
-                    <Button variant="ghost" size="sm" className="gap-2 self-start">
-                      <ArrowUpRightSquare className="h-4 w-4" />
-                      Kunjungi situs resmi
-                    </Button>
-                  )}
-                </Wrapper>
-              )
-            })}
-          </div>
         </CardContent>
       </Card>
 

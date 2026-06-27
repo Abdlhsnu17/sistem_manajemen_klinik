@@ -23,7 +23,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { DataLoading, useClinicData } from "@/hooks/use-clinic-data";
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import { buildApiBaseUrl } from "@/lib/api-base";
 import type { DocumentCategory, DocumentUpload } from "@/lib/auth-types";
@@ -285,15 +285,10 @@ export default function UnggahanPage() {
             </p>
           </div>
 
-          {error && (
-            <Alert className="bg-destructive/10 border-destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+          {loading && <DataLoading message="Memuat daftar dokumen..." />}
+          {error && <DataError error={error} onRetry={loadDocuments} />}
 
-          {loading ? (
-            <DataLoading message="Memuat daftar dokumen..." />
-          ) : (
+          {!loading && !error && (
             <TooltipProvider>
               <div className="rounded-md border overflow-x-auto">
               <Table>
@@ -413,7 +408,7 @@ export default function UnggahanPage() {
               </div>
             </TooltipProvider>
           )}
-        </CardContent>
+          </CardContent>
       </Card>
 
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
