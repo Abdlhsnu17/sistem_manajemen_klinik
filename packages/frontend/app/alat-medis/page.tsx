@@ -35,6 +35,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import type { MedicalEquipment } from "@/lib/auth-types";
 import { hasRole, isAuthenticated } from "@/lib/auth-utils";
@@ -42,7 +43,6 @@ import {
     createMedicalEquipment,
     deleteMedicalEquipment,
     generateEquipmentCode,
-    getMedicalEquipments,
     updateMedicalEquipment
 } from "@/lib/clinic-utils";
 import {
@@ -57,8 +57,8 @@ import {
     Trash2,
     Wrench
 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 
 const initialFormData: Omit<MedicalEquipment, "id" | "createdAt" | "updatedAt"> = {
   code: "",
@@ -78,7 +78,13 @@ const initialFormData: Omit<MedicalEquipment, "id" | "createdAt" | "updatedAt"> 
 
 export default function AlatMedisPage() {
   const router = useRouter()
-  const [equipments, setEquipments] = useState<MedicalEquipment[]>([])
+  const pathname = usePathname()
+  const {
+    data: equipments = [],
+    loading,
+    error,
+    refetch,
+  } = useClinicData<MedicalEquipment>("medical-equipments", pathname)
   const [searchTerm, setSearchTerm] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
   const [statusFilter, setStatusFilter] = useState<string>("all")
@@ -90,50 +96,28 @@ export default function AlatMedisPage() {
   const { toast } = useToast()
 
   useEffect(() => {
-    let isMounted = true
-    const cleanup = () => {
-      isMounted = false
-    }
-
     if (!isAuthenticated()) {
       router.push("/login")
-      return cleanup
+      return
     }
     if (!hasRole(["admin"])) {
       router.push("/dashboard")
-      return cleanup
     }
+  }, [router])
 
-    const loadEquipments = async () => {
-      try {
-        const data = await getMedicalEquipments()
-        if (isMounted) {
-          setEquipments(data)
-        }
-      } catch (error) {
-        console.error("Failed to load medical equipments", error)
-        toast({
-          title: "Gagal Memuat Alat Medis",
-          description: error instanceof Error ? error.message : "Terjadi kesalahan saat mengambil data.",
-          variant: "destructive",
-        })
-      }
-    }
-
-    loadEquipments()
-
-    return cleanup;
-  }, [router, toast]);
-
-  const filteredEquipments = equipments.filter((equipment) => {
-    const matchesSearch =
-      equipment.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      equipment.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      equipment.brand.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesCategory = categoryFilter === "all" || equipment.category === categoryFilter
-    const matchesStatus = statusFilter === "all" || equipment.status === statusFilter
-    return matchesSearch && matchesCategory && matchesStatus
-  })
+  const filteredEquipments = useMemo(
+    () =>
+      equipments.filter((equipment) => {
+        const matchesSearch =
+          equipment.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          equipment.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          equipment.brand.toLowerCase().includes(searchTerm.toLowerCase())
+        const matchesCategory = categoryFilter === "all" || equipment.category === categoryFilter
+        const matchesStatus = statusFilter === "all" || equipment.status === statusFilter
+        return matchesSearch && matchesCategory && matchesStatus
+      }),
+    [equipments, searchTerm, categoryFilter, statusFilter],
+  )
 
   const stats = {
     total: equipments.length,
@@ -189,16 +173,12 @@ export default function AlatMedisPage() {
           ...formData,
           updatedAt: new Date().toISOString(),
         })
-        setEquipments((prev) =>
-          prev.map((eq) => (eq.id === savedEquipment.id ? savedEquipment : eq)),
-        )
       } else {
         savedEquipment = await createMedicalEquipment(formData)
-        setEquipments((prev) => [savedEquipment, ...prev])
       }
 
       toast({
-        title: "Berhasil Disimpan",
+        title: `Berhasil ${editingEquipment ? "Diperbarui" : "Disimpan"}`,
         description: `Data alat medis "${savedEquipment.name}" telah ${editingEquipment ? "diperbarui" : "ditambahkan"}.`,
       })
       setIsDialogOpen(false)
@@ -211,13 +191,13 @@ export default function AlatMedisPage() {
         variant: "destructive",
       })
     }
+    await refetch()
   }
 
   const handleDelete = async () => {
     if (!deletingEquipment) return
     try {
       await deleteMedicalEquipment(deletingEquipment.id)
-      setEquipments((prev) => prev.filter((eq) => eq.id !== deletingEquipment.id))
       toast({
         title: "Berhasil Dihapus",
         description: `Alat medis "${deletingEquipment.name}" telah dihapus.`,
@@ -232,6 +212,7 @@ export default function AlatMedisPage() {
         variant: "destructive",
       })
     }
+    await refetch()
   }
 
   const getStatusBadge = (status: MedicalEquipment["status"]) => {
@@ -261,6 +242,9 @@ export default function AlatMedisPage() {
         return null
     }
   }
+
+  if (loading) return <DataLoading />
+  if (error) return <DataError error={error} onRetry={refetch} />
 
   return (
     <div className="space-y-6">

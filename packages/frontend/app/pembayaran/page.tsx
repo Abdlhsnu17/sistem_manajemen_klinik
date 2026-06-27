@@ -20,6 +20,8 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
+import { useToast } from "@/hooks/use-toast";
 import type {
     Appointment,
     MedicalRecord,
@@ -29,20 +31,10 @@ import type {
     PaymentRecord,
     Service,
 } from "@/lib/auth-types";
-import {
-    addPayment,
-    formatCurrency,
-    formatDate,
-    getAppointments,
-    getMedicalRecords,
-    getMedicines,
-    getPatients,
-    getPayments,
-    getServices,
-} from "@/lib/clinic-utils";
+import { addPayment, formatCurrency, formatDate } from "@/lib/clinic-utils";
 import { ArrowUpRightSquare, CreditCard, QrCode, Shield, ShieldCheck, Wallet } from "lucide-react";
 import type { ElementType } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 type PaymentOption = {
   title: string
@@ -134,54 +126,25 @@ type PaymentSummary = {
 }
 
 export default function PembayaranPage() {
-  const [records, setRecords] = useState<MedicalRecord[]>([])
-  const [patients, setPatients] = useState<Patient[]>([])
-  const [appointments, setAppointments] = useState<Appointment[]>([])
-  const [services, setServices] = useState<Service[]>([])
-  const [medicines, setMedicines] = useState<Medicine[]>([])
-  const [paymentRecords, setPaymentRecords] = useState<PaymentRecord[]>([])
+  const { toast } = useToast()
+  const { data: records = [], loading: recordsLoading, error: recordsError, refetch: refetchRecords } = useClinicData<MedicalRecord>("medical-records")
+  const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
+  const { data: appointments = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments")
+  const { data: services = [], loading: servicesLoading, error: servicesError, refetch: refetchServices } = useClinicData<Service>("services")
+  const { data: medicines = [], loading: medicinesLoading, error: medicinesError, refetch: refetchMedicines } = useClinicData<Medicine>("medicines")
+  const { data: paymentRecords = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments")
+
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
   const [selectedSummary, setSelectedSummary] = useState<PaymentSummary | null>(null)
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>(paymentOptions[0].value)
   const [paymentNotes, setPaymentNotes] = useState("")
-
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    let isMounted = true
-
-    const fetchData = async () => {
-      try {
-        const [recordsData, patientsData, appointmentsData, servicesData, medicinesData, paymentsData] =
-          await Promise.all([
-            getMedicalRecords(),
-            getPatients(),
-            getAppointments(),
-            getServices(),
-            getMedicines(),
-            getPayments(),
-          ])
-
-        if (!isMounted) return
-
-        setRecords(recordsData)
-        setPatients(patientsData)
-        setAppointments(appointmentsData)
-        setServices(servicesData)
-        setMedicines(medicinesData)
-        setPaymentRecords(paymentsData)
-      } catch (error) {
-        console.error("Failed to load payment data", error)
-      }
-    }
-
-    fetchData()
-
-    return () => {
-      isMounted = false
-    }
-  }, [])
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const paymentSummaries: PaymentSummary[] = useMemo(() => {
+    if (!records.length || !patients.length || !appointments.length || !services.length || !medicines.length) {
+      return []
+    }
+
     const appointmentsMap = new Map(appointments.map((a) => [a.id, a]))
     const patientsMap = new Map(patients.map((p) => [p.id, p]))
     const servicesMap = new Map(services.map((s) => [s.id, s]))
@@ -276,7 +239,7 @@ export default function PembayaranPage() {
 
   const handleConfirmPayment = async () => {
     if (!selectedSummary) return
-
+    setIsSubmitting(true)
     try {
       const newPaymentData = {
         medicalRecordId: selectedSummary.id,
@@ -286,17 +249,41 @@ export default function PembayaranPage() {
         notes: paymentNotes.trim() || undefined,
         paidAt: new Date().toISOString(),
       }
-
-      // Asumsikan backend mengembalikan data pembayaran lengkap termasuk ID
-      const savedPayment = await addPayment(newPaymentData)
-
-      setPaymentRecords((prev) => [...prev, savedPayment])
+      
+      await addPayment(newPaymentData)
+      
+      toast({
+        title: "Pembayaran Berhasil Dicatat",
+        description: `Pembayaran untuk ${selectedSummary.patientName} sejumlah ${formatCurrency(selectedSummary.total)} telah disimpan.`,
+      })
+      
+      await refetchPayments()
       handleDialogOpenChange(false)
     } catch (error) {
       console.error("Gagal menambahkan pembayaran", error)
-      // Opsional: tampilkan notifikasi error kepada pengguna
+      toast({
+        title: "Gagal Mencatat Pembayaran",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan yang tidak diketahui.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSubmitting(false)
     }
   }
+
+  const isLoading = recordsLoading || patientsLoading || appointmentsLoading || servicesLoading || medicinesLoading || paymentsLoading
+  const combinedError = recordsError || patientsError || appointmentsError || servicesError || medicinesError || paymentsError
+  const handleRetry = () => {
+    if (recordsError) refetchRecords()
+    if (patientsError) refetchPatients()
+    if (appointmentsError) refetchAppointments()
+    if (servicesError) refetchServices()
+    if (medicinesError) refetchMedicines()
+    if (paymentsError) refetchPayments()
+  }
+
+  if (isLoading) return <DataLoading />
+  if (combinedError) return <DataError error={combinedError} onRetry={handleRetry} />
 
   return (
     <div className="space-y-6">
@@ -561,8 +548,8 @@ export default function PembayaranPage() {
             <Button variant="ghost" onClick={() => handleDialogOpenChange(false)}>
               Batal
             </Button>
-            <Button onClick={handleConfirmPayment} disabled={!selectedSummary}>
-              Simpan Pembayaran
+            <Button onClick={handleConfirmPayment} disabled={!selectedSummary || isSubmitting}>
+              {isSubmitting ? "Menyimpan..." : "Simpan Pembayaran"}
             </Button>
           </DialogFooter>
         </DialogContent>

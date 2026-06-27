@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -29,7 +30,7 @@ import type { DocumentCategory, DocumentUpload } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import { deleteDocument, formatBytes, formatDate, getDocuments, uploadDocument } from "@/lib/clinic-utils";
 import { downloadWithAuth, openWithAuth } from "@/lib/download-with-auth";
-import { Download, Eye, FileText, Trash, UploadCloud } from "lucide-react";
+import { AlertTriangle, Download, Eye, FileText, Trash, UploadCloud } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -66,6 +67,8 @@ export default function UnggahanPage() {
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [isUploading, setIsUploading] = useState(false)
   const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(null)
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [documentToDelete, setDocumentToDelete] = useState<DocumentUpload | null>(null)
 
   const downloadUrl = (id: string) => `${DOCUMENT_API_BASE}/documents/${id}/download`
   const viewUrl = (id: string) => `${DOCUMENT_API_BASE}/documents/${id}/view`
@@ -96,15 +99,16 @@ export default function UnggahanPage() {
     loadDocuments()
   }, [loadDocuments])
 
-  const handleDeleteDocument = useCallback(
-    async (id: string) => {
-      if (!window.confirm("Yakin ingin menghapus unggahan ini?")) {
-        return
-      }
+  const openDeleteDialog = (document: DocumentUpload) => {
+    setDocumentToDelete(document)
+    setIsDeleteDialogOpen(true)
+  }
 
-      setDeletingDocumentId(id)
+  const handleDeleteDocument = useCallback(async () => {
+    if (!documentToDelete) return
+      setDeletingDocumentId(documentToDelete.id)
       try {
-        await deleteDocument(id)
+        await deleteDocument(documentToDelete.id)
         toast({
           title: "Unggahan dihapus",
           description: "Dokumen telah dihapus dan tidak lagi tersedia.",
@@ -118,10 +122,21 @@ export default function UnggahanPage() {
         })
       } finally {
         setDeletingDocumentId(null)
+        setIsDeleteDialogOpen(false)
+        setDocumentToDelete(null)
       }
     },
-    [loadDocuments, toast],
+    [loadDocuments, toast, documentToDelete],
   )
+
+  const resetForm = () => {
+    setTitle("")
+    setDescription("")
+    setCategory(DOCUMENT_CATEGORIES[0].value)
+    setFile(null)
+    setUploadError(null)
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -141,13 +156,7 @@ export default function UnggahanPage() {
         uploader: user?.name ?? user?.username,
       })
 
-      setTitle("")
-      setDescription("")
-      setCategory(DOCUMENT_CATEGORIES[0].value)
-      setFile(null)
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ""
-      }
+      resetForm()
       toast({
         title: "Dokumen berhasil diunggah",
         description: "File bisa diunduh dan dilihat kembali dari daftar di bawah.",
@@ -244,13 +253,7 @@ export default function UnggahanPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  setTitle("")
-                  setDescription("")
-                  setCategory(DOCUMENT_CATEGORIES[0].value)
-                  setFile(null)
-                  if (fileInputRef.current) fileInputRef.current.value = ""
-                }}
+                onClick={resetForm}
               >
                 Batal
               </Button>
@@ -405,7 +408,7 @@ export default function UnggahanPage() {
                                   variant="ghost"
                                   className="size-8 text-red-600 hover:text-red-700 hover:bg-red-100/50 dark:hover:bg-red-900/50 disabled:opacity-50"
                                   disabled={deletingDocumentId === document.id}
-                                  onClick={() => handleDeleteDocument(document.id)}
+                                  onClick={() => openDeleteDialog(document)}
                                 >
                                   <Trash className="size-4" />
                                   <span className="sr-only">
@@ -429,6 +432,27 @@ export default function UnggahanPage() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Hapus Unggahan
+            </DialogTitle>
+            <DialogDescription>
+              Apakah Anda yakin ingin menghapus dokumen{" "}
+              <span className="font-semibold text-foreground">{documentToDelete?.title}</span>? Tindakan ini tidak dapat dibatalkan.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>Batal</Button>
+            <Button variant="destructive" onClick={handleDeleteDocument} disabled={deletingDocumentId !== null}>
+              {deletingDocumentId ? "Menghapus..." : "Hapus"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
