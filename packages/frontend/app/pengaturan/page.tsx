@@ -8,18 +8,27 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { ClinicSetting } from "@/lib/auth-types";
+import { useToast } from "@/hooks/use-toast";
+import type { ClinicSetting, User } from "@/lib/auth-types";
 import { getCurrentUser, hasAdminAccess } from "@/lib/auth-utils";
 import { getClinicSettings, updateClinicSetting } from "@/lib/clinic-utils";
 import {
     Building2,
     CheckCircle2,
+    Eye,
+    EyeOff,
+    KeyRound,
     Palette,
     RefreshCcw,
-    Save
+    Save,
+    User as UserIcon,
 } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
+
+import { buildApiBaseUrl } from "@/lib/api-base";
+const API_BASE_URL = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 type ClinicSettingsPayload = Omit<ClinicSetting, "id" | "createdAt" | "updatedAt">
 
@@ -52,20 +61,40 @@ export default function PengaturanPage() {
   const [settings, setSettings] = useState<ClinicSettingsPayload>(DEFAULT_SETTINGS)
   const [settingsId, setSettingsId] = useState<string | null>(null)
   const [settingsError, setSettingsError] = useState<string | null>(null)
-  const [isLoadingSettings, setIsLoadingSettings] = useState(true)
+  const [isLoading, setIsLoading] = useState(true)
   const [isSaved, setIsSaved] = useState(false)
-  const currentUser = getCurrentUser()
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const { theme, resolvedTheme, setTheme, isReady: isThemeReady } = useThemeMode()
+  const { toast } = useToast();
+
+  // State for password change
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  // State for avatar change
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
   useEffect(() => {
-    if (!hasAdminAccess(currentUser)) {
-      router.push("/dashboard")
+    const user = getCurrentUser();
+    if (!user) {
+      router.push("/login");
+    } else {
+      setCurrentUser(user);
     }
-  }, [router, currentUser])
+  }, [router]);
 
   useEffect(() => {
+    if (!hasAdminAccess(currentUser)) return;
+
     let isMounted = true
-    setIsLoadingSettings(true)
+    setIsLoading(true)
     setSettingsError(null)
 
     getClinicSettings()
@@ -81,14 +110,14 @@ export default function PengaturanPage() {
       })
       .finally(() => {
         if (isMounted) {
-          setIsLoadingSettings(false)
+          setIsLoading(false)
         }
       })
 
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [currentUser])
 
   const handleSave = async () => {
     if (!settingsId) {
@@ -122,6 +151,97 @@ export default function PengaturanPage() {
     }
   }
 
+  const handleAvatarFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+        toast({ title: "Ukuran file terlalu besar", description: "Maksimal ukuran foto profil adalah 5MB.", variant: "destructive" });
+        return;
+      }
+      setAvatarFile(file);
+      setAvatarPreview(URL.createObjectURL(file));
+    }
+  };
+
+  const handleAvatarSave = async () => {
+    if (!avatarFile) return;
+    setIsUploadingAvatar(true);
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) throw new Error("Otentikasi diperlukan.");
+
+      const formData = new FormData();
+      formData.append('avatar', avatarFile);
+
+      // This API call should be extracted to a utility file
+      const response = await fetch(`${API_BASE_URL}/auth/avatar`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Gagal mengunggah foto profil.');
+      }
+
+      const updatedUser = await response.json();
+      const userFromStorage = getCurrentUser();
+      if (userFromStorage) {
+        const newUserState = { ...userFromStorage, ...updatedUser };
+        localStorage.setItem('user', JSON.stringify(newUserState));
+        setCurrentUser(newUserState);
+        // Reload to reflect changes in other components like sidebar
+        window.location.reload();
+      }
+
+      toast({ title: "Foto Profil Diperbarui", description: "Foto profil Anda berhasil diubah." });
+      setAvatarFile(null);
+      setAvatarPreview(null);
+    } catch (error) {
+      toast({ title: "Gagal Mengubah Foto", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    setPasswordError(null);
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Password baru dan konfirmasi tidak cocok.");
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordError("Password baru minimal harus 6 karakter.");
+      return;
+    }
+    setIsChangingPassword(true);
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) throw new Error("Otentikasi diperlukan.");
+
+      // This API call should be extracted to a utility file
+      const response = await fetch(`${API_BASE_URL}/auth/change-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Gagal mengubah password.');
+      }
+      toast({ title: "Password Berhasil Diubah", description: "Anda dapat menggunakan password baru saat login berikutnya." });
+      setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+    } catch (error) {
+      setPasswordError(error instanceof Error ? error.message : "Terjadi kesalahan.");
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
+
+  if (!currentUser) return null;
+
   return (
     <div className="space-y-6">
       <div>
@@ -147,14 +267,103 @@ export default function PengaturanPage() {
       )}
 
       <div className="grid gap-6">
-        {/* Clinic Profile */}
+        {/* User Profile */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <UserIcon className="w-4 h-4" />
+              Profil Pengguna
+            </CardTitle>
+            <CardDescription>Kelola foto profil dan informasi pribadi Anda.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
+              <div className="relative">
+                <Image
+                  src={avatarPreview || currentUser.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.name)}&background=random`}
+                  alt="Foto Profil"
+                  width={96}
+                  height={96}
+                  className="rounded-full w-24 h-24 object-cover border"
+                />
+              </div>
+              <div className="space-y-2 flex-grow">
+                <Label htmlFor="avatar-upload">Ubah Foto Profil</Label>
+                <Input id="avatar-upload" type="file" accept="image/png, image/jpeg" onChange={handleAvatarFileChange} className="max-w-xs" />
+                <p className="text-xs text-muted-foreground">PNG atau JPG, maks 5MB.</p>
+                {avatarFile && (
+                  <div className="flex items-center gap-4 pt-2">
+                    <Button size="sm" onClick={handleAvatarSave} disabled={isUploadingAvatar}>
+                      {isUploadingAvatar ? "Mengunggah..." : "Simpan Foto"}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => { setAvatarFile(null); setAvatarPreview(null); }}>
+                      Batal
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label>Nama</Label>
+                <p className="text-sm font-medium p-2 border rounded-md bg-muted/50">{currentUser.name}</p>
+              </div>
+              <div className="space-y-1">
+                <Label>Email</Label>
+                <p className="text-sm font-medium p-2 border rounded-md bg-muted/50">{currentUser.email}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Account Security */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <KeyRound className="w-4 h-4" />
+              Keamanan Akun
+            </CardTitle>
+            <CardDescription>Ubah password Anda secara berkala untuk menjaga keamanan.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {passwordError && <Alert variant="destructive"><AlertDescription>{passwordError}</AlertDescription></Alert>}
+            <div className="space-y-2 relative">
+              <Label htmlFor="currentPassword">Password Saat Ini</Label>
+              <Input id="currentPassword" type={showCurrentPassword ? "text" : "password"} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+              <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-6 h-8 w-8 text-muted-foreground" onClick={() => setShowCurrentPassword(!showCurrentPassword)}>
+                {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </Button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2 relative">
+                <Label htmlFor="newPassword">Password Baru</Label>
+                <Input id="newPassword" type={showNewPassword ? "text" : "password"} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-6 h-8 w-8 text-muted-foreground" onClick={() => setShowNewPassword(!showNewPassword)}>
+                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </Button>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="confirmPassword">Konfirmasi Password Baru</Label>
+                <Input id="confirmPassword" type={showNewPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+              </div>
+            </div>
+            <Button onClick={handleChangePassword} disabled={isChangingPassword || !currentPassword || !newPassword}>
+              <Save className="w-4 h-4 mr-2" />
+              {isChangingPassword ? "Menyimpan..." : "Ubah Password"}
+            </Button>
+          </CardContent>
+        </Card>
+
+        {hasAdminAccess(currentUser) && (
+          <>
+            {/* Clinic Profile */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Building2 className="w-4 h-4" />
               Profil Klinik
             </CardTitle>
-            <CardDescription>Informasi dasar tentang klinik Anda</CardDescription>
+            <CardDescription>Informasi dasar tentang klinik Anda (hanya dapat diakses Admin).</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -211,17 +420,19 @@ export default function PengaturanPage() {
               />
             </div>
             <div className="flex gap-2 pt-4">
-              <Button onClick={handleSave} disabled={isLoadingSettings || !settingsId}>
+              <Button onClick={handleSave} disabled={isLoading || !settingsId}>
                 <Save className="w-4 h-4 mr-2" />
                 Simpan Perubahan
               </Button>
-              <Button variant="outline" onClick={handleReset} disabled={isLoadingSettings || !settingsId}>
+              <Button variant="outline" onClick={handleReset} disabled={isLoading || !settingsId}>
                 <RefreshCcw className="w-4 h-4 mr-2" />
                 Reset ke Default
               </Button>
             </div>
           </CardContent>
         </Card>
+          </>
+        )}
 
         {/* Theme */}
         <Card>
@@ -261,28 +472,29 @@ export default function PengaturanPage() {
           </CardContent>
         </Card>
 
-        {/* System Info */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Informasi Sistem</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-              <div>
-                <p className="text-muted-foreground">Versi Aplikasi</p>
-                <p className="font-medium">1.0.0</p>
+        {hasAdminAccess(currentUser) && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Informasi Sistem</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                <div>
+                  <p className="text-muted-foreground">Versi Aplikasi</p>
+                  <p className="font-medium">1.0.0</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Framework</p>
+                  <p className="font-medium">Next.js 14</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">UI Library</p>
+                  <p className="font-medium">shadcn/ui</p>
+                </div>
               </div>
-              <div>
-                <p className="text-muted-foreground">Framework</p>
-                <p className="font-medium">Next.js 16</p>
-              </div>
-              <div>
-                <p className="text-muted-foreground">UI Library</p>
-                <p className="font-medium">shadcn/ui</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   )
