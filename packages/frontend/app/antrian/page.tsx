@@ -1,69 +1,59 @@
 "use client"
 
-import React from "react"
+import React from "react";
 
-import { useCallback, useState, useEffect, useMemo } from "react"
-import { useRouter } from "next/navigation"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Textarea } from "@/components/ui/textarea"
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
+import type { Appointment, Doctor, Patient, Service } from "@/lib/auth-types";
+import { getCurrentUser } from "@/lib/auth-utils";
+import { createAppointment, deleteAppointment, formatDate, getNextQueueNumber, updateAppointment } from "@/lib/clinic-utils";
 import {
-  CalendarDays,
-  Clock,
-  Plus,
-  Play,
-  CheckCircle2,
-  XCircle,
-  Users,
-  Stethoscope,
-  Timer,
-  ChevronDown,
-  Edit,
-  Trash2,
-} from "lucide-react"
-import { getCurrentUser } from "@/lib/auth-utils"
-import {
-  getPatients,
-  getDoctors,
-  getServices,
-  getAppointments,
-  createAppointment,
-  updateAppointment,
-  deleteAppointment,
-  getNextQueueNumber,
-  formatDate,
-} from "@/lib/clinic-utils"
-import type { Appointment, Patient, Doctor, Service } from "@/lib/auth-types"
+    CalendarDays,
+    CheckCircle2,
+    ChevronDown,
+    Clock,
+    Edit,
+    Play,
+    Plus,
+    Stethoscope,
+    Timer,
+    Trash2,
+    XCircle
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 const statusColors: Record<string, string> = {
   Menunggu: "bg-chart-4 text-foreground",
@@ -93,10 +83,10 @@ const createEmptyForm = (): AppointmentForm => ({
 
 export default function AntrianPage() {
   const router = useRouter()
-  const [appointments, setAppointments] = useState<Appointment[]>([])
-  const [patients, setPatients] = useState<Patient[]>([])
-  const [doctors, setDoctors] = useState<Doctor[]>([])
-  const [services, setServices] = useState<Service[]>([])
+  const { data: appointments = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments")
+  const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
+  const { data: doctors = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors")
+  const { data: services = [], loading: servicesLoading, error: servicesError, refetch: refetchServices } = useClinicData<Service>("services")
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0])
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [formData, setFormData] = useState<AppointmentForm>(createEmptyForm())
@@ -110,29 +100,18 @@ export default function AntrianPage() {
   }, [router])
 
   const loadData = useCallback(async () => {
-    try {
-      const [patientsData, doctorsData, servicesData, appointmentsData] =
-        await Promise.all([
-          getPatients(),
-          getDoctors(),
-          getServices(),
-          getAppointments(),
-        ])
-
-      setPatients(patientsData)
-      setDoctors(doctorsData)
-      setServices(servicesData)
-      setAppointments(appointmentsData)
-    } catch (error) {
-      console.error("Failed to load queue data", error)
-    }
-  }, [])
+    await Promise.all([
+      refetchPatients(),
+      refetchDoctors(),
+      refetchServices(),
+      refetchAppointments(),
+    ])
+  }, [refetchPatients, refetchDoctors, refetchServices, refetchAppointments])
 
   useEffect(() => {
-    void loadData()
     const interval = setInterval(() => {
       void loadData()
-    }, 3000)
+    }, 30000) // Polling every 30s to be less aggressive
     return () => clearInterval(interval)
   }, [loadData])
 
@@ -276,6 +255,20 @@ export default function AntrianPage() {
         return null
     }
   }
+
+  const isLoading = appointmentsLoading || patientsLoading || doctorsLoading || servicesLoading
+  const combinedError = appointmentsError || patientsError || doctorsError || servicesError
+
+  const handleRetry = useCallback(() => {
+    if (appointmentsError) refetchAppointments()
+    if (patientsError) refetchPatients()
+    if (doctorsError) refetchDoctors()
+    if (servicesError) refetchServices()
+  }, [appointmentsError, refetchAppointments, patientsError, refetchPatients, doctorsError, refetchDoctors, servicesError, refetchServices])
+
+  if (isLoading) return <DataLoading message="Memuat data antrian..." />
+
+  if (combinedError) return <DataError error={combinedError} onRetry={handleRetry} />
 
   return (
     <div className="space-y-6">

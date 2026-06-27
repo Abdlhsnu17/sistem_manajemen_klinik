@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data"
-import type { MedicalRecord, Patient } from "@/lib/auth-types"
+import type { Appointment, MedicalRecord, Patient } from "@/lib/auth-types"
 import { getCurrentUser } from "@/lib/auth-utils"
 import {
     calculateAge,
@@ -41,10 +41,13 @@ import {
     deletePatient,
     formatDate,
     generateNoRM,
+    getPatientAppointments,
     getPatientMedicalRecords,
     updatePatient,
 } from "@/lib/clinic-utils"
 import {
+    CalendarClock,
+    CalendarPlus,
     Edit,
     Eye,
     FileText,
@@ -66,6 +69,7 @@ export default function PasienPage() {
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null)
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null)
   const [patientRecords, setPatientRecords] = useState<MedicalRecord[]>([])
+  const [patientAppointments, setPatientAppointments] = useState<Appointment[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formData, setFormData] = useState<Partial<Patient>>({
     name: "",
@@ -145,9 +149,17 @@ export default function PasienPage() {
 
   const handleView = async (patient: Patient) => {
     setViewingPatient(patient)
-    const records = await getPatientMedicalRecords(patient.id)
+    const [records, appointments] = await Promise.all([
+      getPatientMedicalRecords(patient.id),
+      getPatientAppointments(patient.id),
+    ])
     setPatientRecords(records)
+    setPatientAppointments(appointments)
     setIsViewDialogOpen(true)
+  }
+
+  const handleCreateAppointment = (patient: Patient) => {
+    router.push(`/antrian?patientId=${encodeURIComponent(patient.id)}`)
   }
 
   const handleDelete = async (id: string) => {
@@ -464,6 +476,14 @@ export default function PasienPage() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            title="Daftarkan kunjungan"
+                            onClick={() => handleCreateAppointment(patient)}
+                          >
+                            <CalendarPlus className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
                             onClick={() => handleView(patient)}
                           >
                             <Eye className="w-4 h-4" />
@@ -580,6 +600,55 @@ export default function PasienPage() {
                   </div>
                 </div>
               )}
+
+              <div className="border-t pt-4">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h4 className="font-medium flex items-center gap-2">
+                    <CalendarClock className="w-4 h-4" />
+                    Jadwal & Antrian ({patientAppointments.length})
+                  </h4>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleCreateAppointment(viewingPatient)}
+                  >
+                    <CalendarPlus className="w-4 h-4" />
+                    Daftar Kunjungan
+                  </Button>
+                </div>
+                {patientAppointments.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Belum ada jadwal atau antrian untuk pasien ini.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {patientAppointments.slice(0, 5).map((appointment) => (
+                      <div
+                        key={appointment.id}
+                        className="rounded-lg border border-border/60 bg-transparent p-3"
+                      >
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                          <div>
+                            <p className="font-medium text-sm">
+                              {appointment.serviceNames?.length
+                                ? appointment.serviceNames.join(", ")
+                                : appointment.serviceName}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {formatDate(appointment.date)} {appointment.time} - {appointment.doctorName}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline">No. {appointment.queueNumber}</Badge>
+                            <Badge>{appointment.status}</Badge>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </DialogContent>

@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Loader2, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 
 /**
  * Custom Hook untuk load data dari API dengan error handling
@@ -129,9 +132,9 @@ export function useClinicData<T extends DataType>(
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
 
-  const getFetcher = (): (() => Promise<T[]>) => {
+  const getFetcher = useCallback((): (() => Promise<T[]>) => {
     if (collection.startsWith("documents?category=")) {
-      const category = collection.split("=").at(1) as DocumentCategory | undefined
+      const category = collection.split("=").at(1) as DocumentCategory | undefined;
       return (() => getDocuments(category) as Promise<T[]>)
     }
     if (collection === "documents") {
@@ -171,9 +174,9 @@ export function useClinicData<T extends DataType>(
       throw new Error(`Unknown collection: ${collection}`)
     }
     return fetcher
-  }
+  }, [collection, refreshKey])
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true)
       setError(null)
@@ -182,3 +185,55 @@ export function useClinicData<T extends DataType>(
     } catch (err) {
       setError(err instanceof Error ? err : new Error(String(err)))
     } finally {
+      setLoading(false)
+    }
+  }, [getFetcher])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  return {
+    data,
+    loading,
+    error,
+    refetch: fetchData,
+  }
+}
+
+export function DataLoading({ message = "Memuat data..." }: { message?: string }) {
+  return (
+    <div className="flex min-h-60 items-center justify-center">
+      <div className="flex items-center gap-3 text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin" />
+        <span>{message}</span>
+      </div>
+    </div>
+  )
+}
+
+export function DataError({
+  error,
+  onRetry,
+}: {
+  error: Error
+  onRetry?: () => void | Promise<void>
+}) {
+  return (
+    <div className="mx-auto flex min-h-60 w-full max-w-xl items-center justify-center">
+      <Alert variant="destructive">
+        <AlertDescription>
+          <div className="flex w-full flex-col gap-3">
+            <p>{error.message || "Gagal memuat data."}</p>
+            {onRetry ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => void onRetry()}>
+                <RefreshCw className="h-4 w-4" />
+                Coba lagi
+              </Button>
+            ) : null}
+          </div>
+        </AlertDescription>
+      </Alert>
+    </div>
+  )
+}

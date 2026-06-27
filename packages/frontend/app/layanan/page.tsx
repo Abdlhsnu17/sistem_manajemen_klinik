@@ -50,7 +50,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-const CATEGORIES: Service["category"][] = ["Konsultasi", "Pemeriksaan", "Tindakan", "Laboratorium"]
+const CATEGORIES: Service["category"][] = ["Konsultasi", "Pemeriksaan", "Tindakan", "Laboratorium"];
 
 export default function LayananPage() {
   const router = useRouter()
@@ -67,14 +67,15 @@ export default function LayananPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [deletingService, setDeletingService] = useState<Service | null>(null)
   const [editingService, setEditingService] = useState<Service | null>(null)
-  const [formData, setFormData] = useState<Partial<Service>>({
+  const initialFormData: Omit<Service, "id"> = {
     name: "",
     category: "Konsultasi",
     price: 0,
     duration: 15,
     description: "",
     status: "Aktif",
-  })
+  };
+  const [formData, setFormData] = useState<Omit<Service, "id">>(initialFormData);
   const [isSubmitting, setIsSubmitting] = useState(false)
   const { toast } = useToast()
 
@@ -92,27 +93,18 @@ export default function LayananPage() {
     e.preventDefault()
     setIsSubmitting(true)
 
-    const payload = {
-      name: formData.name || "",
-      category: (formData.category as Service["category"]) || "Konsultasi",
-      price: formData.price ?? 0,
-      duration: formData.duration ?? 15,
-      description: formData.description || "",
-      status: (formData.status as "Aktif" | "Tidak Aktif") || "Aktif",
-    }
-
     try {
       if (editingService) {
-        await updateService(editingService.id, payload)
+        await updateService(editingService.id, formData)
         toast({
           title: "Layanan Diperbarui",
-          description: `Layanan "${payload.name}" telah berhasil diperbarui.`,
+          description: `Layanan "${formData.name}" telah berhasil diperbarui.`,
         })
       } else {
-        await createService(payload)
+        await createService(formData)
         toast({
           title: "Layanan Ditambahkan",
-          description: `Layanan "${payload.name}" telah berhasil ditambahkan.`,
+          description: `Layanan "${formData.name}" telah berhasil ditambahkan.`,
         })
       }
 
@@ -130,14 +122,7 @@ export default function LayananPage() {
   }
 
   const resetForm = () => {
-    setFormData({
-      name: "",
-      category: "Konsultasi",
-      price: 0,
-      duration: 15,
-      description: "",
-      status: "Aktif",
-    })
+    setFormData(initialFormData);
     setEditingService(null)
     setIsDialogOpen(false)
   }
@@ -174,13 +159,36 @@ export default function LayananPage() {
     }
   }
 
-  const filteredServices = services.filter((s) => {
-    const matchesSearch =
-      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      s.description.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesCategory = filterCategory === "all" || s.category === filterCategory
-    return matchesSearch && matchesCategory
-  })
+  const filteredServices = React.useMemo(() =>
+    services.filter((s) => {
+      const searchTermLower = searchTerm.toLowerCase();
+      const matchesSearch =
+        s.name.toLowerCase().includes(searchTermLower) ||
+        (s.description ?? "").toLowerCase().includes(searchTermLower);
+      const matchesCategory = filterCategory === "all" || s.category === filterCategory;
+      return matchesSearch && matchesCategory;
+    }), [services, searchTerm, filterCategory]);
+
+  const serviceStats = React.useMemo(() => {
+    const total = services.length;
+    if (total === 0) {
+      return {
+        total: 0,
+        active: 0,
+        avgPrice: 0,
+        avgDuration: 0,
+      };
+    }
+    const active = services.filter((s) => s.status === "Aktif").length;
+    const totalPrice = services.reduce((sum, s) => sum + s.price, 0);
+    const totalDuration = services.reduce((sum, s) => sum + s.duration, 0);
+    return {
+      total,
+      active,
+      avgPrice: Math.round(totalPrice / total),
+      avgDuration: Math.round(totalDuration / total),
+    };
+  }, [services]);
 
   const categoryBadgeClass = "bg-primary/10 text-primary"
 
@@ -200,7 +208,10 @@ export default function LayananPage() {
         {canManageServices && (
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button onClick={() => resetForm()}>
+              <Button onClick={() => {
+                setEditingService(null);
+                setFormData(initialFormData);
+              }}>
                 <Plus className="w-4 h-4 mr-2" />
                 Tambah Layanan
               </Button>
@@ -360,7 +371,7 @@ export default function LayananPage() {
             <ClipboardList className="w-4 h-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{services.length}</div>
+            <div className="text-2xl font-bold">{serviceStats.total}</div>
           </CardContent>
         </Card>
         <Card>
@@ -371,9 +382,7 @@ export default function LayananPage() {
             <ClipboardList className="w-4 h-4 text-chart-2" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {services.filter((s) => s.status === "Aktif").length}
-            </div>
+            <div className="text-2xl font-bold">{serviceStats.active}</div>
           </CardContent>
         </Card>
         <Card>
@@ -385,11 +394,7 @@ export default function LayananPage() {
           </CardHeader>
           <CardContent>
             <div className="text-xl font-bold">
-              {formatCurrency(
-                services.length > 0
-                  ? Math.round(services.reduce((sum, s) => sum + s.price, 0) / services.length)
-                  : 0
-              )}
+              {formatCurrency(serviceStats.avgPrice)}
             </div>
           </CardContent>
         </Card>
@@ -402,9 +407,7 @@ export default function LayananPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {services.length > 0
-                ? Math.round(services.reduce((sum, s) => sum + s.duration, 0) / services.length)
-                : 0}{" "}
+              {serviceStats.avgDuration}{" "}
               <span className="text-sm font-normal text-muted-foreground">menit</span>
             </div>
           </CardContent>

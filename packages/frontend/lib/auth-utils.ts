@@ -30,13 +30,14 @@ function sanitizeUser(user: User): SafeUser {
 }
 
 async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(init.headers ?? {}),
-  };
+  const headers = new Headers(init.headers);
+
+  if (!headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
 
   if (init.body instanceof FormData) {
-    delete headers["Content-Type"];
+    headers.delete("Content-Type");
   }
 
   const body = shouldSerializeBody(init.body) ? JSON.stringify(init.body) : init.body;

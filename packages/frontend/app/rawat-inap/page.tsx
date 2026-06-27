@@ -1,28 +1,12 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import {
-  getAdmissions,
-  getAppointments,
-  getBeds,
-  getMedicalRecords,
-  getPatients,
-  getVisitNotes,
-  updateBed,
-  createAdmission,
-  updateAdmission,
-  deleteAdmission,
-  createVisitNote,
-  updateVisitNote,
-  deleteVisitNote,
-  dischargeAdmission,
-} from "@/lib/clinic-utils"
 import type {
   Appointment,
   Bed,
@@ -31,6 +15,17 @@ import type {
   MedicalRecord,
   Patient,
 } from "@/lib/auth-types"
+import {
+  createAdmission,
+  createVisitNote,
+  deleteAdmission,
+  deleteVisitNote,
+  dischargeAdmission,
+  updateAdmission,
+  updateBed,
+  updateVisitNote,
+} from "@/lib/clinic-utils"
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 type PatientSelectionOption = {
@@ -94,17 +89,19 @@ const formatPatientAge = (birthDate?: string) => {
 }
 
 export default function RawatInapPage() {
-  const [beds, setBeds] = useState<Bed[]>([])
-  const [admissions, setAdmissions] = useState<InpatientAdmission[]>([])
-  const [notes, setNotes] = useState<DoctorVisitNote[]>([])
-  const [medicalRecords, setMedicalRecords] = useState<MedicalRecord[]>([])
-  const [patients, setPatients] = useState<Patient[]>([])
-  const [appointments, setAppointments] = useState<Appointment[]>([])
+  const { data: beds = [], loading: bedsLoading, error: bedsError, refetch: refetchBeds } = useClinicData<Bed>("beds")
+  const { data: admissions = [], loading: admissionsLoading, error: admissionsError, refetch: refetchAdmissions } = useClinicData<InpatientAdmission>("inpatient-admissions")
+  const { data: notes = [], loading: notesLoading, error: notesError, refetch: refetchNotes } = useClinicData<DoctorVisitNote>("doctor-visit-notes")
+  const { data: medicalRecords = [], loading: medicalRecordsLoading, error: medicalRecordsError, refetch: refetchMedicalRecords } = useClinicData<MedicalRecord>("medical-records")
+  const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
+  const { data: appointments = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments")
+
   const [dischargingAdmissionId, setDischargingAdmissionId] = useState<string | null>(null)
   const [admissionForm, setAdmissionForm] = useState<AdmissionFormState>(initialAdmissionForm)
   const [visitForm, setVisitForm] = useState<Partial<DoctorVisitNote>>(initialVisitForm)
   const [editingAdmissionId, setEditingAdmissionId] = useState<string | null>(null)
   const [editingVisitNoteId, setEditingVisitNoteId] = useState<string | null>(null)
+
   const patientMap = useMemo(() => new Map(patients.map((patient) => [patient.id, patient])), [patients])
   const admissionMap = useMemo(
     () => new Map(admissions.map((admission) => [admission.id, admission])),
@@ -112,26 +109,16 @@ export default function RawatInapPage() {
   )
 
   const refresh = async () => {
-    const [bedsData, admissionsData, notesData, recordsData, patientsData, appointmentsData] =
-      await Promise.all([
-        getBeds(),
-        getAdmissions(),
-        getVisitNotes(),
-        getMedicalRecords(),
-        getPatients(),
-        getAppointments(),
-      ])
-    setBeds(bedsData)
-    setAdmissions(admissionsData)
-    setNotes(notesData)
-    setMedicalRecords(recordsData)
-    setPatients(patientsData)
-    setAppointments(appointmentsData)
+    await Promise.all([
+      refetchBeds(),
+      refetchAdmissions(),
+      refetchNotes(),
+      refetchMedicalRecords(),
+      refetchPatients(),
+      refetchAppointments(),
+    ])
   }
 
-  useEffect(() => {
-    void refresh()
-  }, [])
 
   const latestMedicalRecordByPatient = useMemo(() => {
     const map = new Map<string, MedicalRecord>()
@@ -380,6 +367,24 @@ export default function RawatInapPage() {
       setDischargingAdmissionId(null)
     }
   }
+
+  const isLoading = bedsLoading || admissionsLoading || notesLoading || medicalRecordsLoading || patientsLoading || appointmentsLoading
+  const combinedError = bedsError || admissionsError || notesError || medicalRecordsError || patientsError || appointmentsError
+
+  const handleRetry = useCallback(() => {
+    if (bedsError) refetchBeds()
+    if (admissionsError) refetchAdmissions()
+    if (notesError) refetchNotes()
+    if (medicalRecordsError) refetchMedicalRecords()
+    if (patientsError) refetchPatients()
+    if (appointmentsError) refetchAppointments()
+  }, [bedsError, refetchBeds, admissionsError, refetchAdmissions, notesError, refetchNotes, medicalRecordsError, refetchMedicalRecords, patientsError, refetchPatients, appointmentsError, refetchAppointments])
+
+  if (isLoading) {
+    return <DataLoading message="Memuat data rawat inap..." />
+  }
+
+  if (combinedError) return <DataError error={combinedError} onRetry={handleRetry} />
 
   return (
     <div className="space-y-6">

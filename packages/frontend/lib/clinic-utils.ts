@@ -272,6 +272,13 @@ export async function getNextQueueNumber(date: string): Promise<number> {
   return Math.max(...dayAppointments.map((a) => a.queueNumber)) + 1
 }
 
+export async function getPatientAppointments(patientId: string): Promise<Appointment[]> {
+  const appointments = await getAppointments()
+  return appointments
+    .filter((appointment) => appointment.patientId === patientId)
+    .sort((a, b) => `${b.date}T${b.time}`.localeCompare(`${a.date}T${a.time}`))
+}
+
 // Medical Record functions
 export async function getMedicalRecords(): Promise<MedicalRecord[]> {
   const cached = cache.get("medicalRecords")

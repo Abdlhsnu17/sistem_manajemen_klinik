@@ -130,6 +130,13 @@ function generateCSV(rows: ReportRow[]) {
   return [header.map(sanitizeForCsv).join(","), ...body].join("\r\n")
 }
 
+function getModuleIconColorClass(toneClassName: string) {
+  return toneClassName
+    .split(" ")
+    .filter((className) => className.startsWith("text-"))
+    .join(" ")
+}
+
 function escapeHtml(value: string) {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -485,6 +492,7 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {quickAccessModules.map((item) => {
               const Icon = item.icon
+              const iconColorClassName = getModuleIconColorClass(item.toneClassName)
               return (
                 <Button
                   key={item.href}
@@ -494,10 +502,8 @@ export default function DashboardPage() {
                 >
                   <Link href={item.href}>
                     <span className="flex min-w-0 items-start gap-3">
-                      <span
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${item.toneClassName}`}
-                      >
-                        <Icon className="h-5 w-5" />
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+                        <Icon className={`h-5 w-5 ${iconColorClassName}`} />
                       </span>
                       <span className="min-w-0 space-y-1">
                         <span className="block text-sm font-semibold text-foreground">

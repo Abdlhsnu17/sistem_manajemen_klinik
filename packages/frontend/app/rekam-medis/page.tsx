@@ -1,7 +1,5 @@
 "use client"
 
-import React from "react";
-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,6 +32,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import type {
     Appointment,
     EquipmentUsage,
@@ -54,14 +53,6 @@ import {
     deleteMedicalRecord,
     formatCurrency,
     formatDate,
-    getAppointments,
-    getLabResults,
-    getMedicalEquipments,
-    getMedicalRecords,
-    getMedicines,
-    getPatients,
-    getPayments,
-    getServices,
     updateMedicalRecord,
     updateMedicine
 } from "@/lib/clinic-utils";
@@ -85,18 +76,20 @@ import { useCallback, useEffect, useState } from "react";
 
 export default function RekamMedisPage() {
   const router = useRouter()
-  const [records, setRecords] = useState<MedicalRecord[]>([])
-  const [patients, setPatients] = useState<Patient[]>([])
-  const [appointments, setAppointments] = useState<Appointment[]>([])
-  const [medicines, setMedicines] = useState<Medicine[]>([])
-  const [services, setServices] = useState<Service[]>([])
-  const [payments, setPayments] = useState<PaymentRecord[]>([])
-  const [equipments, setEquipments] = useState<MedicalEquipment[]>([])
-  const [labResults, setLabResults] = useState<LabResult[]>([])
+  const { data: records = [], loading: recordsLoading, error: recordsError, refetch: refetchRecords } = useClinicData<MedicalRecord>("medical-records");
+  const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients");
+  const { data: appointments = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments");
+  const { data: medicines = [], loading: medicinesLoading, error: medicinesError, refetch: refetchMedicines } = useClinicData<Medicine>("medicines");
+  const { data: services = [], loading: servicesLoading, error: servicesError, refetch: refetchServices } = useClinicData<Service>("services");
+  const { data: payments = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments");
+  const { data: equipments = [], loading: equipmentsLoading, error: equipmentsError, refetch: refetchEquipments } = useClinicData<MedicalEquipment>("medical-equipments");
+  const { data: labResults = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results");
   const [searchTerm, setSearchTerm] = useState("")
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
   const [viewingRecord, setViewingRecord] = useState<MedicalRecord | null>(null)
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [deletingRecord, setDeletingRecord] = useState<MedicalRecord | null>(null)
   const [isEditMode, setIsEditMode] = useState(false)
   const [editingRecord, setEditingRecord] = useState<MedicalRecord | null>(null)
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null)
@@ -120,49 +113,23 @@ export default function RekamMedisPage() {
   const currentUser = getCurrentUser()
 
   const loadData = useCallback(async () => {
-    try {
-      const [
-        patientsData,
-        appointmentsData,
-        recordsData,
-        medicinesData,
-        servicesData,
-        equipmentsData,
-        labResultsData,
-        paymentsData,
-      ] = await Promise.all([
-        getPatients(),
-        getAppointments(),
-        getMedicalRecords(),
-        getMedicines(),
-        getServices(),
-        getMedicalEquipments(),
-        getLabResults(),
-        getPayments(),
-      ])
-
-      setPatients(patientsData)
-      setAppointments(appointmentsData)
-      setRecords(recordsData)
-      setMedicines(medicinesData)
-      setServices(servicesData)
-      setEquipments(equipmentsData)
-      setLabResults(labResultsData)
-      setPayments(paymentsData)
-    } catch (error) {
-      console.error("Failed to load medical data", error)
-    }
-  }, [])
+    await Promise.all([
+      refetchRecords(),
+      refetchPatients(),
+      refetchAppointments(),
+      refetchMedicines(),
+      refetchServices(),
+      refetchPayments(),
+      refetchEquipments(),
+      refetchLabResults(),
+    ]);
+  }, [refetchRecords, refetchPatients, refetchAppointments, refetchMedicines, refetchServices, refetchPayments, refetchEquipments, refetchLabResults]);
 
   useEffect(() => {
     if (!currentUser) {
       router.push("/login")
     }
   }, [router, currentUser])
-
-  useEffect(() => {
-    void loadData()
-  }, [loadData])
 
   // Get appointments that haven't been recorded yet
   const unrecordedAppointments = appointments.filter(
@@ -352,19 +319,26 @@ export default function RekamMedisPage() {
     setIsDialogOpen(true)
   }
 
-  const handleDelete = async (record: MedicalRecord) => {
-    const confirmed = window.confirm("Yakin ingin menghapus rekam medis ini?")
-    if (!confirmed) return
+  const openDeleteDialog = (record: MedicalRecord) => {
+    setDeletingRecord(record);
+    setIsDeleteDialogOpen(true);
+  }
+
+  const handleDelete = async () => {
+    if (!deletingRecord) return
 
     try {
-      await deleteMedicalRecord(record.id)
-      if (viewingRecord?.id === record.id) {
+      await deleteMedicalRecord(deletingRecord.id)
+      if (viewingRecord?.id === deletingRecord.id) {
         setIsViewDialogOpen(false)
         setViewingRecord(null)
       }
       await loadData()
     } catch (error) {
       console.error("Gagal menghapus rekam medis", error)
+    } finally {
+      setIsDeleteDialogOpen(false)
+      setDeletingRecord(null)
     }
   }
 
@@ -437,6 +411,23 @@ export default function RekamMedisPage() {
         .filter((result) => result.patientId === viewingRecord.patientId)
         .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())
     : []
+
+  const isLoading = recordsLoading || patientsLoading || appointmentsLoading || medicinesLoading || servicesLoading || paymentsLoading || equipmentsLoading || labResultsLoading;
+  const combinedError = recordsError || patientsError || appointmentsError || medicinesError || servicesError || paymentsError || equipmentsError || labResultsError;
+
+  const handleRetry = () => {
+    if (recordsError) refetchRecords();
+    if (patientsError) refetchPatients();
+    if (appointmentsError) refetchAppointments();
+    if (medicinesError) refetchMedicines();
+    if (servicesError) refetchServices();
+    if (paymentsError) refetchPayments();
+    if (equipmentsError) refetchEquipments();
+    if (labResultsError) refetchLabResults();
+  };
+
+  if (isLoading) return <DataLoading />;
+  if (combinedError) return <DataError error={combinedError} onRetry={handleRetry} />;
 
   return (
     <div className="space-y-6">
@@ -1033,8 +1024,8 @@ export default function RekamMedisPage() {
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="text-destructive"
-                                onClick={() => handleDelete(record)}
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => openDeleteDialog(record)}
                               >
                                 <Trash className="w-4 h-4" />
                               </Button>
@@ -1049,6 +1040,25 @@ export default function RekamMedisPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Hapus Rekam Medis</DialogTitle>
+            <DialogDescription>
+              Apakah Anda yakin ingin menghapus rekam medis untuk pasien{" "}
+              <span className="font-semibold text-foreground">{getPatientById(deletingRecord?.patientId ?? "")?.name}</span> pada tanggal {formatDate(deletingRecord?.date ?? "")}? Tindakan ini tidak dapat dibatalkan.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
+              Batal
+            </Button>
+            <Button variant="destructive" onClick={handleDelete}>Hapus</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* View Record Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>

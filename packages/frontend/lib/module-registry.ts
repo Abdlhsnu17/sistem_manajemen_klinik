@@ -255,8 +255,8 @@ export function getAllowedModuleSections(role?: UserRole | null, allowedHrefs?: 
       items: allowedHrefs
         ? section.items.filter((item) => allowedHrefs.has(item.href))
         : role === "super-admin"
-          ? section.items
-          : section.items.filter((item) => item.roles.includes(role)),
+        ? section.items
+        : section.items.filter((item) => item.roles.includes(role)),
     }))
     .filter((section) => section.items.length > 0)
 }
