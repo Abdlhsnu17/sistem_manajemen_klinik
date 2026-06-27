@@ -1,18 +1,13 @@
 "use client"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select"
+    Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
     Table,
     TableBody,
@@ -20,13 +15,17 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from "@/components/ui/table"
-import { Textarea } from "@/components/ui/textarea"
-import type { LabResult, Patient } from "@/lib/auth-types"
-import { createLabResult, deleteLabResult, formatDate, getLabResults, getPatients } from "@/lib/clinic-utils"
-import { FlaskConical, Trash2 } from "lucide-react"
-import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
+import { useToast } from "@/hooks/use-toast";
+import type { LabResult, Patient } from "@/lib/auth-types";
+import { getCurrentUser, hasAdminAccess } from "@/lib/auth-utils";
+import { createLabResult, deleteLabResult, formatDate } from "@/lib/clinic-utils";
+import { AlertTriangle, FlaskConical, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { PatientCombobox } from "./patient-combobox";
 
 const defaultTests = [
   "Hemoglobin",
@@ -37,40 +36,18 @@ const defaultTests = [
 ]
 
 export default function LaboratoriumPage() {
+  const router = useRouter();
+  const { data: patients, loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients");
+  const { data: labResults, loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results");
+
   const [activeTests, setActiveTests] = useState<string[]>(["Hemoglobin", "Gula Darah Puasa / HbA1c"])
-  const [customTest, setCustomTest] = useState("")
-  const [patients, setPatients] = useState<Patient[]>([])
-  const [labResults, setLabResults] = useState<LabResult[]>([])
   const [selectedPatientId, setSelectedPatientId] = useState("")
   const [testValues, setTestValues] = useState<Record<string, string>>({})
   const [labNotes, setLabNotes] = useState("")
-  const [feedback, setFeedback] = useState<string | null>(null)
-  const router = useRouter()
-
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    let isCancelled = false
-
-    const loadData = async () => {
-      try {
-        const [fetchedPatients, fetchedLabResults] = await Promise.all([
-          getPatients(),
-          getLabResults(),
-        ])
-        if (isCancelled) return
-        setPatients(fetchedPatients)
-        setLabResults(fetchedLabResults)
-      } catch (error) {
-        console.error("Gagal memuat data laboratorium:", error)
-      }
-    }
-
-    loadData()
-
-    return () => {
-      isCancelled = true
-    }
-  }, [])
+  const { toast } = useToast()
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deletingResultId, setDeletingResultId] = useState<string | null>(null);
+  const currentUser = getCurrentUser();
 
   const toggleTest = (test: string) => {
     setActiveTests((prev) =>
@@ -78,22 +55,16 @@ export default function LaboratoriumPage() {
     )
   }
 
-  const addCustomTest = () => {
-    const trimmed = customTest.trim()
-    if (!trimmed) return
-    setActiveTests((prev) => [...prev, trimmed])
-    setCustomTest("")
-  }
-
   const resetToDefault = () => {
     setActiveTests(["Hemoglobin", "Gula Darah Puasa / HbA1c"])
   }
 
-  const selectedPatientLabResults = selectedPatientId
-    ? labResults
+  const selectedPatientLabResults = useMemo(() => {
+    if (!selectedPatientId) return []
+    return labResults
         .filter((result) => result.patientId === selectedPatientId)
         .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())
-    : []
+  }, [labResults, selectedPatientId])
 
   const handleResultChange = (test: string, value: string) => {
     setTestValues((prev) => ({ ...prev, [test]: value }))
@@ -101,12 +72,19 @@ export default function LaboratoriumPage() {
 
   const handleSaveResults = async () => {
     if (!selectedPatientId) {
-      setFeedback("Pilih pasien terlebih dahulu agar hasil tersimpan ke EMR.")
+      toast({
+        title: "Pasien Belum Dipilih",
+        description: "Pilih pasien terlebih dahulu agar hasil tersimpan ke EMR.",
+        variant: "destructive",
+      })
       return
     }
 
     if (activeTests.length === 0) {
-      setFeedback("Aktifkan minimal satu tes laboratorium.")
+      toast({
+        title: "Tidak Ada Tes Aktif",
+        description: "Aktifkan minimal satu tes laboratorium.",
+      })
       return
     }
 
@@ -118,76 +96,87 @@ export default function LaboratoriumPage() {
       .filter((item) => item.value)
 
     if (entries.length === 0) {
-      setFeedback("Isi nilai minimal satu tes sebelum menyimpan.")
+      toast({
+        title: "Hasil Belum Diisi",
+        description: "Isi nilai minimal satu tes sebelum menyimpan.",
+      })
       return
     }
 
-    const timestamp = new Date().toISOString()
-    const newResults: LabResult[] = entries.map((entry, index) => ({
-      id: `${timestamp}-${entry.test}-${index}`,
-      patientId: selectedPatientId,
-      testName: entry.test,
-      resultValue: entry.value,
-      notes: labNotes.trim() || undefined,
-      performedAt: timestamp,
-      createdAt: timestamp,
-    }))
+    const timestamp = new Date().toISOString();
+    const notes = labNotes.trim() || undefined;
 
     try {
       const createdResults = await Promise.all(
-        newResults.map((result) =>
+        entries.map((entry) =>
           createLabResult({
-            patientId: result.patientId,
-            testName: result.testName,
-            resultValue: result.resultValue,
-            notes: result.notes,
-            performedAt: result.performedAt,
+            patientId: selectedPatientId,
+            testName: entry.test,
+            resultValue: entry.value,
+            notes: notes,
+            performedAt: timestamp,
           })
-        )
+        ),
       )
 
-      setLabResults((prev) => [...prev, ...createdResults])
-      setFeedback("Hasil laboratorium tersimpan otomatis di EMR pasien.")
-      setLabNotes("")
-      setTestValues({})
+      await refetchLabResults();
+      toast({
+        title: "Hasil Laboratorium Tersimpan",
+        description: `${createdResults.length} hasil tes untuk pasien ${selectedPatient?.name} telah ditambahkan ke EMR.`,
+      })
+      handleResetInputs()
     } catch (error) {
       console.error("Gagal menyimpan hasil laboratorium:", error)
-      setFeedback("Gagal menyimpan hasil laboratorium. Silakan coba lagi.")
+      toast({
+        title: "Gagal Menyimpan Hasil",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan yang tidak diketahui.",
+        variant: "destructive",
+      })
     }
   }
 
   const handleResetInputs = () => {
     setLabNotes("")
     setTestValues({})
-    setFeedback(null)
   }
 
-  const handleDeleteResult = async (resultId: string) => {
-    if (!confirm("Hapus hasil pemeriksaan ini dari catatan pasien?")) return
+  const openDeleteDialog = (resultId: string) => {
+    setDeletingResultId(resultId);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleDeleteResult = async () => {
+    if (!deletingResultId) return;
     try {
-      await deleteLabResult(resultId)
-      setLabResults((prev) => prev.filter((result) => result.id !== resultId))
-      setFeedback("Hasil pemeriksaan berhasil dihapus.")
+      await deleteLabResult(deletingResultId);
+      await refetchLabResults();
+      toast({
+        title: "Hasil Pemeriksaan Dihapus",
+        description: "Catatan hasil lab telah berhasil dihapus dari EMR pasien.",
+      });
     } catch (error) {
-      console.error("Gagal menghapus hasil pemeriksaan:", error)
-      setFeedback("Gagal menghapus hasil pemeriksaan. Silakan coba lagi.")
+      console.error("Gagal menghapus hasil pemeriksaan:", error);
+      toast({
+        title: "Gagal Menghapus Hasil",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan yang tidak diketahui.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeleteDialogOpen(false);
+      setDeletingResultId(null);
     }
-  }
+  };
 
-  const selectedPatient = patients.find((patient) => patient.id === selectedPatientId)
+  const combinedError = patientsError || labResultsError;
+  const handleRetry = () => {
+    if (patientsError) refetchPatients();
+    if (labResultsError) refetchLabResults();
+  };
 
-  const hasResultValues = activeTests.some(
-    (test) => (testValues[test] ?? "").trim().length > 0
-  )
+  if (patientsLoading || labResultsLoading) return <DataLoading />;
+  if (combinedError) return <DataError error={combinedError} onRetry={handleRetry} />;
 
-  const resultsForDisplay = selectedPatient
-    ? selectedPatientLabResults
-    : [...labResults].sort(
-        (a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime()
-      )
-  const previewResults = resultsForDisplay.slice(0, 6)
-  const resolvePatientName = (id: string) =>
-    patients.find((patient) => patient.id === id)?.name ?? "Pasien tidak ditemukan"
+  const selectedPatient = patients?.find((patient) => patient.id === selectedPatientId)
 
   return (
     <div className="space-y-6">
@@ -207,27 +196,13 @@ export default function LaboratoriumPage() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="patient-select">Pasien</Label>
-              <Select
+              <PatientCombobox
+                patients={patients}
                 value={selectedPatientId}
                 onValueChange={setSelectedPatientId}
-              >
-                <SelectTrigger id="patient-select">
-                  <SelectValue placeholder="Pilih pasien" />
-                </SelectTrigger>
-                <SelectContent>
-                  {patients.length === 0 ? (
-                    <SelectItem value="none" disabled>
-                      Belum ada pasien tersimpan
-                    </SelectItem>
-                  ) : (
-                    patients.map((patient) => (
-                      <SelectItem key={patient.id} value={patient.id}>
-                        {patient.name} ({patient.noRM})
-                      </SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
+                placeholder="Cari pasien berdasarkan nama atau No. RM..."
+                emptyMessage="Pasien tidak ditemukan."
+              />
             </div>
             <div className="rounded-2xl border border-border bg-transparent p-4 space-y-2">
               <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Catatan EMR</p>
@@ -241,11 +216,6 @@ export default function LaboratoriumPage() {
               </Badge>
             </div>
           </div>
-          {feedback && (
-            <Alert>
-              <AlertDescription>{feedback}</AlertDescription>
-            </Alert>
-          )}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
               Tes terdaftar
@@ -336,11 +306,11 @@ export default function LaboratoriumPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {previewResults.length === 0 ? (
+          {selectedPatientLabResults.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {selectedPatient
                 ? "Belum ada hasil laboratorium yang tersimpan untuk pasien ini."
-                : "Belum ada hasil laboratorium yang tersimpan."}
+                : "Pilih seorang pasien untuk melihat riwayat hasil laboratorium mereka."}
             </p>
           ) : (
             <div className="rounded-md border overflow-x-auto">
@@ -348,7 +318,6 @@ export default function LaboratoriumPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Tanggal</TableHead>
-                  <TableHead>Pasien</TableHead>
                   <TableHead>Tes</TableHead>
                   <TableHead>Hasil</TableHead>
                   <TableHead>Catatan</TableHead>
@@ -356,25 +325,26 @@ export default function LaboratoriumPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {previewResults.map((result) => (
+                {selectedPatientLabResults.map((result) => (
                   <TableRow key={result.id}>
                     <TableCell>{formatDate(result.performedAt)}</TableCell>
-                    <TableCell>{resolvePatientName(result.patientId)}</TableCell>
                     <TableCell>{result.testName}</TableCell>
                     <TableCell>{result.resultValue}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {result.notes ?? "-"}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDeleteResult(result.id)}
-                        aria-label="Hapus hasil lab"
-                      >
-                        <Trash2 className="w-4 h-4 text-destructive" />
-                      </Button>
-                    </TableCell>
+                    {(hasAdminAccess(currentUser) || currentUser?.role === "dokter") && (
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openDeleteDialog(result.id)}
+                          aria-label="Hapus hasil lab"
+                        >
+                          <Trash2 className="w-4 h-4 text-destructive" />
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -407,6 +377,28 @@ export default function LaboratoriumPage() {
           </Button>
         </CardContent>
       </Card>
+
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Hapus Hasil Pemeriksaan
+            </DialogTitle>
+            <DialogDescription>
+              Apakah Anda yakin ingin menghapus hasil pemeriksaan ini dari catatan pasien? Tindakan ini tidak dapat dibatalkan.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
+              Batal
+            </Button>
+            <Button variant="destructive" onClick={handleDeleteResult}>
+              Hapus
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

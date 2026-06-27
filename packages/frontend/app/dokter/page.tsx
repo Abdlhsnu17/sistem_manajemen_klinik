@@ -1,51 +1,52 @@
 "use client"
 
-import React from "react"
+import React from "react";
 
-import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
+import { useToast } from "@/hooks/use-toast";
+import type { Doctor, DoctorSchedule } from "@/lib/auth-types";
+import { getCurrentUser, hasAdminAccess } from "@/lib/auth-utils";
+import { createDoctor, deleteDoctor, updateDoctor } from "@/lib/clinic-utils";
 import {
-  Search,
-  Plus,
-  Edit,
-  Trash2,
-  Stethoscope,
-  Phone,
-  Mail,
-} from "lucide-react"
-import { getCurrentUser } from "@/lib/auth-utils"
-import { createDoctor, deleteDoctor, updateDoctor } from "@/lib/clinic-utils"
-import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data"
-import type { Doctor, DoctorSchedule } from "@/lib/auth-types"
+    Edit,
+    Mail,
+    Phone,
+    Plus,
+    Search,
+    Stethoscope,
+    Trash2,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 const DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 const SPECIALIZATIONS = [
@@ -67,8 +68,11 @@ export default function DokterPage() {
   const router = useRouter()
   const { data: doctors, loading, error, refetch: refetchDoctors } =
     useClinicData<Doctor>("doctors")
+  const [currentUser, setCurrentUser] = useState<ReturnType<typeof getCurrentUser>>(null)
   const [searchTerm, setSearchTerm] = useState("")
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [deletingDoctor, setDeletingDoctor] = useState<Doctor | null>(null)
   const [editingDoctor, setEditingDoctor] = useState<Doctor | null>(null)
   const [formData, setFormData] = useState({
     name: "",
@@ -79,13 +83,17 @@ export default function DokterPage() {
   })
   const [schedules, setSchedules] = useState<DoctorSchedule[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const { toast } = useToast()
 
   useEffect(() => {
     const user = getCurrentUser()
+    setCurrentUser(user)
     if (!user) {
       router.push("/login")
     }
   }, [router])
+
+  const canManageDoctors = hasAdminAccess(currentUser)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -93,7 +101,7 @@ export default function DokterPage() {
 
     try {
       if (editingDoctor) {
-        await updateDoctor(editingDoctor.id, {
+        const updatedDoctor = await updateDoctor(editingDoctor.id, {
           name: formData.name,
           specialization: formData.specialization,
           phone: formData.phone,
@@ -101,14 +109,22 @@ export default function DokterPage() {
           status: formData.status,
           schedules,
         })
+        toast({
+          title: "Berhasil Diperbarui",
+          description: `Data dokter ${updatedDoctor.name} telah diperbarui.`,
+        })
       } else {
-        await createDoctor({
+        const newDoctor = await createDoctor({
           name: formData.name,
           specialization: formData.specialization,
           phone: formData.phone,
           email: formData.email,
           status: formData.status,
           schedules,
+        })
+        toast({
+          title: "Berhasil Ditambahkan",
+          description: `Data dokter ${newDoctor.name} telah ditambahkan.`,
         })
       }
 
@@ -116,7 +132,11 @@ export default function DokterPage() {
       resetForm()
     } catch (error) {
       console.error("Error saving doctor:", error)
-      alert(`Error: ${error instanceof Error ? error.message : "Unknown error"}`)
+      toast({
+        title: "Gagal Menyimpan Data Dokter",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan yang tidak diketahui.",
+        variant: "destructive",
+      })
     } finally {
       setIsSubmitting(false)
     }
@@ -148,15 +168,30 @@ export default function DokterPage() {
     setIsDialogOpen(true)
   }
 
-  const handleDelete = async (id: string) => {
-    if (confirm("Apakah Anda yakin ingin menghapus data dokter ini?")) {
-      try {
-        await deleteDoctor(id)
-        await refetchDoctors()
-      } catch (error) {
-        console.error("Error deleting doctor:", error)
-        alert(`Error: ${error instanceof Error ? error.message : "Unknown error"}`)
-      }
+  const openDeleteDialog = (doctor: Doctor) => {
+    setDeletingDoctor(doctor);
+    setIsDeleteDialogOpen(true);
+  }
+
+  const handleDelete = async () => {
+    if (!deletingDoctor) return;
+    try {
+      await deleteDoctor(deletingDoctor.id)
+      await refetchDoctors()
+      toast({
+        title: "Berhasil Dihapus",
+        description: `Data dokter ${deletingDoctor.name} telah dihapus.`,
+      })
+    } catch (error) {
+      console.error("Error deleting doctor:", error)
+      toast({
+        title: "Gagal Menghapus Data Dokter",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan yang tidak diketahui.",
+        variant: "destructive",
+      })
+    } finally {
+      setDeletingDoctor(null);
+      setIsDeleteDialogOpen(false);
     }
   }
 
@@ -194,14 +229,15 @@ export default function DokterPage() {
             Kelola data dan jadwal praktek dokter
           </p>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={() => resetForm()}>
-              <Plus className="w-4 h-4 mr-2" />
-              Tambah Dokter
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        {canManageDoctors && (
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={() => resetForm()}>
+                <Plus className="w-4 h-4 mr-2" />
+                Tambah Dokter
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
                 {editingDoctor ? "Edit Dokter" : "Tambah Dokter Baru"}
@@ -368,6 +404,28 @@ export default function DokterPage() {
                 </Button>
               </DialogFooter>
             </form>
+            </DialogContent>
+          </Dialog>
+        )}
+        <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Hapus Dokter</DialogTitle>
+              <DialogDescription>
+                Apakah Anda yakin ingin menghapus data dokter{" "}
+                <span className="font-semibold text-foreground">{deletingDoctor?.name}</span>?
+                Tindakan ini tidak dapat dibatalkan.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => setIsDeleteDialogOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button variant="destructive" onClick={handleDelete}>Hapus</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
@@ -444,13 +502,16 @@ export default function DokterPage() {
                   <TableHead className="hidden md:table-cell">Kontak</TableHead>
                   <TableHead className="hidden lg:table-cell">Jadwal</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                  {canManageDoctors && <TableHead className="text-right">Aksi</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredDoctors.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                    <TableCell
+                      colSpan={canManageDoctors ? 6 : 5}
+                      className="text-center py-8 text-muted-foreground"
+                    >
                       {searchTerm
                         ? "Tidak ada dokter yang sesuai dengan pencarian"
                         : "Belum ada data dokter"}
@@ -500,24 +561,26 @@ export default function DokterPage() {
                           {doctor.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleEdit(doctor)}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(doctor.id)}
-                          >
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </TableCell>
+                      {canManageDoctors && (
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEdit(doctor)}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openDeleteDialog(doctor)}
+                            >
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))
                 )}

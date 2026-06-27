@@ -1,57 +1,91 @@
 "use client"
 
-import { useCallback, useMemo, useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { Appointment, Doctor, Patient, User } from "@/lib/auth-types";
+import { getCurrentUser } from "@/lib/auth-utils";
 import {
-  Users,
-  Stethoscope,
-  CalendarDays,
-  TrendingUp,
-  Activity,
-  ArrowRight,
-  ClipboardList,
-  Download,
-  Wallet,
-  CreditCard,
-  QrCode,
-  ShieldCheck,
-  Shield,
-} from "lucide-react"
+    getAppointments,
+    getDoctors,
+    getPatients,
+    getTodayAppointments,
+} from "@/lib/clinic-utils";
+import { getAllowedModuleSections } from "@/lib/module-registry";
 import {
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  PieChart,
-  Pie,
-  Cell,
-} from "recharts"
-import { getCurrentUser } from "@/lib/auth-utils"
+    Activity,
+    ArrowRight,
+    CalendarDays,
+    ClipboardList,
+    CreditCard,
+    Download,
+    QrCode,
+    Shield,
+    ShieldCheck,
+    Stethoscope,
+    TrendingUp,
+    Users,
+    Wallet
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import {
-  getPatients,
-  getDoctors,
-  getTodayAppointments,
-  getAppointments,
-} from "@/lib/clinic-utils"
-import type { Appointment, Doctor, Patient, User } from "@/lib/auth-types"
-import { getAllowedModuleSections } from "@/lib/module-registry"
+    Bar,
+    BarChart,
+    CartesianGrid,
+    Cell,
+    Pie,
+    PieChart,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from "recharts";
 
-type DashboardStats = {
-  totalPatients: number
-  newPatientsThisMonth: number
-  totalDoctors: number
-  activeDoctors: number
-  todayAppointments: number
-  waitingQueue: number
-  inProgress: number
-  completed: number
+type DashboardState = {
+  loading: boolean
+  error: string | null
+  stats: {
+    totalPatients: number
+    newPatientsThisMonth: number
+    totalDoctors: number
+    activeDoctors: number
+    todayAppointments: number
+    waitingQueue: number
+    inProgress: number
+    completed: number
+  }
+  weeklyData: { name: string; kunjungan: number }[]
+  queueData: { name: string; value: number; color: string }[]
+  patientsList: Patient[]
+  doctorsList: Doctor[]
+  appointmentsList: Appointment[]
+}
+
+type DashboardAction =
+  | { type: "FETCH_START" }
+  | { type: "FETCH_SUCCESS"; payload: Omit<DashboardState, "loading" | "error"> }
+  | { type: "FETCH_ERROR"; payload: { error: string } }
+
+const initialState: DashboardState = {
+  loading: true,
+  stats: {
+    totalPatients: 0,
+    newPatientsThisMonth: 0,
+    totalDoctors: 0,
+    activeDoctors: 0,
+    todayAppointments: 0,
+    waitingQueue: 0,
+    inProgress: 0,
+    completed: 0,
+  },
+  error: null,
+  weeklyData: [],
+  queueData: [],
+  patientsList: [],
+  doctorsList: [],
+  appointmentsList: [],
 }
 
 type ReportRow = {
@@ -62,14 +96,13 @@ type ReportRow = {
 }
 
 function buildReportRows(args: {
-  stats: DashboardStats
+  state: Omit<DashboardState, "loading">
   doctors: Doctor[]
   patients: Patient[]
   appointments: Appointment[]
-  weeklyData: { name: string; kunjungan: number }[]
-  queueData: { name: string; value: number; color: string }[]
 }): ReportRow[] {
-  const { stats, doctors, patients, appointments, weeklyData, queueData } = args
+  const { state, doctors, patients, appointments } = args
+  const { stats, weeklyData, queueData } = state
   const activeDoctors = doctors.filter((doctor) => doctor.status === "Aktif").length
   const inactiveDoctors = doctors.length - activeDoctors
 
@@ -238,6 +271,14 @@ const paymentOptions = [
 ]
 
 const dashboardQuickAccessByRole: Partial<Record<User["role"], string[]>> = {
+  "super-admin": [
+    "/pasien",
+    "/pengguna",
+    "/layanan",
+    "/dokter",
+    "/pengaturan",
+    "/laporan",
+  ],
   admin: [
     "/pasien",
     "/antrian",
@@ -262,27 +303,28 @@ const dashboardQuickAccessByRole: Partial<Record<User["role"], string[]>> = {
   "analis-lab": ["/laboratorium"],
 }
 
+function dashboardReducer(state: DashboardState, action: DashboardAction): DashboardState {
+  switch (action.type) {
+    case "FETCH_START":
+      return { ...state, loading: true, error: null }
+    case "FETCH_SUCCESS":
+      return { ...state, loading: false, error: null, ...action.payload }
+    case "FETCH_ERROR":
+      return { ...state, loading: false, error: action.payload.error }
+    default:
+      return state
+  }
+}
+
 export default function DashboardPage() {
   const router = useRouter()
   const [currentUser, setCurrentUser] = useState<Omit<User, "password"> | null>(null)
-  const [stats, setStats] = useState({
-    totalPatients: 0,
-    newPatientsThisMonth: 0,
-    totalDoctors: 0,
-    activeDoctors: 0,
-    todayAppointments: 0,
-    waitingQueue: 0,
-    inProgress: 0,
-    completed: 0,
-  })
-  const [weeklyData, setWeeklyData] = useState<{ name: string; kunjungan: number }[]>([])
-  const [queueData, setQueueData] = useState<{ name: string; value: number; color: string }[]>([])
-  const [patientsList, setPatientsList] = useState<Patient[]>([])
-  const [doctorsList, setDoctorsList] = useState<Doctor[]>([])
-  const [appointmentsList, setAppointmentsList] = useState<Appointment[]>([])
+  const [state, dispatch] = useReducer(dashboardReducer, initialState)
+  const { loading, error, stats, weeklyData, queueData, patientsList, doctorsList, appointmentsList } = state
+
   const allowedModuleSections = useMemo(
     () => getAllowedModuleSections(currentUser?.role),
-    [currentUser?.role]
+    [currentUser?.role],
   )
   const quickAccessModules = useMemo(() => {
     const allowedModules = allowedModuleSections
@@ -307,14 +349,12 @@ export default function DashboardPage() {
   const reportRows = useMemo(
     () =>
       buildReportRows({
-        stats,
+        state,
         doctors: doctorsList,
         patients: patientsList,
         appointments: appointmentsList,
-        weeklyData,
-        queueData,
       }),
-    [stats, doctorsList, patientsList, appointmentsList, weeklyData, queueData]
+    [state, doctorsList, patientsList, appointmentsList],
   )
 
   const handleDownload = (format: "csv" | "xlsx") => {
@@ -339,16 +379,27 @@ export default function DashboardPage() {
 
   const loadStats = useCallback(async () => {
     try {
-      const [patients, doctors, todayAppts, allAppts] = await Promise.all([
+      dispatch({ type: "FETCH_START" })
+      const [
+        patientsResponse,
+        doctorsResponse,
+        todayApptsResponse,
+        allApptsResponse,
+      ] = await Promise.allSettled([
         getPatients(),
         getDoctors(),
         getTodayAppointments(),
         getAppointments(),
       ])
 
-      setPatientsList(patients)
-      setDoctorsList(doctors)
-      setAppointmentsList(allAppts)
+      const patients =
+        patientsResponse.status === "fulfilled" ? patientsResponse.value : []
+      const doctors =
+        doctorsResponse.status === "fulfilled" ? doctorsResponse.value : []
+      const todayAppts =
+        todayApptsResponse.status === "fulfilled" ? todayApptsResponse.value : []
+      const allAppts =
+        allApptsResponse.status === "fulfilled" ? allApptsResponse.value : []
 
       const thisMonth = new Date()
       thisMonth.setDate(1)
@@ -362,17 +413,6 @@ export default function DashboardPage() {
       ).length
       const completed = todayAppts.filter((a) => a.status === "Selesai").length
 
-      setStats({
-        totalPatients: patients.length,
-        newPatientsThisMonth,
-        totalDoctors: doctors.length,
-        activeDoctors: doctors.filter((d) => d.status === "Aktif").length,
-        todayAppointments: todayAppts.length,
-        waitingQueue: waiting,
-        inProgress,
-        completed,
-      })
-
       const days = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
       const weekData = days.map((day, index) => {
         const date = new Date()
@@ -383,15 +423,37 @@ export default function DashboardPage() {
         const count = allAppts.filter((a) => a.date === dateStr).length
         return { name: day, kunjungan: count }
       })
-      setWeeklyData(weekData)
 
-      setQueueData([
-        { name: "Menunggu", value: waiting, color: "hsl(var(--chart-4))" },
-        { name: "Diperiksa", value: inProgress, color: "hsl(var(--chart-1))" },
-        { name: "Selesai", value: completed, color: "hsl(var(--chart-2))" },
-      ])
+      dispatch({
+        type: "FETCH_SUCCESS",
+        payload: {
+          patientsList: patients,
+          doctorsList: doctors,
+          appointmentsList: allAppts,
+          stats: {
+            totalPatients: patients.length,
+            newPatientsThisMonth,
+            totalDoctors: doctors.length,
+            activeDoctors: doctors.filter((d) => d.status === "Aktif").length,
+            todayAppointments: todayAppts.length,
+            waitingQueue: waiting,
+            inProgress,
+            completed,
+          },
+          weeklyData: weekData,
+          queueData: [
+            { name: "Menunggu", value: waiting, color: "hsl(var(--chart-4))" },
+            { name: "Diperiksa", value: inProgress, color: "hsl(var(--chart-1))" },
+            { name: "Selesai", value: completed, color: "hsl(var(--chart-2))" },
+          ],
+        },
+      })
     } catch (error) {
       console.error("Failed to load dashboard stats", error)
+      dispatch({
+        type: "FETCH_ERROR",
+        payload: { error: error instanceof Error ? error.message : "Gagal memuat data." },
+      })
     }
   }, [])
 
@@ -399,7 +461,7 @@ export default function DashboardPage() {
     void loadStats()
     const interval = setInterval(() => {
       void loadStats()
-    }, 5000)
+    }, 30000)
     return () => clearInterval(interval)
   }, [loadStats])
 

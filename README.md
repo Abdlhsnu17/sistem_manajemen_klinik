@@ -130,7 +130,8 @@ packages/frontend/
 
 ```text
 packages/db/
-└── schema.sql
+├── schema.sql   # Skema utama untuk struktur tabel
+└── 01-seed.sql  # (File seed lama, data awal kini dikelola oleh backend)
 ```
 
 ### 4. File Konfigurasi Root
@@ -250,7 +251,7 @@ DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_NAME=sistem_klinik
 DB_USER=sistem_klinik
-DB_PASSWORD=
+DB_PASSWORD=sistem_klinik_pass
 JWT_SECRET=your_jwt_secret_here
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379

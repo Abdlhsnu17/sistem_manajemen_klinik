@@ -8,15 +8,19 @@
   ],
   "scripts": {
     "dev": "npm run dev:frontend",
-    "dev:frontend": "npm run dev --prefix packages/frontend",
-    "dev:backend": "npm run dev --prefix packages/backend",
+    "dev:all": "concurrently \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:frontend": "npm --prefix packages/frontend run dev",
+    "dev:backend": "npm --prefix packages/backend run dev",
+
     "build": "npm run build:backend && npm run build:frontend",
-    "build:backend": "npm run build --prefix packages/backend",
-    "build:frontend": "npm run build --prefix packages/frontend",
-    "start:frontend": "npm run start --prefix packages/frontend",
-    "lint:frontend": "npm run lint --prefix packages/frontend"
+    "build:backend": "npm --prefix packages/backend run build",
+    "build:frontend": "npm --prefix packages/frontend run build",
+
+    "start:frontend": "npm --prefix packages/frontend run start",
+    "lint:frontend": "npm --prefix packages/frontend run lint"
   },
   "devDependencies": {
+    "concurrently": "^8.2.2",
     "tsx": "^4.21.0"
   }
 }

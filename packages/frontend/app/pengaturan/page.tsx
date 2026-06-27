@@ -1,26 +1,25 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { useThemeMode, type ThemeMode } from "@/components/theme-mode-provider"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
+import { useThemeMode, type ThemeMode } from "@/components/theme-mode-provider";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import type { ClinicSetting } from "@/lib/auth-types";
+import { getCurrentUser, hasAdminAccess } from "@/lib/auth-utils";
+import { getClinicSettings, updateClinicSetting } from "@/lib/clinic-utils";
 import {
-  Settings,
-  Building2,
-  Save,
-  RefreshCcw,
-  Palette,
-  CheckCircle2,
-} from "lucide-react"
-import { getCurrentUser } from "@/lib/auth-utils"
-import type { ClinicSetting } from "@/lib/auth-types"
-import { getClinicSettings, updateClinicSetting } from "@/lib/clinic-utils"
+    Building2,
+    CheckCircle2,
+    Palette,
+    RefreshCcw,
+    Save
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 type ClinicSettingsPayload = Omit<ClinicSetting, "id" | "createdAt" | "updatedAt">
 
@@ -59,7 +58,7 @@ export default function PengaturanPage() {
   const { theme, resolvedTheme, setTheme, isReady: isThemeReady } = useThemeMode()
 
   useEffect(() => {
-    if (!currentUser || currentUser.role !== "admin") {
+    if (!hasAdminAccess(currentUser)) {
       router.push("/dashboard")
     }
   }, [router, currentUser])
@@ -123,20 +122,6 @@ export default function PengaturanPage() {
     }
   }
 
-  const handleClearData = () => {
-    if (confirm("PERINGATAN: Tindakan ini akan menghapus SEMUA data klinik. Lanjutkan?")) {
-      if (confirm("Konfirmasi ulang: tindakan ini tidak dapat dibatalkan.")) {
-        if (typeof window !== "undefined") {
-          localStorage.removeItem("clinic_patients")
-          localStorage.removeItem("clinic_appointments")
-          localStorage.removeItem("clinic_medical_records")
-        }
-        alert("Semua data telah dihapus.")
-        router.push("/dashboard")
-      }
-    }
-  }
-
   return (
     <div className="space-y-6">
       <div>
@@ -163,7 +148,7 @@ export default function PengaturanPage() {
 
       <div className="grid gap-6">
         {/* Clinic Profile */}
-        <Card className="bg-white text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Building2 className="w-4 h-4" />
@@ -239,7 +224,7 @@ export default function PengaturanPage() {
         </Card>
 
         {/* Theme */}
-        <Card className="bg-white text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Palette className="w-4 h-4" />
@@ -276,30 +261,8 @@ export default function PengaturanPage() {
           </CardContent>
         </Card>
 
-        {/* System Settings */}
-        <Card className="bg-white text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Settings className="w-4 h-4" />
-              Pengaturan Sistem
-            </CardTitle>
-            <CardDescription>Opsi pengelolaan data dan sistem</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="p-4 border border-destructive/20 rounded-lg bg-destructive/5">
-              <h4 className="font-medium text-destructive mb-2">Zona Bahaya</h4>
-              <p className="text-sm text-muted-foreground mb-4">
-                Tindakan di bawah ini bersifat permanen dan tidak dapat dibatalkan.
-              </p>
-              <Button variant="destructive" onClick={handleClearData}>
-                Hapus Semua Data Klinik
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
         {/* System Info */}
-        <Card className="bg-white text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base">Informasi Sistem</CardTitle>
           </CardHeader>
@@ -316,10 +279,6 @@ export default function PengaturanPage() {
               <div>
                 <p className="text-muted-foreground">UI Library</p>
                 <p className="font-medium">shadcn/ui</p>
-              </div>
-              <div>
-                <p className="text-muted-foreground">Storage</p>
-                <p className="font-medium">Local Storage</p>
               </div>
             </div>
           </CardContent>

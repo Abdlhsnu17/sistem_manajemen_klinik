@@ -1,37 +1,37 @@
 "use client"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Textarea } from "@/components/ui/textarea"
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import {
     Tooltip,
     TooltipContent,
     TooltipProvider,
     TooltipTrigger,
-} from "@/components/ui/tooltip"
-import { DataLoading } from "@/hooks/use-clinic-data"
-import { useToast } from "@/hooks/use-toast"
-import { buildApiBaseUrl } from "@/lib/api-base"
-import type { DocumentCategory, DocumentUpload } from "@/lib/auth-types"
-import { getCurrentUser } from "@/lib/auth-utils"
-import { deleteDocument, formatBytes, formatDate, getDocuments, uploadDocument } from "@/lib/clinic-utils"
-import { downloadWithAuth, openWithAuth } from "@/lib/download-with-auth"
-import { Download, Eye, FileText, Trash, UploadCloud } from "lucide-react"
-import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
+} from "@/components/ui/tooltip";
+import { DataLoading } from "@/hooks/use-clinic-data";
+import { useToast } from "@/hooks/use-toast";
+import { buildApiBaseUrl } from "@/lib/api-base";
+import type { DocumentCategory, DocumentUpload } from "@/lib/auth-types";
+import { getCurrentUser } from "@/lib/auth-utils";
+import { deleteDocument, formatBytes, formatDate, getDocuments, uploadDocument } from "@/lib/clinic-utils";
+import { downloadWithAuth, openWithAuth } from "@/lib/download-with-auth";
+import { Download, Eye, FileText, Trash, UploadCloud } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 const DOCUMENT_CATEGORIES: { value: DocumentCategory; label: string }[] = [
   { value: "laporan-barang-masuk", label: "Laporan Barang Masuk" },
@@ -160,11 +160,6 @@ export default function UnggahanPage() {
     }
   }
 
-  const filteredDocuments = useMemo(() => {
-    if (filterCategory === ALL_CATEGORY_FILTER_VALUE) return documents
-    return documents.filter((doc) => doc.category === filterCategory)
-  }, [documents, filterCategory])
-
   return (
     <div className="space-y-6">
       <div>
@@ -246,7 +241,17 @@ export default function UnggahanPage() {
               <Button type="submit" disabled={isUploading}>
                 {isUploading ? "Mengunggah..." : "Unggah Dokumen"}
               </Button>
-              <Button variant="outline" onClick={() => setFile(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setTitle("")
+                  setDescription("")
+                  setCategory(DOCUMENT_CATEGORIES[0].value)
+                  setFile(null)
+                  if (fileInputRef.current) fileInputRef.current.value = ""
+                }}
+              >
                 Batal
               </Button>
             </div>
@@ -315,14 +320,14 @@ export default function UnggahanPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredDocuments.length === 0 ? (
+                  {documents.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center text-sm text-muted-foreground">
                         Belum ada unggahan untuk kategori ini.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredDocuments.map((document) => (
+                    documents.map((document) => (
                       <TableRow key={document.id}>
                         <TableCell className="font-semibold">
                           <div className="flex items-center gap-2">
@@ -343,7 +348,7 @@ export default function UnggahanPage() {
                                 <Button 
                                   size="icon" 
                                   variant="ghost" 
-                                  className="size-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                  className="size-8 text-blue-600 hover:text-blue-700 hover:bg-blue-100/50 dark:hover:bg-blue-900/50"
                                   onClick={() =>
                                     openWithAuth(viewUrl(document.id)).catch((error) =>
                                       toast({
@@ -370,7 +375,7 @@ export default function UnggahanPage() {
                                 <Button
                                   size="icon"
                                   variant="ghost"
-                                  className="size-8 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                  className="size-8 text-green-600 hover:text-green-700 hover:bg-green-100/50 dark:hover:bg-green-900/50"
                                   onClick={() =>
                                     downloadWithAuth(downloadUrl(document.id), document.originalName).catch(
                                       (error) =>
@@ -398,7 +403,7 @@ export default function UnggahanPage() {
                                 <Button
                                   size="icon"
                                   variant="ghost"
-                                  className="size-8 text-red-600 hover:text-red-700 hover:bg-red-50 disabled:opacity-50"
+                                  className="size-8 text-red-600 hover:text-red-700 hover:bg-red-100/50 dark:hover:bg-red-900/50 disabled:opacity-50"
                                   disabled={deletingDocumentId === document.id}
                                   onClick={() => handleDeleteDocument(document.id)}
                                 >

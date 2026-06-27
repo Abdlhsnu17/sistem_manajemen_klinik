@@ -1,48 +1,48 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import type { ElementType } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { Label } from "@/components/ui/label"
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
-import { ArrowUpRightSquare, CreditCard, QrCode, Shield, ShieldCheck, Wallet } from "lucide-react"
-import {
-  formatCurrency,
-  formatDate,
-  getAppointments,
-  getMedicalRecords,
-  getMedicines,
-  getPatients,
-  getPayments,
-  getServices,
-  addPayment,
-} from "@/lib/clinic-utils"
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import type {
-  Appointment,
-  MedicalRecord,
-  Medicine,
-  Patient,
-  PaymentMethod,
-  PaymentRecord,
-  Service,
-} from "@/lib/auth-types"
+    Appointment,
+    MedicalRecord,
+    Medicine,
+    Patient,
+    PaymentMethod,
+    PaymentRecord,
+    Service,
+} from "@/lib/auth-types";
+import {
+    addPayment,
+    formatCurrency,
+    formatDate,
+    getAppointments,
+    getMedicalRecords,
+    getMedicines,
+    getPatients,
+    getPayments,
+    getServices,
+} from "@/lib/clinic-utils";
+import { ArrowUpRightSquare, CreditCard, QrCode, Shield, ShieldCheck, Wallet } from "lucide-react";
+import type { ElementType } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type PaymentOption = {
   title: string
@@ -181,56 +181,63 @@ export default function PembayaranPage() {
     }
   }, [])
 
-  const paymentSummaries: PaymentSummary[] = records
-    .map((record): PaymentSummary => {
-      const appointment = appointments.find((a) => a.id === record.appointmentId)
-      const patient = patients.find((p) => p.id === record.patientId)
-      const fallbackService = services.find((s) => s.id === appointment?.serviceId)
-      const appointmentServiceIds =
-        appointment?.serviceIds?.length
-          ? appointment.serviceIds
-          : appointment?.serviceId
-            ? [appointment.serviceId]
-            : []
-      const servicesForAppointment = appointmentServiceIds
-        .map((id) => services.find((service) => service.id === id))
-        .filter((service): service is Service => Boolean(service))
-      const resolvedServices =
-        servicesForAppointment.length > 0
-          ? servicesForAppointment
-          : fallbackService
-            ? [fallbackService]
-            : []
-      const serviceCost = resolvedServices.reduce((sum, service) => sum + service.price, 0)
-      const serviceNames =
-        appointment?.serviceNames?.length && appointment.serviceNames.length > 0
-          ? appointment.serviceNames
-          : resolvedServices.map((service) => service.name)
-      const serviceLabel =
-        serviceNames.length > 0
-          ? serviceNames.join(", ")
-          : appointment?.serviceName ?? "Layanan Klinik"
-      const medicinesUsed = record.prescription ?? []
-      const medicineCost = medicinesUsed.reduce((sum, rx) => {
-        const medicine = medicines.find((m) => m.id === rx.medicineId)
-        return sum + (medicine?.price ?? 0) * rx.quantity
-      }, 0)
+  const paymentSummaries: PaymentSummary[] = useMemo(() => {
+    const appointmentsMap = new Map(appointments.map((a) => [a.id, a]))
+    const patientsMap = new Map(patients.map((p) => [p.id, p]))
+    const servicesMap = new Map(services.map((s) => [s.id, s]))
+    const medicinesMap = new Map(medicines.map((m) => [m.id, m]))
 
-      return {
-        id: record.id,
-        patientId: patient?.id ?? record.patientId,
-        patientName: patient?.name ?? appointment?.patientName ?? "Pasien Tidak Diketahui",
-        serviceName: serviceLabel,
-        category: resolvedServices[0]?.category ?? fallbackService?.category ?? "Lainnya",
-        date: record.date,
-        treatment: record.treatment,
-        medicines: medicinesUsed.map((rx) => rx.medicineName),
-        serviceCost,
-        medicineCost,
-        total: serviceCost + medicineCost,
-      }
-    })
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    return records
+      .map((record): PaymentSummary => {
+        const appointment = appointmentsMap.get(record.appointmentId)
+        const patient = patientsMap.get(record.patientId)
+        const fallbackService = servicesMap.get(appointment?.serviceId ?? "")
+        const appointmentServiceIds =
+          appointment?.serviceIds?.length
+            ? appointment.serviceIds
+            : appointment?.serviceId
+              ? [appointment.serviceId]
+              : []
+        const servicesForAppointment = appointmentServiceIds
+          .map((id) => servicesMap.get(id))
+          .filter((service): service is Service => Boolean(service))
+        const resolvedServices =
+          servicesForAppointment.length > 0
+            ? servicesForAppointment
+            : fallbackService
+              ? [fallbackService]
+              : []
+        const serviceCost = resolvedServices.reduce((sum, service) => sum + service.price, 0)
+        const serviceNames =
+          appointment?.serviceNames?.length && appointment.serviceNames.length > 0
+            ? appointment.serviceNames
+            : resolvedServices.map((service) => service.name)
+        const serviceLabel =
+          serviceNames.length > 0
+            ? serviceNames.join(", ")
+            : appointment?.serviceName ?? "Layanan Klinik"
+        const medicinesUsed = record.prescription ?? []
+        const medicineCost = medicinesUsed.reduce((sum, rx) => {
+          const medicine = medicinesMap.get(rx.medicineId)
+          return sum + (medicine?.price ?? 0) * rx.quantity
+        }, 0)
+
+        return {
+          id: record.id,
+          patientId: patient?.id ?? record.patientId,
+          patientName: patient?.name ?? appointment?.patientName ?? "Pasien Tidak Diketahui",
+          serviceName: serviceLabel,
+          category: resolvedServices[0]?.category ?? fallbackService?.category ?? "Lainnya",
+          date: record.date,
+          treatment: record.treatment,
+          medicines: medicinesUsed.map((rx) => rx.medicineName),
+          serviceCost,
+          medicineCost,
+          total: serviceCost + medicineCost,
+        }
+      })
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+  }, [records, appointments, patients, services, medicines])
 
   const paymentSummaryMap = new Map(paymentSummaries.map((summary) => [summary.id, summary]))
   const paidRecordIds = new Set(paymentRecords.map((payment) => payment.medicalRecordId))
@@ -267,22 +274,28 @@ export default function PembayaranPage() {
     }
   }
 
-  const handleConfirmPayment = () => {
+  const handleConfirmPayment = async () => {
     if (!selectedSummary) return
-    const newPayment: PaymentRecord = {
-      id: `payment-${Date.now()}`,
-      medicalRecordId: selectedSummary.id,
-      patientId: selectedSummary.patientId,
-      amount: selectedSummary.total,
-      method: selectedMethod,
-      notes: paymentNotes.trim() || undefined,
-      createdAt: new Date().toISOString(),
-      paidAt: new Date().toISOString(),
-    }
 
-    addPayment(newPayment)
-    setPaymentRecords((prev) => [...prev, newPayment])
-    handleDialogOpenChange(false)
+    try {
+      const newPaymentData = {
+        medicalRecordId: selectedSummary.id,
+        patientId: selectedSummary.patientId,
+        amount: selectedSummary.total,
+        method: selectedMethod,
+        notes: paymentNotes.trim() || undefined,
+        paidAt: new Date().toISOString(),
+      }
+
+      // Asumsikan backend mengembalikan data pembayaran lengkap termasuk ID
+      const savedPayment = await addPayment(newPaymentData)
+
+      setPaymentRecords((prev) => [...prev, savedPayment])
+      handleDialogOpenChange(false)
+    } catch (error) {
+      console.error("Gagal menambahkan pembayaran", error)
+      // Opsional: tampilkan notifikasi error kepada pengguna
+    }
   }
 
   return (

@@ -1,42 +1,45 @@
+version: '3.8'
+
 services:
   mysql:
     image: mysql:8.0
+    container_name: simklab-mysql
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: sistem_klinik
+      MYSQL_USER: sistem_klinik
+      MYSQL_PASSWORD: sistem_klinik_pass
     ports:
       - "3306:3306"
     volumes:
-      - mysql_data:/var/lib/mysql
+      # Mounts the db scripts to auto-initialize the database on first run.
+      # Files are executed in alphabetical order (00-schema.sql, then 01-seed.sql).
+      - ../db/schema.sql:/docker-entrypoint-initdb.d/00-schema.sql:ro
+      - ../db/01-seed.sql:/docker-entrypoint-initdb.d/01-seed.sql:ro
+      # Persists database data across container restarts.
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   phpmyadmin:
     image: phpmyadmin/phpmyadmin
+    container_name: simklab-phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    links:
+      - mysql
     environment:
       PMA_HOST: mysql
       PMA_PORT: 3306
     ports:
       - "8081:80"
-    depends_on:
-      - mysql
-
-  backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    environment:
-      NODE_ENV: development
-      PORT: 4004
-      FRONTEND_URL: http://localhost:3000
-      DB_HOST: mysql
-      DB_PORT: 3306
-      DB_NAME: sistem_klinik
-      DB_USER: root
-      DB_PASSWORD: root
-      JWT_SECRET: change_this_to_a_long_random_secret
-    ports:
-      - "4004:4004"
-    depends_on:
-      - mysql
 
 volumes:
-  mysql_data:
+  mysql-data:
+    driver: local

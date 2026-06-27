@@ -42,6 +42,15 @@ describe("Sidebar", () => {
     expect(screen.queryByText("Pengguna")).not.toBeInTheDocument()
   })
 
+  it("menampilkan fitur dasar untuk role pasien", () => {
+    mockGetCurrentUser.mockReturnValue({ name: "Pasien", role: "pasien" })
+    render(<Sidebar />)
+    expect(screen.getByText("Dashboard")).toBeInTheDocument()
+    expect(screen.getByText("Dokter")).toBeInTheDocument()
+    expect(screen.getByText("Layanan")).toBeInTheDocument()
+    expect(screen.queryByText("Pengguna")).not.toBeInTheDocument()
+  })
+
   it("tidak menampilkan menu apa pun jika user null", () => {
     mockGetCurrentUser.mockReturnValue(null)
     render(<Sidebar />)

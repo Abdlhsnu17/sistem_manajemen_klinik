@@ -110,7 +110,12 @@ export function isAuthenticated(): boolean {
 export function hasRole(allowedRoles: SafeUser["role"][]): boolean {
   const user = getCurrentUser()
   if (!user) return false
+  if (user.role === "super-admin") return true
   return allowedRoles.includes(user.role)
+}
+
+export function hasAdminAccess(user: Pick<SafeUser, "role"> | null | undefined): boolean {
+  return user?.role === "super-admin" || user?.role === "admin"
 }
 
 export async function registerUser(payload: RegisterPayload): Promise<SafeUser> {

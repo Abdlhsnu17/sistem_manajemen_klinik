@@ -5,10 +5,11 @@ require('dotenv').config();
 
 // --- KONFIGURASI ---
 
-// Root proyek berisi folder packages/db
+// Root folder 'packages'
 const ROOT_DIR = path.resolve(__dirname, '..');
 // Lokasi file SQL schema (sesuaikan jika path berbeda)
-const SCHEMA_FILE_PATH = path.join(ROOT_DIR, 'db', 'migrations', 'schema.sistem_klinik.sql');
+const SCHEMA_FILE_PATH = path.join(ROOT_DIR, 'db', 'schema.sql');
+const SEED_FILE_PATH = path.join(ROOT_DIR, 'db', '01-seed.sql');
 
 // Config untuk Admin (untuk membuat DB & User)
 const adminConfig = {
@@ -25,7 +26,7 @@ const appConfig = {
   port: parseInt(process.env.DB_PORT || '3306', 10),
   database: process.env.DB_NAME || 'sistem_klinik',
   user: process.env.DB_USER || 'sistem_klinik',   // User aplikasi
-  password: process.env.DB_PASSWORD || '',         // Password aplikasi
+  password: process.env.DB_PASSWORD || 'sistem_klinik_pass', // Password aplikasi
 };
 
 // --- FUNGSI 1: SETUP DATABASE (Admin) ---
@@ -43,30 +44,43 @@ async function setupDatabase() {
     console.log('🔌 Connecting as Admin...', { host: adminConfig.host, user: adminConfig.user });
     conn = await mysql.createConnection(adminConfig);
 
-    // 3. Buat Database & User (Setup Awal)
-    const setupSql = `
-      CREATE DATABASE IF NOT EXISTS sistem_klinik CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-      
-      -- Create user 'sistem_klinik' jika belum ada (sesuai request script lama: tanpa password/password kosong)
-      CREATE USER IF NOT EXISTS '${appConfig.user}'@'%' IDENTIFIED BY '${appConfig.password}';
-      
-      -- Grant akses
-      GRANT ALL PRIVILEGES ON sistem_klinik.* TO '${appConfig.user}'@'%';
-      FLUSH PRIVILEGES;
-    `;
+    // 3. Buat Database dan User Aplikasi jika belum ada
+    const dbName = appConfig.database;
+    const dbUser = appConfig.user;
+    const dbPassword = appConfig.password;
 
-    console.log('🛠️ Creating Database & User...');
-    await conn.query(setupSql);
+    console.log(`- Creating database '${dbName}' if not exists...`);
+    await conn.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`);
+    
+    console.log(`- Creating user '${dbUser}' if not exists...`);
+    await conn.query(`CREATE USER IF NOT EXISTS '${dbUser}'@'%' IDENTIFIED BY '${dbPassword}';`);
+    
+    console.log(`- Granting privileges to '${dbUser}' on '${dbName}'...`);
+    await conn.query(`GRANT ALL PRIVILEGES ON \`${dbName}\`.* TO '${dbUser}'@'%';`);
+    await conn.query(`FLUSH PRIVILEGES;`);
 
-    // 4. Baca dan Import Schema
+    // 4. Gunakan database yang baru dibuat untuk menjalankan skema
+    await conn.changeUser({ database: dbName });
+    console.log(`- Switched to database '${dbName}'.`);
+
+    // 5. Baca dan jalankan file schema.sql
     console.log(`📂 Reading schema file: ${path.basename(SCHEMA_FILE_PATH)}`);
     const schemaSql = fs.readFileSync(SCHEMA_FILE_PATH, 'utf8');
-
-    // Kita harus memastikan masuk ke DB yang benar sebelum import tabel
-    await conn.query('USE sistem_klinik;'); 
-
-    console.log('📥 Importing schema tables...');
+    console.log(' Executing schema script (creating tables)...');
     await conn.query(schemaSql);
+
+    // 6. Peringatan untuk file seed lama (jika ada)
+    // Cukup berikan peringatan jika file seed lama masih ada dan berisi sesuatu.
+    if (fs.existsSync(SEED_FILE_PATH) && fs.readFileSync(SEED_FILE_PATH, 'utf8').trim().length > 0) {
+      const seedContent = fs.readFileSync(SEED_FILE_PATH, 'utf8').trim();
+      if (!seedContent.startsWith('--')) {
+        console.warn(
+          `[PERINGATAN] File ${path.basename(SEED_FILE_PATH)} masih berisi data. ` +
+          `Data seed awal kini dikelola oleh aplikasi backend, bukan dari file SQL. ` +
+          `Anda bisa mengosongkan atau menghapus file seed ini.`
+        );
+      }
+    }
 
     console.log('✅ [STEP 1] Setup Completed Successfully.\n');
   } catch (err) {

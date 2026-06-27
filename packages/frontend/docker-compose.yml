@@ -7,6 +7,8 @@ services:
     ports:
       - "3306:3306"
     volumes:
+      - ../db/schema.sql:/docker-entrypoint-initdb.d/00-schema.sql:ro
+      - ../db/01-seed.sql:/docker-entrypoint-initdb.d/01-seed.sql:ro
       - mysql_data:/var/lib/mysql
 
   phpmyadmin:

@@ -1,7 +1,7 @@
-import path from "path"
-import swaggerJsdoc from "swagger-jsdoc"
-import { collectionPaths } from "../routes/collections"
-import { DEFAULT_PORT } from "./appConfig"
+import path from "path";
+import swaggerJsdoc from "swagger-jsdoc";
+import { collectionPaths } from "../routes/collections";
+import { buildBackendUrl } from "./appConfig";
 
 function buildCollectionPaths() {
   const paths: Record<string, any> = {}
@@ -64,16 +64,18 @@ function buildCollectionPaths() {
   return paths
 }
 
-export const swaggerSpec = swaggerJsdoc({
-  definition: {
-    openapi: "3.0.0",
-    info: {
-      title: "Sistem Manajemen Klinik API",
-      version: "1.0.0",
-      description: "Dokumentasi API backend sistem manajemen klinik",
+export function createSwaggerSpec(port: number) {
+  return swaggerJsdoc({
+    definition: {
+      openapi: "3.0.0",
+      info: {
+        title: "Sistem Manajemen Klinik API",
+        version: "1.0.0",
+        description: "Dokumentasi API backend sistem manajemen klinik",
+      },
+      servers: [{ url: `${buildBackendUrl(port)}/api` }],
+      paths: buildCollectionPaths(),
     },
-    servers: [{ url: `http://localhost:${DEFAULT_PORT}/api` }],
-    paths: buildCollectionPaths(),
-  },
-  apis: [path.join(__dirname, "..", "routes", "*.ts"), path.join(__dirname, "..", "routes", "*.js")],
-})
+    apis: [path.join(__dirname, "..", "routes", "*.ts"), path.join(__dirname, "..", "routes", "*.js")],
+  })
+}

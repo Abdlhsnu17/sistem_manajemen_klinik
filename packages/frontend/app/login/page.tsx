@@ -1,18 +1,18 @@
 "use client"
 
-import React, { useState } from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Eye, EyeOff, Loader2, Lock, User } from "lucide-react"
-import { login } from "@/lib/auth-utils"
-import AuthShell from "@/components/auth-shell"
-import BrandLogo from "@/components/brand-logo"
-import GlassCard from "@/components/glass-card"
-import { BRAND_COPYRIGHT } from "@/lib/brand"
+import AuthShell from "@/components/auth-shell";
+import BrandLogo from "@/components/brand-logo";
+import GlassCard from "@/components/glass-card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { login } from "@/lib/auth-utils";
+import { BRAND_COPYRIGHT } from "@/lib/brand";
+import { Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import React, { useState } from "react";
 
 export default function LoginPage() {
   const router = useRouter()
@@ -39,7 +39,7 @@ export default function LoginPage() {
   return (
     <AuthShell>
       <div className="w-full max-w-130 space-y-6">
-        <GlassCard className="space-y-6 px-8 py-10">
+        <GlassCard className="space-y-6 px-6 py-8 sm:px-8 sm:py-10">
           <div className="flex flex-col items-center gap-1 text-center">
             <BrandLogo className="gap-2" />
             <p className="text-lg font-semibold text-foreground">Sistem Informasi Klinik</p>
@@ -66,11 +66,12 @@ export default function LoginPage() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   required
+                  maxLength={20}
                   disabled={isLoading}
                   className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 pr-3 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                 />
               </div>
-              <p className="text-xs text-muted-foreground">0/20 digit</p>
+              <p className="text-xs text-muted-foreground">{username.length}/20 digit</p>
             </div>
 
             <div className="space-y-2">

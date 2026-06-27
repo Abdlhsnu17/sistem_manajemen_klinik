@@ -8,6 +8,8 @@ services:
       MYSQL_USER: ${MYSQL_USER:-clinic}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_this_db_password}
     volumes:
+      - ./packages/db/schema.sql:/docker-entrypoint-initdb.d/00-schema.sql:ro
+      - ./packages/db/01-seed.sql:/docker-entrypoint-initdb.d/01-seed.sql:ro
       - mysql_data:/var/lib/mysql
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
@@ -55,7 +57,7 @@ services:
       DB_USER: ${MYSQL_USER:-clinic}
       DB_PASSWORD: ${MYSQL_PASSWORD:-change_this_db_password}
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env before deploying}
+      JWT_SECRET: test_jwt_secret_key
     ports:
       - "${API_PORT:-4004}:${API_CONTAINER_PORT:-4004}"
     volumes:

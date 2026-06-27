@@ -1,17 +1,17 @@
 "use client"
 
-import React, { useState } from "react"
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Eye, EyeOff, Loader2, CheckCircle, User as UserIcon, Mail, Lock } from "lucide-react"
-import { registerUser } from "@/lib/auth-utils"
-import AuthShell from "@/components/auth-shell"
-import BrandLogo from "@/components/brand-logo"
-import GlassCard from "@/components/glass-card"
-import { BRAND_COPYRIGHT } from "@/lib/brand"
+import AuthShell from "@/components/auth-shell";
+import BrandLogo from "@/components/brand-logo";
+import GlassCard from "@/components/glass-card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { registerUser } from "@/lib/auth-utils";
+import { BRAND_COPYRIGHT } from "@/lib/brand";
+import { CheckCircle, Eye, EyeOff, Loader2, Lock, Mail, User as UserIcon } from "lucide-react";
+import Link from "next/link";
+import React, { useState } from "react";
 
 export default function DaftarPage() {
   const [formData, setFormData] = useState({
@@ -63,7 +63,7 @@ export default function DaftarPage() {
     return (
       <AuthShell>
         <div className="w-full max-w-130 space-y-6">
-          <GlassCard className="space-y-6 px-8 py-10 text-center">
+          <GlassCard className="space-y-6 px-6 py-8 sm:px-8 sm:py-10 text-center">
             <div className="flex justify-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent/20">
                 <CheckCircle className="h-8 w-8 text-accent" />
@@ -89,7 +89,7 @@ export default function DaftarPage() {
   return (
     <AuthShell>
       <div className="w-full max-w-130 space-y-6">
-        <GlassCard className="space-y-6 px-8 py-10">
+        <GlassCard className="space-y-6 px-6 py-8 sm:px-8 sm:py-10">
           <div className="flex flex-col items-center gap-1 text-center">
             <BrandLogo className="gap-2" />
             <p className="text-lg font-semibold text-foreground">Daftar Akun Baru</p>

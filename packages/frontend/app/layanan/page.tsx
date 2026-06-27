@@ -43,7 +43,7 @@ import {
   Clock,
   Banknote,
 } from "lucide-react"
-import { getCurrentUser } from "@/lib/auth-utils"
+import { getCurrentUser, hasAdminAccess } from "@/lib/auth-utils"
 import { createService, deleteService, updateService, formatCurrency } from "@/lib/clinic-utils"
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data"
 import type { Service } from "@/lib/auth-types"
@@ -58,6 +58,7 @@ export default function LayananPage() {
     error,
     refetch: refetchServices,
   } = useClinicData<Service>("services")
+  const [currentUser, setCurrentUser] = useState<ReturnType<typeof getCurrentUser>>(null)
   const [searchTerm, setSearchTerm] = useState("")
   const [filterCategory, setFilterCategory] = useState<string>("all")
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -74,10 +75,13 @@ export default function LayananPage() {
 
   useEffect(() => {
     const user = getCurrentUser()
+    setCurrentUser(user)
     if (!user) {
       router.push("/login")
     }
   }, [router])
+
+  const canManageServices = hasAdminAccess(currentUser)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -163,14 +167,15 @@ export default function LayananPage() {
             Kelola layanan dan tarif klinik
           </p>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={() => resetForm()}>
-              <Plus className="w-4 h-4 mr-2" />
-              Tambah Layanan
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-lg">
+        {canManageServices && (
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={() => resetForm()}>
+                <Plus className="w-4 h-4 mr-2" />
+                Tambah Layanan
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-lg">
             <DialogHeader>
               <DialogTitle>
                 {editingService ? "Edit Layanan" : "Tambah Layanan Baru"}
@@ -290,8 +295,9 @@ export default function LayananPage() {
                 </Button>
               </DialogFooter>
             </form>
-          </DialogContent>
-        </Dialog>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
 
       {/* Stats */}
@@ -401,13 +407,16 @@ export default function LayananPage() {
                   <TableHead className="hidden md:table-cell">Tarif</TableHead>
                   <TableHead className="hidden md:table-cell">Durasi</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                  {canManageServices && <TableHead className="text-right">Aksi</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredServices.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                    <TableCell
+                      colSpan={canManageServices ? 6 : 5}
+                      className="text-center py-8 text-muted-foreground"
+                    >
                       {searchTerm || filterCategory !== "all"
                         ? "Tidak ada layanan yang sesuai dengan filter"
                         : "Belum ada data layanan"}
@@ -451,24 +460,26 @@ export default function LayananPage() {
                           {service.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleEdit(service)}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(service.id)}
-                          >
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </TableCell>
+                      {canManageServices && (
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEdit(service)}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete(service.id)}
+                            >
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))
                 )}

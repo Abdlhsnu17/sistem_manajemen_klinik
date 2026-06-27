@@ -73,7 +73,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
 
 export function requireRole(...roles: User["role"][]) {
   return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    if (!req.user || (req.user.role !== "super-admin" && !roles.includes(req.user.role))) {
       return res.status(403).json({ message: "Anda tidak memiliki akses untuk aksi ini" })
     }
     next()

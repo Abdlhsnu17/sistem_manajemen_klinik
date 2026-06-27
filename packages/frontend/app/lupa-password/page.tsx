@@ -1,17 +1,17 @@
 "use client"
 
-import React, { useState } from "react"
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Eye, EyeOff, Loader2, Mail, Lock, KeyRound, CheckCircle } from "lucide-react"
-import { requestPasswordReset, resetPassword } from "@/lib/auth-utils"
-import AuthShell from "@/components/auth-shell"
-import BrandLogo from "@/components/brand-logo"
-import GlassCard from "@/components/glass-card"
-import { BRAND_COPYRIGHT } from "@/lib/brand"
+import AuthShell from "@/components/auth-shell";
+import BrandLogo from "@/components/brand-logo";
+import GlassCard from "@/components/glass-card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { requestPasswordReset, resetPassword } from "@/lib/auth-utils";
+import { BRAND_COPYRIGHT } from "@/lib/brand";
+import { CheckCircle, Eye, EyeOff, KeyRound, Loader2, Lock, Mail } from "lucide-react";
+import Link from "next/link";
+import React, { useState } from "react";
 
 export default function LupaPasswordPage() {
   const [step, setStep] = useState<"request" | "reset" | "success">("request")
@@ -308,12 +308,6 @@ export default function LupaPasswordPage() {
         <p className="text-center text-xs text-muted-foreground">{BRAND_COPYRIGHT}</p>
       </div>
 
-      {isLoading && (
-        <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm">
-          <Loader2 className="h-12 w-12 animate-spin text-primary" />
-          <p className="mt-3 text-sm font-medium text-foreground">Memuat...</p>
-        </div>
-      )}
     </AuthShell>
   )
 }

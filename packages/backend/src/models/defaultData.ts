@@ -21,7 +21,27 @@ import type {
   User,
 } from "../types"
 
-const defaultUsers: User[] = []
+export const DEFAULT_ADMIN_USER: User = {
+  id: "usr-admin-001",
+  username: "admin",
+  name: "Admin Utama",
+  email: "admin@klinik.com",
+  role: "admin",
+  password: "$2a$10$pjyHVQdl3uWNdh8he3VCDOz1a7gSun7pJKG56rLOmVkfAcOnL6qZ.",
+  createdAt: "2026-01-01T00:00:00.000Z",
+}
+
+export const DEFAULT_SUPER_ADMIN_USER: User = {
+  id: "usr-super-admin-001",
+  username: "superadmin",
+  name: "Super Admin",
+  email: "superadmin@klinik.com",
+  role: "super-admin",
+  password: "$2a$10$BwgPdpkApXgOu0GaTvfN/uZjaGqfjkzN62nibdV.k4erO2mkFFrx6",
+  createdAt: "2026-01-01T00:00:00.000Z",
+}
+
+const defaultUsers: User[] = [DEFAULT_SUPER_ADMIN_USER, DEFAULT_ADMIN_USER]
 const defaultPatients: Patient[] = []
 const defaultDoctors: Doctor[] = []
 const defaultServices: Service[] = []

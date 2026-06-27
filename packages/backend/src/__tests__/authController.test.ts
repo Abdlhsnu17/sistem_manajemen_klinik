@@ -1,4 +1,5 @@
 import request from "supertest"
+import bcrypt from "bcryptjs"
 import { createApp } from "../index"
 import { AuthService } from "../services/authService"
 
@@ -22,6 +23,68 @@ describe("Auth routes", () => {
         .post("/api/auth/login")
         .send({ username: "unknown", password: "secret123" })
       expect(res.status).toBe(401)
+    })
+
+    it("berhasil login dengan password bcrypt", async () => {
+      const hashedPassword = await bcrypt.hash("secret123", 10)
+      mockedAuthService.findUserByUsername.mockResolvedValue({
+        id: "user-1",
+        username: "admin",
+        name: "Admin",
+        email: "admin@example.com",
+        role: "admin",
+        password: hashedPassword,
+        createdAt: new Date().toISOString(),
+      })
+
+      const res = await request(app)
+        .post("/api/auth/login")
+        .send({ username: "admin", password: "secret123" })
+
+      expect(res.status).toBe(200)
+      expect(res.body.user.username).toBe("admin")
+      expect(res.body.user.password).toBeUndefined()
+      expect(mockedAuthService.updateUserPassword).not.toHaveBeenCalled()
+    })
+
+    it("migrasi password plaintext lama setelah login berhasil", async () => {
+      mockedAuthService.findUserByUsername.mockResolvedValue({
+        id: "user-legacy",
+        username: "admin",
+        name: "Admin",
+        email: "admin@example.com",
+        role: "admin",
+        password: "admin123",
+        createdAt: new Date().toISOString(),
+      })
+      mockedAuthService.updateUserPassword.mockResolvedValue(undefined)
+
+      const res = await request(app)
+        .post("/api/auth/login")
+        .send({ username: "admin", password: "admin123" })
+
+      expect(res.status).toBe(200)
+      expect(mockedAuthService.updateUserPassword).toHaveBeenCalledWith("user-legacy", expect.stringMatching(/^\$2/))
+    })
+
+    it("memperbaiki hash seed admin lama yang tidak cocok dengan admin123", async () => {
+      mockedAuthService.findUserByUsername.mockResolvedValue({
+        id: "usr-admin-001",
+        username: "admin",
+        name: "Admin Utama",
+        email: "admin@klinik.com",
+        role: "admin",
+        password: "$2a$10$8.O3..p5.jP9P/Vn2AfA5.gY.xIS2iWJSLASGk5O02Yk5dI/fXGgG",
+        createdAt: new Date().toISOString(),
+      })
+      mockedAuthService.updateUserPassword.mockResolvedValue(undefined)
+
+      const res = await request(app)
+        .post("/api/auth/login")
+        .send({ username: "admin", password: "admin123" })
+
+      expect(res.status).toBe(200)
+      expect(mockedAuthService.updateUserPassword).toHaveBeenCalledWith("usr-admin-001", expect.stringMatching(/^\$2/))
     })
   })
 

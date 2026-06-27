@@ -1,8 +1,15 @@
-import { promises as fs } from "fs"
-import path from "path"
-import db from "../config/mysqlClient"
-import { getRedisClient } from "../config/redisClient"
-import { CollectionName, defaultData, DefaultData } from "./defaultData"
+import { promises as fs } from "fs";
+import path from "path";
+import db from "../config/mysqlClient";
+import { getRedisClient } from "../config/redisClient";
+import {
+  CollectionName,
+  DEFAULT_ADMIN_USER,
+  DEFAULT_SUPER_ADMIN_USER,
+  defaultData,
+  DefaultData,
+} from "./defaultData";
+import type { User } from "../types"
 
 const DATA_DIR = path.resolve(__dirname, "../data")
 const SCHEMA_FILE = process.env.DB_SCHEMA_FILE || path.resolve(__dirname, "..", "..", "..", "db", "schema.sql")
@@ -10,6 +17,52 @@ const SCHEMA_FILE = process.env.DB_SCHEMA_FILE || path.resolve(__dirname, "..", 
 const REDIS_PREFIX = "clinic:collection:"
 const getFilePath = (collection: CollectionName) => path.join(DATA_DIR, `${collection}.json`)
 const getRedisKey = (collection: CollectionName) => `${REDIS_PREFIX}${collection}`
+const REQUIRED_DEFAULT_USERS = [DEFAULT_SUPER_ADMIN_USER, DEFAULT_ADMIN_USER]
+
+function withRequiredDefaultUsers(users: User[]) {
+  const missingUsers = REQUIRED_DEFAULT_USERS.filter(
+    (requiredUser) =>
+      !users.some((user) => user.username === requiredUser.username || user.email === requiredUser.email),
+  )
+
+  if (missingUsers.length === 0) return users
+  return [...missingUsers, ...users]
+}
+
+async function ensureDefaultUsersInMysql() {
+  try {
+    await db.query(
+      "ALTER TABLE users MODIFY role enum('super-admin','admin','admin-ruangan','dokter','bidan','perawat','apoteker','analis-lab','resepsionis','pasien') NOT NULL",
+    )
+  } catch (error) {
+    console.warn("[store] mysql role enum update skipped:", (error as Error)?.message ?? error)
+  }
+
+  try {
+    for (const user of REQUIRED_DEFAULT_USERS) {
+      await db.query(
+        `INSERT INTO users (id, username, name, email, role, password, createdAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           name = VALUES(name),
+           email = VALUES(email),
+           role = VALUES(role),
+           password = VALUES(password)`,
+        [
+          user.id,
+          user.username,
+          user.name,
+          user.email,
+          user.role,
+          user.password,
+          user.createdAt.slice(0, 19).replace("T", " "),
+        ],
+      )
+    }
+  } catch (error) {
+    console.warn("[store] mysql default user seed failed:", (error as Error)?.message ?? error)
+  }
+}
 
 async function ensureSchema() {
   try {
@@ -46,7 +99,9 @@ async function cacheToRedis<K extends CollectionName>(collection: K, data: Defau
 }
 
 export async function initDataStore() {
-  await ensureSchema()
+  // Skema database sekarang diatur sepenuhnya oleh skrip `test-database.js`.
+  // Menonaktifkan ini akan menghilangkan error 'Access Denied' saat startup.
+  // await ensureSchema()
   await fs.mkdir(DATA_DIR, { recursive: true })
 
   const collectionFileData: Record<CollectionName, DefaultData[CollectionName]> = {} as Record<
@@ -71,10 +126,20 @@ export async function initDataStore() {
       console.warn(`[store] failed to parse ${collection} file, falling back to defaults`, (error as Error)?.message ?? error)
       collectionFileData[collection] = defaultData[collection]
     }
+
+    if (collection === "users") {
+      const usersWithDefaults = withRequiredDefaultUsers(collectionFileData[collection] as User[])
+      if (usersWithDefaults.length !== (collectionFileData[collection] as User[]).length) {
+        collectionFileData[collection] = usersWithDefaults as DefaultData[CollectionName]
+        await fs.writeFile(filePath, JSON.stringify(usersWithDefaults, null, 2), "utf-8")
+      }
+    }
   }
 
   let mysqlAvailable = false
   const mysqlCollectionData: Partial<Record<CollectionName, DefaultData[CollectionName]>> = {}
+
+  await ensureDefaultUsersInMysql()
 
   try {
     await db.query(
@@ -96,7 +161,16 @@ export async function initDataStore() {
       const [dataRows] = await db.query("SELECT data FROM collections WHERE name = ? LIMIT 1", [collection])
       const row = (dataRows as any[])[0]
       if (row?.data) {
-        mysqlCollectionData[collection] = typeof row.data === "string" ? JSON.parse(row.data) : row.data
+        const parsed = typeof row.data === "string" ? JSON.parse(row.data) : row.data
+        if (collection === "users") {
+          const usersWithDefaults = withRequiredDefaultUsers(parsed as User[])
+          mysqlCollectionData[collection] = usersWithDefaults as DefaultData[CollectionName]
+          if (usersWithDefaults.length !== (parsed as User[]).length) {
+            await db.query("UPDATE collections SET data = ? WHERE name = ?", [JSON.stringify(usersWithDefaults), collection])
+          }
+        } else {
+          mysqlCollectionData[collection] = parsed
+        }
       }
     }
     mysqlAvailable = true

@@ -1,0 +1,4 @@
+-- File ini akan dijalankan secara otomatis setelah 00-schema.sql
+-- Konten dari file ini telah dipindahkan ke `00-schema.sql`
+-- untuk menyatukan semua proses setup database dalam satu file.
+-- File ini sengaja dikosongkan untuk menghindari duplikasi data.

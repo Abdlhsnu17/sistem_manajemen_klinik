@@ -1,8 +1,8 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
     Dialog,
     DialogContent,
@@ -10,22 +10,22 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/ui/dialog";
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select"
+} from "@/components/ui/select";
 import {
     Table,
     TableBody,
@@ -33,17 +33,18 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from "@/components/ui/table"
-import { Textarea } from "@/components/ui/textarea"
-import type { MedicalEquipment } from "@/lib/auth-types"
-import { hasRole, isAuthenticated } from "@/lib/auth-utils"
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import type { MedicalEquipment } from "@/lib/auth-types";
+import { hasRole, isAuthenticated } from "@/lib/auth-utils";
 import {
     createMedicalEquipment,
     deleteMedicalEquipment,
     generateEquipmentCode,
     getMedicalEquipments,
     updateMedicalEquipment
-} from "@/lib/clinic-utils"
+} from "@/lib/clinic-utils";
 import {
     AlertTriangle,
     CheckCircle,
@@ -55,9 +56,9 @@ import {
     Stethoscope,
     Trash2,
     Wrench
-} from "lucide-react"
-import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 const initialFormData: Omit<MedicalEquipment, "id" | "createdAt" | "updatedAt"> = {
   code: "",
@@ -86,6 +87,7 @@ export default function AlatMedisPage() {
   const [editingEquipment, setEditingEquipment] = useState<MedicalEquipment | null>(null)
   const [deletingEquipment, setDeletingEquipment] = useState<MedicalEquipment | null>(null)
   const [formData, setFormData] = useState(initialFormData)
+  const { toast } = useToast()
 
   useEffect(() => {
     let isMounted = true
@@ -110,13 +112,18 @@ export default function AlatMedisPage() {
         }
       } catch (error) {
         console.error("Failed to load medical equipments", error)
+        toast({
+          title: "Gagal Memuat Alat Medis",
+          description: error instanceof Error ? error.message : "Terjadi kesalahan saat mengambil data.",
+          variant: "destructive",
+        })
       }
     }
 
     loadEquipments()
 
-    return cleanup
-  }, [router])
+    return cleanup;
+  }, [router, toast]);
 
   const filteredEquipments = equipments.filter((equipment) => {
     const matchesSearch =
@@ -161,6 +168,10 @@ export default function AlatMedisPage() {
         nextCode = await generateEquipmentCode()
       } catch (error) {
         console.error("Failed to generate equipment code", error)
+        toast({
+          title: "Gagal Membuat Kode",
+          description: "Tidak dapat membuat kode alat medis baru. Anda bisa mengisinya manual.",
+        })
       }
       setFormData({
         ...initialFormData,
@@ -172,21 +183,33 @@ export default function AlatMedisPage() {
 
   const handleSave = async () => {
     try {
+      let savedEquipment: MedicalEquipment
       if (editingEquipment) {
-        await updateMedicalEquipment(editingEquipment.id, {
+        savedEquipment = await updateMedicalEquipment(editingEquipment.id, {
           ...formData,
           updatedAt: new Date().toISOString(),
         })
+        setEquipments((prev) =>
+          prev.map((eq) => (eq.id === savedEquipment.id ? savedEquipment : eq)),
+        )
       } else {
-        await createMedicalEquipment(formData)
+        savedEquipment = await createMedicalEquipment(formData)
+        setEquipments((prev) => [savedEquipment, ...prev])
       }
 
-      const refreshed = await getMedicalEquipments()
-      setEquipments(refreshed)
+      toast({
+        title: "Berhasil Disimpan",
+        description: `Data alat medis "${savedEquipment.name}" telah ${editingEquipment ? "diperbarui" : "ditambahkan"}.`,
+      })
       setIsDialogOpen(false)
       setFormData(initialFormData)
     } catch (error) {
       console.error("Failed to save medical equipment", error)
+      toast({
+        title: "Gagal Menyimpan Alat Medis",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan saat menyimpan data.",
+        variant: "destructive",
+      })
     }
   }
 
@@ -194,12 +217,20 @@ export default function AlatMedisPage() {
     if (!deletingEquipment) return
     try {
       await deleteMedicalEquipment(deletingEquipment.id)
-      const refreshed = await getMedicalEquipments()
-      setEquipments(refreshed)
+      setEquipments((prev) => prev.filter((eq) => eq.id !== deletingEquipment.id))
+      toast({
+        title: "Berhasil Dihapus",
+        description: `Alat medis "${deletingEquipment.name}" telah dihapus.`,
+      })
       setIsDeleteDialogOpen(false)
       setDeletingEquipment(null)
     } catch (error) {
       console.error("Failed to delete medical equipment", error)
+      toast({
+        title: "Gagal Menghapus Alat Medis",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan saat menghapus data.",
+        variant: "destructive",
+      })
     }
   }
 
@@ -440,7 +471,7 @@ export default function AlatMedisPage() {
                   id="code"
                   value={formData.code}
                   onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                  disabled
+                  disabled={!!editingEquipment}
                 />
               </div>
               <div className="space-y-2">

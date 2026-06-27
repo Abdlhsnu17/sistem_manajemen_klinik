@@ -1,22 +1,22 @@
-import "dotenv/config"
-import express, { Router } from "express"
-import cors from "cors"
-import helmet from "helmet"
-import rateLimit from "express-rate-limit"
-import swaggerUi from "swagger-ui-express"
-import { initDataStore } from "./models/store"
-import { registerCollectionRoutes } from "./routes/collections"
-import { authRouter } from "./routes/auth"
-import { reportsRouter } from "./routes/reports"
-import { insuranceRouter } from "./routes/insurance"
-import { hospitalRouter } from "./routes/hospital"
-import { communicationRouter } from "./routes/communication"
-import { DEFAULT_PORT, FRONTEND_ORIGINS, FRONTEND_URL, NODE_ENV, buildBackendUrl } from "./config/appConfig"
-import { success, warn, info } from "./config/logger"
-import { notFoundHandler, errorHandler } from "./middlewares/errorHandler"
-import { documentsRouter } from "./routes/documents"
-import { swaggerSpec } from "./config/swagger"
-import { requireAuth } from "./middlewares/auth"
+import cors from "cors";
+import "dotenv/config";
+import express, { Router } from "express";
+import rateLimit from "express-rate-limit";
+import helmet from "helmet";
+import swaggerUi from "swagger-ui-express";
+import { DEFAULT_PORT, FRONTEND_ORIGINS, FRONTEND_URL, NODE_ENV, buildBackendUrl } from "./config/appConfig";
+import { info, success } from "./config/logger";
+import { createSwaggerSpec } from "./config/swagger";
+import { requireAuth } from "./middlewares/auth";
+import { errorHandler, notFoundHandler } from "./middlewares/errorHandler";
+import { initDataStore } from "./models/store";
+import { authRouter } from "./routes/auth";
+import { registerCollectionRoutes } from "./routes/collections";
+import { communicationRouter } from "./routes/communication";
+import { documentsRouter } from "./routes/documents";
+import { hospitalRouter } from "./routes/hospital";
+import { insuranceRouter } from "./routes/insurance";
+import { reportsRouter } from "./routes/reports";
 
 const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false })
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false })
@@ -28,7 +28,9 @@ export function createApp() {
     cors({
       origin(origin, callback) {
         if (!origin || FRONTEND_ORIGINS.includes(origin)) return callback(null, true)
-        callback(new Error("Not allowed by CORS"))
+        const error = new Error(`Origin tidak diizinkan oleh CORS: ${origin}`) as Error & { statusCode: number }
+        error.statusCode = 403
+        callback(error)
       },
       credentials: true,
     })
@@ -46,7 +48,6 @@ export function createApp() {
   apiRouter.use("/documents", documentsRouter)
 
   app.use("/api", apiRouter)
-  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec))
   app.get("/health", (req, res) => res.json({ status: "ok", timestamp: new Date().toISOString() }))
 
   app.use(notFoundHandler)
@@ -63,7 +64,10 @@ async function bootstrap() {
 
   const app = createApp()
 
-  const port = await listenWithFallback(app, DEFAULT_PORT)
+  const port = await listenOnPort(app, DEFAULT_PORT)
+  const swaggerSpec = createSwaggerSpec(port)
+  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec))
+
   info(`🚀 Server running on port ${port}`)
   info(`🎯 Environment: ${NODE_ENV}`)
   info(`🧭 Frontend URL: ${FRONTEND_URL}`)
@@ -71,20 +75,14 @@ async function bootstrap() {
   info(`📚 API docs: ${buildBackendUrl(port)}/api/docs`)
 }
 
-async function listenWithFallback(app: ReturnType<typeof express>, startPort: number): Promise<number> {
+async function listenOnPort(app: ReturnType<typeof express>, port: number): Promise<number> {
   return new Promise<number>((resolve, reject) => {
-    const server = app.listen(startPort, () => {
-      resolve(startPort)
+    const server = app.listen(port, () => {
+      resolve(port)
     })
 
     server.on("error", (error) => {
-      if ((error as NodeJS.ErrnoException).code === "EADDRINUSE") {
-        warn(`Port ${startPort} already in use. Trying port ${startPort + 1} (override with PORT env var).`)
-        server.close()
-        listenWithFallback(app, startPort + 1).then(resolve).catch(reject)
-      } else {
-        reject(error)
-      }
+      reject(error)
     })
   })
 }

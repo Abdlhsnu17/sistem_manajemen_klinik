@@ -1,60 +1,61 @@
 "use client"
 
-import React from "react"
+import React from "react";
 
-import { useState, useEffect, useCallback } from "react"
-import { useRouter } from "next/navigation"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import type { User } from "@/lib/auth-types";
 import {
-  Search,
-  Plus,
-  Edit,
-  Trash2,
-  Users,
-  UserCog,
-  Shield,
-  Stethoscope,
-  Bandage,
-  Activity,
-} from "lucide-react"
+    createUser,
+    deleteUser,
+    fetchUsers,
+    getCurrentUser,
+    hasAdminAccess,
+    RegisterPayload,
+    updateUser,
+} from "@/lib/auth-utils";
 import {
-  getCurrentUser,
-  fetchUsers,
-  createUser,
-  updateUser,
-  deleteUser,
-  RegisterPayload,
-} from "@/lib/auth-utils"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import type { User } from "@/lib/auth-types"
+    Activity,
+    Bandage,
+    Edit,
+    Plus,
+    Search,
+    Shield,
+    Stethoscope,
+    Trash2,
+    UserCog,
+    Users,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 
 const ROLES: { value: User["role"]; label: string }[] = [
   { value: "admin", label: "Administrator" },
@@ -101,7 +102,7 @@ export default function PenggunaPage() {
   }, [])
 
   useEffect(() => {
-    if (!currentUser || currentUser.role !== "admin") {
+    if (!hasAdminAccess(currentUser)) {
       router.push("/dashboard")
     }
   }, [router, currentUser])
@@ -204,13 +205,13 @@ export default function PenggunaPage() {
 
   const roleColors: Record<User["role"], string> = {
     admin: "bg-destructive text-destructive-foreground",
-    "admin-ruangan": "bg-violet-500 text-white",
+    "admin-ruangan": "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-300",
     dokter: "bg-primary text-primary-foreground",
-    perawat: "bg-emerald-500 text-white",
-    bidan: "bg-fuchsia-500 text-white",
+    perawat: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300",
+    bidan: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/50 dark:text-fuchsia-300",
     resepsionis: "bg-chart-2 text-foreground",
     apoteker: "bg-chart-4 text-foreground",
-    "analis-lab": "bg-cyan-500 text-white",
+    "analis-lab": "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300",
     pasien: "border border-border bg-transparent text-foreground",
   }
 

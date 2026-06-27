@@ -1,4 +1,5 @@
 export const USER_ROLES = [
+  "super-admin",
   "admin",
   "admin-ruangan",
   "dokter",

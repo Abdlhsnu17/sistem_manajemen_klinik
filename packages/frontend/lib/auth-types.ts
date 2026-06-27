@@ -4,6 +4,7 @@ export interface User {
   name: string
   email: string
   role:
+    | "super-admin"
     | "admin"
     | "admin-ruangan"
     | "dokter"

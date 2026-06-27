@@ -51,7 +51,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Ringkasan aktivitas dan indikator utama klinik.",
         href: "/dashboard",
         icon: LayoutDashboard,
-        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan", "resepsionis", "apoteker"],
+        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan", "resepsionis", "apoteker", "pasien"],
         toneClassName: "bg-primary/10 text-primary",
       },
       {
@@ -99,7 +99,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Atur profil, spesialisasi, dan jadwal dokter.",
         href: "/dokter",
         icon: Stethoscope,
-        roles: ["admin", "admin-ruangan"],
+        roles: ["admin", "admin-ruangan", "pasien"],
         toneClassName: "bg-accent/15 text-accent",
       },
       {
@@ -107,7 +107,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Kelola katalog layanan, durasi, dan tarif.",
         href: "/layanan",
         icon: ClipboardList,
-        roles: ["admin", "admin-ruangan"],
+        roles: ["admin", "admin-ruangan", "pasien"],
         toneClassName: "bg-primary/10 text-primary",
       },
       {
@@ -241,7 +241,7 @@ export function getAllowedModuleSections(role?: UserRole | null) {
   return moduleSections
     .map((section) => ({
       ...section,
-      items: section.items.filter((item) => item.roles.includes(role)),
+      items: role === "super-admin" ? section.items : section.items.filter((item) => item.roles.includes(role)),
     }))
     .filter((section) => section.items.length > 0)
 }

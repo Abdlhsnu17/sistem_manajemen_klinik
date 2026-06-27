@@ -5,6 +5,9 @@ export function notFoundHandler(req: Request, res: Response) {
 }
 
 export function errorHandler(err: Error, _req: Request, res: Response, _next: NextFunction) {
+  const statusCode = "statusCode" in err && typeof err.statusCode === "number" ? err.statusCode : 500
+  const message = statusCode === 500 ? "Internal server error" : err.message
+
   console.error("[errorHandler]", err)
-  res.status(500).json({ message: "Internal server error" })
+  res.status(statusCode).json({ message })
 }

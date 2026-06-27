@@ -1,13 +1,13 @@
-import { apiClient } from "./api-client"
-import type { FinancialSummary, MorbidityEntry, VisitCounts } from "./api-client"
+import type { FinancialSummary, MorbidityEntry, VisitCounts } from "./api-client";
+import { apiClient } from "./api-client";
 import type {
     Appointment,
     Bed,
     ClinicSetting,
-    DocumentCategory,
-    DocumentUpload,
     Doctor,
     DoctorVisitNote,
+    DocumentCategory,
+    DocumentUpload,
     InpatientAdmission,
     InsuranceBridgeMember,
     InsuranceProfile,
@@ -19,9 +19,9 @@ import type {
     PatientNotification,
     PaymentRecord,
     PharmacyRequest,
-    Service,
     SatisfactionSurvey,
-} from "./auth-types"
+    Service,
+} from "./auth-types";
 
 // Cache untuk mengurangi API calls (optional optimization)
 type CacheEntry<T> = {
@@ -100,10 +100,17 @@ const cache = new DataCache()
 export async function getPatients(): Promise<Patient[]> {
   const cached = cache.get("patients")
   if (cached) return cached
-  
-  const data = await apiClient.getPatients()
-  cache.set("patients", data)
-  return data
+
+  try {
+    const data = await apiClient.getPatients()
+    cache.set("patients", data)
+    return data
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("Anda tidak memiliki akses")) {
+      return []
+    }
+    throw error
+  }
 }
 
 export async function getPatient(id: string): Promise<Patient> {
@@ -217,10 +224,17 @@ export async function updateClinicSetting(id: string, payload: Partial<ClinicSet
 export async function getAppointments(): Promise<Appointment[]> {
   const cached = cache.get("appointments")
   if (cached) return cached
-  
-  const data = await apiClient.getAppointments()
-  cache.set("appointments", data)
-  return data
+
+  try {
+    const data = await apiClient.getAppointments()
+    cache.set("appointments", data)
+    return data
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("Anda tidak memiliki akses")) {
+      return []
+    }
+    throw error
+  }
 }
 
 export async function getAppointment(id: string): Promise<Appointment> {
@@ -438,9 +452,16 @@ export async function getMedicines(): Promise<Medicine[]> {
   const cached = cache.get("medicines")
   if (cached) return cached
   
-  const data = await apiClient.getMedicines()
-  cache.set("medicines", data)
-  return data
+  try {
+    const data = await apiClient.getMedicines()
+    cache.set("medicines", data)
+    return data
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("Anda tidak memiliki akses")) {
+      return []
+    }
+    throw error
+  }
 }
 
 export async function getMedicine(id: string): Promise<Medicine> {
