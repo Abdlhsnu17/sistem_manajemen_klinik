@@ -1,5 +1,5 @@
-import { buildApiBaseUrl } from "./api-base"
-import type { SafeUser, User } from "./auth-types"
+import { buildApiBaseUrl } from "./api-base";
+import type { SafeUser, User } from "./auth-types";
 
 const CURRENT_USER_KEY = "clinic_current_user"
 const API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
@@ -30,12 +30,16 @@ function sanitizeUser(user: User): SafeUser {
 }
 
 async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
-  const headers = {
+  const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(init.headers ?? {}),
+  };
+
+  if (init.body instanceof FormData) {
+    delete headers["Content-Type"];
   }
 
-  const body = shouldSerializeBody(init.body) ? JSON.stringify(init.body) : init.body
+  const body = shouldSerializeBody(init.body) ? JSON.stringify(init.body) : init.body;
 
   let response: Response
   try {
@@ -170,4 +174,22 @@ export async function deleteUser(id: string): Promise<void> {
   await request(`/users/${id}`, {
     method: "DELETE",
   })
+}
+
+export async function changeUserPassword(payload: {
+  currentPassword: string
+  newPassword: string
+}): Promise<{ message: string }> {
+  return request("/auth/change-password", {
+    method: "POST",
+    body: payload,
+  })
+}
+
+export async function updateUserAvatar(formData: FormData): Promise<SafeUser> {
+  const { user } = await request<{ user: User }>("/users/avatar", {
+    method: "POST",
+    body: formData,
+  })
+  return sanitizeUser(user)
 }

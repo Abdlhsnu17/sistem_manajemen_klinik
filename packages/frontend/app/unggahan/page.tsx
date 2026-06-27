@@ -57,11 +57,9 @@ export default function UnggahanPage() {
   const [filterCategory, setFilterCategory] = useState<DocumentCategory | typeof ALL_CATEGORY_FILTER_VALUE>(
     ALL_CATEGORY_FILTER_VALUE,
   )
-  const documentEndpoint =
-    filterCategory === ALL_CATEGORY_FILTER_VALUE ? "documents" : `documents?category=${filterCategory}`
   const { data: documents = [], loading, error, refetch: loadDocuments } = useClinicData<DocumentUpload>(
-    documentEndpoint,
-    filterCategory,
+    filterCategory === ALL_CATEGORY_FILTER_VALUE ? "documents" : `documents?category=${filterCategory}`,
+    filterCategory
   )
 
   const [title, setTitle] = useState("")

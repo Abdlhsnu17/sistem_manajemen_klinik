@@ -130,10 +130,6 @@ export type PaymentMethod =
   | "tunai"
   | "transfer-himbara"
   | "qris"
-  | "asuransi-swasta"
-  | "asuransi-bumn"
-  | "asuransi-syariah"
-  | "bpjs"
 
 export interface PaymentRecord {
   id: string

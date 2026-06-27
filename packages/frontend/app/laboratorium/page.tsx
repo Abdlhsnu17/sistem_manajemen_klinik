@@ -127,24 +127,21 @@ export default function LaboratoriumPage() {
     const notes = labNotes.trim() || undefined;
 
     try {
-      const createdResults: LabResult[] = []
-      for (const entry of entries) {
-        const newResult = await createLabResult({
+      const creationPromises = entries.map(entry => 
+        createLabResult({
           patientId: selectedPatientId,
           testName: entry.test,
           resultValue: entry.value,
           notes: notes,
           performedAt: timestamp,
         })
-        createdResults.push(newResult)
-      }
+      );
+      const createdResults = await Promise.all(creationPromises);
 
       await refetchLabResults();
       toast({
         title: "Hasil Laboratorium Tersimpan",
-        description: `${createdResults.length} hasil tes untuk pasien ${
-          selectedPatient?.name
-        } telah ditambahkan ke EMR.`,
+        description: `${createdResults.length} hasil tes untuk pasien ${selectedPatient?.name} telah ditambahkan ke EMR.`,
       })
       handleResetInputs()
     } catch (error) {

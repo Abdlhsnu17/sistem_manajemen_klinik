@@ -9,24 +9,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import type { ClinicSetting, User } from "@/lib/auth-types";
-import { getCurrentUser, hasAdminAccess, logout } from "@/lib/auth-utils";
+import type { ClinicSetting, SafeUser } from "@/lib/auth-types";
+import { changeUserPassword, getCurrentUser, hasAdminAccess, logout, updateUserAvatar } from "@/lib/auth-utils";
 import {
-    changeUserPassword,
     getClinicSettings,
-    updateClinicSetting,
-    updateUserAvatar,
+    updateClinicSetting
 } from "@/lib/clinic-utils";
 import {
     Building2,
-    CheckCircle2,
     Eye,
     EyeOff,
     KeyRound,
     Palette,
     RefreshCcw,
     Save,
-    User as UserIcon,
+    User as UserIcon
 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -65,7 +62,7 @@ export default function PengaturanPage() {
   const [settingsError, setSettingsError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSaved, setIsSaved] = useState(false)
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentUser, setCurrentUser] = useState<(SafeUser & { avatarUrl?: string }) | null>(null);
   const { theme, resolvedTheme, setTheme, isReady: isThemeReady } = useThemeMode()
   const { toast } = useToast();
 
@@ -88,7 +85,7 @@ export default function PengaturanPage() {
     if (!user) {
       router.push("/login");
     } else {
-      setCurrentUser(user);
+      setCurrentUser(user as SafeUser & { avatarUrl?: string });
     }
   }, [router]);
 
@@ -122,25 +119,26 @@ export default function PengaturanPage() {
   }, [currentUser])
 
   const handleSave = async () => {
-    if (!settingsId) {
-      alert("Pengaturan belum siap. Coba lagi sebentar.")
-      return
-    }
+    if (!settingsId) return;
 
     try {
       const updated = await updateClinicSetting(settingsId, settings)
       setSettings(toPayload(updated))
-      setIsSaved(true)
-      setTimeout(() => setIsSaved(false), 3000)
+      toast({
+        title: "Pengaturan Disimpan",
+        description: "Informasi profil klinik telah berhasil diperbarui.",
+      });
     } catch (error) {
-      const message = (error as Error)?.message || "Gagal menyimpan pengaturan klinik."
-      alert(message)
+      toast({
+        title: "Gagal Menyimpan",
+        description: error instanceof Error ? error.message : "Gagal menyimpan pengaturan klinik.",
+        variant: "destructive",
+      });
     }
   }
 
   const handleReset = async () => {
     if (!settingsId) return
-    if (!confirm("Apakah Anda yakin ingin mengembalikan ke pengaturan default?")) return
 
     try {
       const updated = await updateClinicSetting(settingsId, DEFAULT_SETTINGS)
@@ -148,8 +146,11 @@ export default function PengaturanPage() {
       setIsSaved(true)
       setTimeout(() => setIsSaved(false), 3000)
     } catch (error) {
-      const message = (error as Error)?.message || "Gagal mengembalikan pengaturan default."
-      alert(message)
+      toast({
+        title: "Gagal Reset",
+        description: error instanceof Error ? error.message : "Gagal mengembalikan pengaturan default.",
+        variant: "destructive",
+      });
     }
   }
 
@@ -180,9 +181,9 @@ export default function PengaturanPage() {
         const newUserState = { ...userFromStorage, ...updatedUser };
         // Perbarui state lokal dan localStorage
         localStorage.setItem('clinic_current_user', JSON.stringify(newUserState));
-        setCurrentUser(newUserState);
-        // Idealnya, state management yang lebih canggih akan menghindari reload.
-        // Untuk saat ini, reload memastikan sidebar dan komponen lain ikut terupdate.
+        setCurrentUser(newUserState as SafeUser & { avatarUrl?: string });
+        // State lokal dan localStorage telah diperbarui.
+        // Idealnya, komponen lain seperti sidebar akan ikut terupdate melalui global state management (e.g., Context API).
       }
 
       toast({ title: "Foto Profil Diperbarui", description: "Foto profil Anda berhasil diubah." });
@@ -192,7 +193,6 @@ export default function PengaturanPage() {
       toast({ title: "Gagal Mengubah Foto", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
     } finally {
       setIsUploadingAvatar(false);
-      window.location.reload(); // Reload untuk memastikan avatar di sidebar terupdate
     }
   };
 
@@ -214,7 +214,10 @@ export default function PengaturanPage() {
       setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
       
       // Logout setelah ganti password untuk keamanan
-      setTimeout(() => logout(() => router.push("/login")), 2000);
+      setTimeout(() => {
+        logout();
+        router.push("/login");
+      }, 2000);
     } catch (error) {
       setPasswordError(error instanceof Error ? error.message : "Password saat ini salah atau terjadi kesalahan lain.");
     } finally {
@@ -239,15 +242,6 @@ export default function PengaturanPage() {
         </Alert>
       )}
 
-      {isSaved && (
-        <Alert className="bg-chart-2/10 border-chart-2">
-          <CheckCircle2 className="h-4 w-4 text-chart-2" />
-          <AlertDescription className="text-chart-2">
-            Pengaturan berhasil disimpan
-          </AlertDescription>
-        </Alert>
-      )}
-
       <div className="grid gap-6">
         {/* User Profile */}
         <Card>
@@ -262,7 +256,7 @@ export default function PengaturanPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
               <div className="relative">
                 <Image
-                  src={avatarPreview || currentUser.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.name)}&background=random`}
+                  src={avatarPreview || currentUser?.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.name)}&background=random`}
                   alt="Foto Profil"
                   width={96}
                   height={96}
@@ -406,7 +400,13 @@ export default function PengaturanPage() {
                 <Save className="w-4 h-4 mr-2" />
                 Simpan Perubahan
               </Button>
-              <Button variant="outline" onClick={handleReset} disabled={isLoading || !settingsId}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  if (confirm("Apakah Anda yakin ingin mengembalikan ke pengaturan default?")) handleReset();
+                }}
+                disabled={isLoading || !settingsId}
+              >
                 <RefreshCcw className="w-4 h-4 mr-2" />
                 Reset ke Default
               </Button>

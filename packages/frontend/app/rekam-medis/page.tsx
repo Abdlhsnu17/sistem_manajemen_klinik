@@ -188,8 +188,6 @@ export default function RekamMedisPage() {
     { value: "tunai", label: "Tunai / Cash", description: "Bayar langsung di kasir" },
     { value: "transfer-himbara", label: "Transfer Bank/HIMBARA", description: "Bayar lewat transfer bank resmi" },
     { value: "qris", label: "QRIS Klinik", description: "Scan QRIS untuk e-wallet" },
-    { value: "asuransi-swasta", label: "Asuransi Swasta", description: "Klaim ke perusahaan asuransi" },
-    { value: "bpjs", label: "BPJS Kesehatan", description: "Verifikasi nomor peserta aktif" },
   ]
 
   const getRecordPricing = (record: MedicalRecord) => {
@@ -1343,13 +1341,13 @@ export default function RekamMedisPage() {
                 </p>
               </div>
               <div className="space-y-2">
-                <Label>Metode Pembayaran</Label>
+                <Label>Metode Pembayaran Langsung</Label>
                 <Select
                   value={selectedPaymentMethod}
                   onValueChange={(value) => setSelectedPaymentMethod(value as PaymentMethod)}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Pilih metode pembayaran" />
+                    <SelectValue placeholder="Pilih metode pembayaran langsung" />
                   </SelectTrigger>
                   <SelectContent>
                     {PAYMENT_METHOD_OPTIONS.map((option) => (

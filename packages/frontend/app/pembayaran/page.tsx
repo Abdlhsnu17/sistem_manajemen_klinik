@@ -27,9 +27,9 @@ import type {
     PaymentRecord,
 } from "@/lib/auth-types";
 import { addPayment, formatCurrency, formatDate } from "@/lib/clinic-utils";
-import { CreditCard, QrCode, Shield, ShieldCheck, Wallet } from "lucide-react";
+import { CreditCard, QrCode, Shield, Wallet } from "lucide-react";
 import type { ElementType } from "react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 type PaymentOption = {
   title: string
@@ -65,40 +65,6 @@ const paymentOptions: PaymentOption[] = [
     badge: "Digital",
     value: "qris",
   },
-  {
-    title: "Asuransi Kesehatan",
-    description:
-      "Perusahaan utama: Allianz, Prudential, Manulife, Astra Life, AXA, BRI Life, BNI Life, Sinarmas MSIG. OJK menjamin proses klaim.",
-    href: "https://www.ojk.go.id/id/kanal/perasuransian/Pages/Asuransi-Kesehatan.aspx",
-    icon: ShieldCheck,
-    badge: "Rekanan",
-    value: "asuransi-swasta",
-  },
-  {
-    title: "Asuransi Wajib (BUMN)",
-    description:
-      "Layanan wajib: PT ASABRI (persero), PT Jasa Raharja (persero), PT TASPEN (persero) untuk personel publik.",
-    href: "https://www.ojk.go.id/id/kanal/perasuransian/Pages/Asuransi-Kesehatan.aspx",
-    icon: Shield,
-    badge: "Publik",
-    value: "asuransi-bumn",
-  },
-  {
-    title: "Asuransi Syariah",
-    description: "Pilihan syariah seperti Allianz Life Syariah, Prudential Sharia, dan Zurich Syariah tersedia.",
-    href: "https://www.ojk.go.id/id/kanal/perasuransian/Pages/Asuransi-Kesehatan.aspx",
-    icon: ShieldCheck,
-    badge: "Syariah",
-    value: "asuransi-syariah",
-  },
-  {
-    title: "BPJS Kesehatan",
-    description: "Pembayaran dikonfirmasi dengan nomor peserta BPJS aktif, proses klaim via portal resmi.",
-    href: "https://www.bpjs-kesehatan.go.id",
-    icon: Shield,
-    badge: "Publik",
-    value: "bpjs",
-  },
 ]
 
 const paymentMethodLabels = paymentOptions.reduce<Record<PaymentMethod, string>>((acc, option) => {
@@ -128,7 +94,7 @@ export default function PembayaranPage() {
     loading: summariesLoading, 
     error: summariesError, 
     refetch: refetchSummaries 
-  } = useClinicData<PaymentSummary>("reports/payment-summaries")
+  } = useClinicData<PaymentSummary>("payment-summaries")
   
   const { 
     data: paymentRecords = [], 
@@ -143,25 +109,29 @@ export default function PembayaranPage() {
   const [paymentNotes, setPaymentNotes] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const paymentSummaryMap = new Map(paymentSummaries.map((summary) => [summary.id, summary]))
-  const paidRecordIds = new Set(paymentRecords.map((payment) => payment.medicalRecordId))
-  const outstandingSummaries = paymentSummaries.filter((summary) => !paidRecordIds.has(summary.id))
+  const { outstandingSummaries, paidEntries, totalOutstanding, totalPaid, recentPaidEntries } = useMemo(() => {
+    const paymentSummaryMap = new Map(paymentSummaries.map((summary) => [summary.id, summary]));
+    const paidRecordIds = new Set(paymentRecords.map((payment) => payment.medicalRecordId));
+    
+    const outstanding = paymentSummaries.filter((summary) => !paidRecordIds.has(summary.id));
+    
+    const paid = paymentRecords
+      .map((payment) => {
+        const summary = paymentSummaryMap.get(payment.medicalRecordId);
+        if (!summary) return null;
+        return { ...summary, payment };
+      })
+      .filter((entry): entry is PaymentSummary & { payment: PaymentRecord } => entry !== null);
+      
+    const outstandingTotal = outstanding.reduce((sum, entry) => sum + entry.total, 0);
+    const paidTotal = paid.reduce((sum, entry) => sum + entry.payment.amount, 0);
+    
+    const recentPaid = [...paid]
+      .sort((a, b) => new Date(b.payment.paidAt).getTime() - new Date(a.payment.paidAt).getTime())
+      .slice(0, 5);
 
-  const paidEntries = paymentRecords
-    .map((payment) => {
-      const summary = paymentSummaryMap.get(payment.medicalRecordId)
-      if (!summary) return null
-      return { ...summary, payment }
-    })
-    .filter(
-      (entry): entry is PaymentSummary & { payment: PaymentRecord } => entry !== null
-    )
-
-  const totalOutstanding = outstandingSummaries.reduce((sum, entry) => sum + entry.total, 0)
-  const totalPaid = paidEntries.reduce((sum, entry) => sum + entry.payment.amount, 0)
-  const recentPaidEntries = [...paidEntries]
-    .sort((a, b) => new Date(b.payment.paidAt).getTime() - new Date(a.payment.paidAt).getTime())
-    .slice(0, 5)
+    return { outstandingSummaries: outstanding, paidEntries: paid, totalOutstanding: outstandingTotal, totalPaid: paidTotal, recentPaidEntries: recentPaid };
+  }, [paymentSummaries, paymentRecords]);
 
   const openPaymentDialog = (summary: PaymentSummary) => {
     setSelectedSummary(summary)
@@ -232,7 +202,7 @@ export default function PembayaranPage() {
         <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Administrasi</p>
         <h1 className="text-3xl font-bold text-foreground">Pencatatan Pembayaran</h1>
         <p className="text-sm text-muted-foreground">
-          Catat pembayaran untuk tagihan yang belum lunas dan lihat riwayat transaksi yang sudah tercatat dalam sistem.
+          Catat pembayaran langsung seperti tunai, transfer, atau QRIS. BPJS dan asuransi swasta dikelola di modul Asuransi.
         </p>
       </div>
 
@@ -338,7 +308,7 @@ export default function PembayaranPage() {
             Riwayat Pembayaran
           </CardTitle>
           <CardDescription>
-            Daftar pembayaran yang telah dicatat lewat sistem.
+            Daftar pembayaran langsung yang telah dicatat lewat sistem.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -389,7 +359,7 @@ export default function PembayaranPage() {
           <DialogHeader>
             <DialogTitle>Catat Pembayaran</DialogTitle>
             <DialogDescription>
-              Catat pembayaran untuk <span className="font-semibold text-foreground">{selectedSummary?.patientName}</span>.
+              Catat pembayaran langsung untuk <span className="font-semibold text-foreground">{selectedSummary?.patientName}</span>.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-2">
@@ -397,7 +367,7 @@ export default function PembayaranPage() {
               Total tagihan: <span className="font-semibold text-foreground">{formatCurrency(selectedSummary?.total ?? 0)}</span>
             </p>
             <div className="space-y-1">
-              <Label htmlFor="payment-method">Metode Pembayaran</Label>
+              <Label htmlFor="payment-method">Metode Pembayaran Langsung</Label>
               <Select
                 value={selectedMethod}
                 onValueChange={(value) => setSelectedMethod(value as PaymentMethod)}
@@ -418,7 +388,7 @@ export default function PembayaranPage() {
               <Label htmlFor="payment-notes">Catatan (opsional)</Label>
               <Textarea
                 id="payment-notes"
-                placeholder="Contoh: Nomor kwitansi atau bukti transfer"
+                placeholder="Contoh: Nomor kwitansi, referensi transfer, atau bukti QRIS"
                 value={paymentNotes}
                 onChange={(event) => setPaymentNotes(event.target.value)}
               />

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState } from "react";
 
 /**
  * Custom Hook untuk load data dari API dengan error handling
@@ -9,6 +9,7 @@ import { useState, useEffect } from "react"
  * 
  * Supported collections:
  * - "patients"
+ * - "users"
  * - "doctors"
  * - "services"
  * - "appointments"
@@ -21,52 +22,55 @@ import { useState, useEffect } from "react"
  */
 
 import type {
-  Patient,
-  Doctor,
-  Service,
-  Appointment,
-  MedicalRecord,
-  Medicine,
-  MedicalEquipment,
-  PaymentRecord,
-  PaymentSummary,
-  LabResult,
-  DocumentCategory,
-  DocumentUpload,
-  PharmacyRequest,
-  InsuranceProfile,
-  InsuranceBridgeMember,
-  Bed,
-  InpatientAdmission,
-  DoctorVisitNote,
-  PatientNotification,
-  SatisfactionSurvey,
-} from "@/lib/auth-types"
+    Appointment,
+    Bed,
+    Doctor,
+    DoctorVisitNote,
+    DocumentCategory,
+    DocumentUpload,
+    InpatientAdmission,
+    InsuranceBridgeMember,
+    InsuranceProfile,
+    LabResult,
+    MedicalEquipment,
+    MedicalRecord,
+    Medicine,
+    Patient,
+    PatientNotification,
+    PaymentRecord,
+    PaymentSummary,
+    PharmacyRequest,
+    SatisfactionSurvey,
+    Service,
+    User,
+} from "@/lib/auth-types";
+import { fetchUsers } from "@/lib/auth-utils";
 import {
-  getPatients,
-  getDoctors,
-  getServices,
-  getAppointments,
-  getTodayAppointments,
-  getMedicalRecords,
-  getMedicines,
-  getMedicalEquipments,
-  getLabResults,
-  getDocuments,
-  getPayments,
-  getPaymentSummaries,
-  getPharmacyRequests,
-  getInsuranceProfiles,
-  getInsuranceBridgeMembers,
-  getBeds,
-  getAdmissions,
-  getVisitNotes,
-  getPatientNotifications,
-  getSatisfactionSurveys,
-} from "@/lib/clinic-utils"
+    getAdmissions,
+    getAppointments,
+    getBeds,
+    getDoctors,
+    getDocuments,
+    getInsuranceBridgeMembers,
+    getInsuranceProfiles,
+    getLabResults,
+    getMedicalEquipments,
+    getMedicalRecords,
+    getMedicines,
+    getPatientNotifications,
+    getPatients,
+    getPayments,
+    getPaymentSummaries,
+    getPharmacyRequests,
+    getSatisfactionSurveys,
+    getServices,
+    getTodayAppointments,
+    getVisitNotes,
+} from "@/lib/clinic-utils";
 
 type CollectionType = 
   | "patients"
+  | "users"
   | "doctors"
   | "services"
   | "appointments"
@@ -90,6 +94,7 @@ type CollectionType =
 
 type DataType =
   | Patient
+  | User
   | Doctor
   | Service
   | Appointment
@@ -139,6 +144,7 @@ export function useClinicData<T extends DataType>(
 
     const fetchers: Record<Exclude<CollectionType, `documents?category=${DocumentCategory}`>, () => Promise<T[]>> = {
       patients: getPatients as () => Promise<T[]>,
+      users: fetchUsers as any,
       doctors: getDoctors as () => Promise<T[]>,
       services: getServices as () => Promise<T[]>,
       appointments: getAppointments as () => Promise<T[]>,
@@ -176,53 +182,3 @@ export function useClinicData<T extends DataType>(
     } catch (err) {
       setError(err instanceof Error ? err : new Error(String(err)))
     } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    fetchData()
-  }, [collection, refreshKey])
-
-  const refetch = async () => {
-    await fetchData()
-  }
-
-  return { data, loading, error, refetch }
-}
-
-/**
- * Loading component untuk menampilkan state loading
- */
-export function DataLoading({ message = "Memuat data..." }: { message?: string }) {
-  return (
-    <div className="flex items-center justify-center p-8">
-      <div className="text-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
-        <p className="text-muted-foreground">{message}</p>
-      </div>
-    </div>
-  )
-}
-
-/**
- * Error component untuk menampilkan error
- */
-export function DataError({ error, onRetry }: { error: Error; onRetry: () => void }) {
-  return (
-    <div className="p-8 bg-red-50 border border-red-200 rounded-lg text-center">
-      <p className="text-red-800 mb-4">
-        Server tidak dapat menghubungi database. Pastikan MySQL running.
-      </p>
-      <p className="text-sm text-red-600 mb-4 font-mono">
-        {error.message}
-      </p>
-      <button
-        onClick={onRetry}
-        className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
-      >
-        Coba Lagi
-      </button>
-    </div>
-  )
-}

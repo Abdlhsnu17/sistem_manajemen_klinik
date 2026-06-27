@@ -83,6 +83,14 @@ export default function AsuransiPage() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Penjamin</p>
+        <h1 className="text-3xl font-bold text-foreground">Asuransi dan BPJS</h1>
+        <p className="text-sm text-muted-foreground">
+          Kelola BPJS Kesehatan dan asuransi swasta di sini. Pembayaran tunai, transfer, dan QRIS tetap dicatat di modul Pembayaran.
+        </p>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>
           <CardHeader>
