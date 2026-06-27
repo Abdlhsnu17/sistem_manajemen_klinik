@@ -291,7 +291,7 @@ export default function LaboratoriumPage() {
           </div>
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" onClick={handleSaveResults}>
-              Simpan hasil ke Rekam Medis
+              Simpan hasil ke Ruang Pemeriksaan
             </Button>
             <Button variant="outline" onClick={handleResetInputs}>
               Reset input
@@ -303,7 +303,7 @@ export default function LaboratoriumPage() {
           <div className="rounded-2xl border border-border bg-transparent p-4 space-y-2">
             <p className="text-sm font-medium text-foreground">Ringkasan penyimpanan</p>
             <p className="text-xs text-muted-foreground">
-              Data hasil laboratorium akan otomatis muncul di halaman Rekam Medis. Simpan dan buka halaman Rekam Medis untuk meninjau riwayat pasien.
+              Data hasil laboratorium akan otomatis muncul di Ruang Pemeriksaan. Simpan dan buka Ruang Pemeriksaan untuk meninjau riwayat pasien.
             </p>
             {selectedPatient && (
               <p className="text-xs text-muted-foreground">
@@ -376,10 +376,10 @@ export default function LaboratoriumPage() {
         <CardHeader className="space-y-1">
           <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Integrasi EMR</p>
           <CardTitle className="text-xl font-semibold text-foreground">
-            Hasil laboratorium langsung ke rekam medis pasien
+            Hasil laboratorium langsung ke pemeriksaan pasien
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Setelah disimpan, dokter atau staf medis dapat meninjau hasil ini di halaman Rekam Medis. Gunakan tombol di bawah untuk menuju pasien atau rekam medis terkait.
+            Setelah disimpan, dokter atau staf medis dapat meninjau hasil ini di Ruang Pemeriksaan. Gunakan tombol di bawah untuk menuju pasien atau hasil pemeriksaan terkait.
           </p>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
@@ -392,7 +392,7 @@ export default function LaboratoriumPage() {
             className="gap-2"
             onClick={() => router.push("/rekam-medis")}
           >
-            Lihat rekam medis
+            Lihat Ruang Pemeriksaan
           </Button>
         </CardContent>
       </Card>

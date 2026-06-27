@@ -605,7 +605,7 @@ export default function PasienPage() {
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <h4 className="font-medium flex items-center gap-2">
                     <CalendarClock className="w-4 h-4" />
-                    Jadwal & Antrian ({patientAppointments.length})
+                    Pendaftaran & Antrian ({patientAppointments.length})
                   </h4>
                   <Button
                     type="button"

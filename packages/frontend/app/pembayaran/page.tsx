@@ -232,7 +232,7 @@ export default function PembayaranPage() {
               {paymentSummaries.length === 0 ? (
                 <>
                   Belum ada rekam medis selesai yang dapat dihitung. Tambahkan tindakan di{" "}
-                  <span className="font-semibold text-foreground">Rekam Medis</span> sebelum memilih metode pembayaran.
+                  <span className="font-semibold text-foreground">Ruang Pemeriksaan</span> sebelum memilih metode pembayaran.
                 </>
               ) : (
                 "Semua tagihan telah dicatat dan tidak ada saldo tertunggak."

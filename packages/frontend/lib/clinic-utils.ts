@@ -703,8 +703,11 @@ export async function deleteAdmission(id: string): Promise<boolean> {
   return success
 }
 
-export async function dischargeAdmission(admissionId: string): Promise<{ admission: InpatientAdmission; bed?: Bed | null }> {
-  const result = await apiClient.dischargeAdmission(admissionId)
+export async function dischargeAdmission(
+  admissionId: string,
+  disposition: "discharged" | "referred" | "deceased" = "discharged"
+): Promise<{ admission: InpatientAdmission; bed?: Bed | null }> {
+  const result = await apiClient.dischargeAdmission(admissionId, disposition)
   cache.clear("inpatientAdmissions")
   cache.clear("beds")
   return result

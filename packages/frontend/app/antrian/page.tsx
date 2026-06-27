@@ -275,9 +275,9 @@ export default function AntrianPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Jadwal & Antrian</h1>
+          <h1 className="text-2xl font-bold text-foreground">Pendaftaran & Antrian</h1>
           <p className="text-muted-foreground text-sm">
-            Kelola pendaftaran dan antrian pasien
+            Daftarkan kunjungan pasien, pilih layanan, dan pantau alur pemeriksaan
           </p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={handleDialogOpenChange}>
@@ -295,7 +295,7 @@ export default function AntrianPage() {
               <DialogDescription>
                 {editingAppointment
                   ? "Perbarui detail pasien dan layanan yang dijadwalkan."
-                  : "Daftarkan pasien untuk kunjungan ke klinik"}
+                  : "Pilih pasien, dokter, dan layanan sebagai dasar pemeriksaan"}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-5">

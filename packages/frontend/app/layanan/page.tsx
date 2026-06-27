@@ -200,9 +200,9 @@ export default function LayananPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Layanan Klinik</h1>
+          <h1 className="text-2xl font-bold text-foreground">Katalog Layanan</h1>
           <p className="text-muted-foreground text-sm">
-            Kelola layanan dan tarif klinik
+            Master layanan, tarif, durasi, dan kategori yang dipilih saat pendaftaran
           </p>
         </div>
         {canManageServices && (

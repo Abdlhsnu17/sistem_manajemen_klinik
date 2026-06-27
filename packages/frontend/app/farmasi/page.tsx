@@ -1,41 +1,43 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import type { Medicine, PharmacyRequest } from "@/lib/auth-types";
 import {
-  getMedicines,
-  getPharmacyRequests,
-  updatePharmacyRequest,
-  deletePharmacyRequest,
-} from "@/lib/clinic-utils"
-import type { Medicine, PharmacyRequest } from "@/lib/auth-types"
-import { Loader2, Check, Package } from "lucide-react"
+    deletePharmacyRequest,
+    getMedicines,
+    getPharmacyRequests,
+    updateMedicine,
+    updatePharmacyRequest,
+} from "@/lib/clinic-utils";
+import { Loader2, Package, RotateCw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
-const pharmacyStatusOptions: { value: PharmacyRequest["status"]; label: string }[] = [
-  { value: "pending", label: "Menunggu verifikasi" },
-  { value: "verified", label: "Terverifikasi" },
-  { value: "dispensed", label: "Telah diberikan" },
+const pharmacyStatusOptions: { value: PharmacyRequest['status']; label: string }[] = [
+  { value: "requested", label: "Diminta" },
+  { value: "processing", label: "Diproses" },
+  { value: "fulfilled", label: "Selesai Diberikan" },
+  { value: "cancelled", label: "Dibatalkan" },
 ]
 
 const createEmptyEditForm = (): Partial<
   Pick<PharmacyRequest, "doctorName" | "status" | "verificationNotes" | "dispensingNotes">
 > => ({
   doctorName: "",
-  status: "pending",
+  status: "requested",
   verificationNotes: "",
   dispensingNotes: "",
 })
@@ -66,10 +68,10 @@ export default function FarmasiPage() {
   }, [])
 
   const summary = useMemo(() => {
-    const pending = requests.filter((request) => request.status === "pending").length
-    const verified = requests.filter((request) => request.status === "verified").length
-    const dispensed = requests.filter((request) => request.status === "dispensed").length
-    return { pending, verified, dispensed }
+    const requested = requests.filter((request) => request.status === "requested").length
+    const processing = requests.filter((request) => request.status === "processing").length
+    const fulfilled = requests.filter((request) => request.status === "fulfilled").length
+    return { requested, processing, fulfilled }
   }, [requests])
 
   const nearExpiry = useMemo(() => {
@@ -79,15 +81,33 @@ export default function FarmasiPage() {
 
   const handleUpdateStatus = async (request: PharmacyRequest, status: PharmacyRequest["status"]) => {
     setActionLoading(request.id)
-    const notes =
-      status === "verified"
-        ? "Verifikasi aturan pakai dan etiket"
-        : "Obat diserahkan ke pasien"
     try {
+      // Logika untuk mengurangi stok saat resep telah diberikan (fulfilled)
+      if (status === 'fulfilled' && request.status !== 'fulfilled') {
+        const currentMedicines = await getMedicines();
+        
+        const requestItems = request.items ?? request.prescription ?? []
+        const updatePromises = requestItems.map(async (item) => {
+          const medicine = currentMedicines.find(m => m.id === item.medicineId);
+          if (!medicine) {
+            console.warn(`Medicine with ID ${item.medicineId} not found for stock update.`);
+            return;
+          }
+          
+          const remainingStock = Math.max(0, medicine.stock - item.quantity);
+          const nextStatus = remainingStock === 0 ? "Habis" : (remainingStock <= medicine.minStock ? "Stok Rendah" : "Tersedia");
+
+          return updateMedicine(medicine.id, {
+            stock: remainingStock,
+            status: nextStatus,
+          });
+        });
+
+        await Promise.all(updatePromises);
+      }
+
       const updated = await updatePharmacyRequest(request.id, {
         status,
-        verificationNotes: status === "verified" ? notes : undefined,
-        dispensingNotes: status === "dispensed" ? notes : undefined,
       })
       setRequests((prev) =>
         prev.map((entry) => (entry.id === updated.id ? updated : entry))
@@ -151,28 +171,28 @@ export default function FarmasiPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">E-Resep Menunggu</CardTitle>
+            <CardTitle className="text-sm">Resep Diminta</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{summary.pending}</div>
-            <p className="text-sm text-muted-foreground">Menunggu verifikasi</p>
+            <div className="text-3xl font-bold">{summary.requested}</div>
+            <p className="text-sm text-muted-foreground">Menunggu diproses</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Terverifikasi</CardTitle>
+            <CardTitle className="text-sm">Sedang Diproses</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{summary.verified}</div>
+            <div className="text-3xl font-bold">{summary.processing}</div>
             <p className="text-sm text-muted-foreground">Siap diserahkan</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Telah Diberikan</CardTitle>
+            <CardTitle className="text-sm">Selesai Diberikan</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{summary.dispensed}</div>
+            <div className="text-3xl font-bold">{summary.fulfilled}</div>
             <p className="text-sm text-muted-foreground">Catatan sudah lengkap</p>
           </CardContent>
         </Card>
@@ -180,7 +200,7 @@ export default function FarmasiPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Daftar E-Resep</CardTitle>
+          <CardTitle>Daftar Permintaan Farmasi</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -208,36 +228,39 @@ export default function FarmasiPage() {
                       <TableCell>{request.doctorName || "Belum ditentukan"}</TableCell>
                       <TableCell>
                         <Badge
+                          variant={"outline"}
                           className={
-                            request.status === "pending"
+                            request.status === "requested"
                               ? "bg-yellow-500/10 text-yellow-700"
-                              : request.status === "verified"
+                              : request.status === "processing"
                                 ? "bg-sky-500/10 text-sky-700"
-                                : "bg-emerald-500/10 text-emerald-700"
+                                : request.status === "fulfilled"
+                                  ? "bg-emerald-500/10 text-emerald-700"
+                                  : "bg-red-500/10 text-red-700"
                           }
                         >
-                          {request.status}
+                          {pharmacyStatusOptions.find(opt => opt.value === request.status)?.label ?? request.status}
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        {request.prescription.map((rx) => rx.medicineName).join(", ")}
+                        {(request.items ?? request.prescription ?? []).map((rx) => rx.medicineName).join(", ")}
                       </TableCell>
                       <TableCell className="text-right space-y-2">
                         <div className="flex items-center justify-end gap-2">
                           <Button
                             size="sm"
                             variant="outline"
-                            disabled={request.status !== "pending" || actionLoading === request.id}
-                            onClick={() => void handleUpdateStatus(request, "verified")}
+                            disabled={request.status !== "requested" || actionLoading === request.id}
+                            onClick={() => void handleUpdateStatus(request, "processing")}
                           >
-                            <Check className="mr-1 h-4 w-4" />
-                            Verifikasi
+                            <RotateCw className="mr-1 h-4 w-4" />
+                            Proses
                           </Button>
                           <Button
                             size="sm"
                             variant="secondary"
-                            disabled={request.status !== "verified" || actionLoading === request.id}
-                            onClick={() => void handleUpdateStatus(request, "dispensed")}
+                            disabled={request.status !== "processing" || actionLoading === request.id}
+                            onClick={() => void handleUpdateStatus(request, "fulfilled")}
                           >
                             <Package className="mr-1 h-4 w-4" />
                             Serahkan
@@ -291,7 +314,7 @@ export default function FarmasiPage() {
               <div className="space-y-1">
                 <Label>Status Permintaan</Label>
                 <Select
-                  value={editForm.status ?? "pending"}
+                  value={editForm.status ?? "requested"}
                   onValueChange={(value) =>
                     setEditForm((prev) => ({ ...prev, status: value as PharmacyRequest["status"] }))
                   }

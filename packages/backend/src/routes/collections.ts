@@ -45,8 +45,8 @@ function createCollectionRouter<K extends CollectionName>(collection: K) {
 
   router.get("/", requireRead, (req, res) => CollectionController.list(req, res, collection))
   router.get("/:id", requireRead, (req, res) => CollectionController.getOne(req, res, collection))
-  router.post("/", requireWrite, createValidation, (req, res) => CollectionController.create(req, res, collection))
-  router.put("/:id", requireWrite, updateValidation, (req, res) => CollectionController.update(req, res, collection))
+  router.post("/", requireWrite, createValidation, (req, res, next) => CollectionController.create(req, res, collection, next))
+  router.put("/:id", requireWrite, updateValidation, (req, res, next) => CollectionController.update(req, res, collection, next))
   router.delete("/:id", requireWrite, (req, res) => CollectionController.remove(req, res, collection))
 
   return router

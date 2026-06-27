@@ -477,10 +477,12 @@ class ApiClient {
   }
 
   async dischargeAdmission(
-    id: string
+    id: string,
+    disposition: "discharged" | "referred" | "deceased" = "discharged"
   ): Promise<{ admission: InpatientAdmission; bed?: Bed | null }> {
     return this.request(`/hospital/admissions/${id}/discharge`, {
       method: "PUT",
+      body: { disposition },
     })
   }
 

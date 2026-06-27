@@ -1,8 +1,8 @@
-import { Router } from "express"
-import { body } from "express-validator"
-import { HospitalService } from "../services/hospitalService"
-import { requireNonEmptyBody, validate } from "../middlewares/validate"
-import { requireRole } from "../middlewares/auth"
+import { Router } from "express";
+import { body } from "express-validator";
+import { requireRole } from "../middlewares/auth";
+import { requireNonEmptyBody, validate } from "../middlewares/validate";
+import { HospitalService } from "../services/hospitalService";
 
 export const hospitalRouter = Router()
 const requireHospitalAccess = requireRole("admin", "admin-ruangan", "perawat")
@@ -86,7 +86,10 @@ hospitalRouter.post(
   requireHospitalAccess,
   validate([
     body("patientId").isString().trim().notEmpty(),
-    body("bedId").isString().trim().notEmpty(),
+    body("bedId")
+      .optional({ values: "falsy" })
+      .isString()
+      .trim(),
   ]),
   async (req, res, next) => {
     try {
@@ -143,7 +146,10 @@ hospitalRouter.put("/admissions/:id", requireHospitalAccess, requireNonEmptyBody
  */
 hospitalRouter.put("/admissions/:id/discharge", requireHospitalAccess, async (req, res, next) => {
   try {
-    const result = await HospitalService.dischargeAdmission(req.params.id)
+    const disposition = ["discharged", "referred", "deceased"].includes(req.body?.disposition)
+      ? req.body.disposition
+      : "discharged"
+    const result = await HospitalService.dischargeAdmission(req.params.id, disposition)
     if (!result) {
       return res.status(404).json({ message: "Data rawat inap tidak ditemukan" })
     }
@@ -169,16 +175,13 @@ hospitalRouter.put("/admissions/:id/discharge", requireHospitalAccess, async (re
  *       400: { description: ID tidak diberikan }
  *       404: { description: Tidak ditemukan }
  */
-hospitalRouter.delete("/admissions/:id?", requireHospitalAccess, async (req, res, next) => {
+hospitalRouter.delete("/admissions/:id", requireHospitalAccess, async (req, res, next) => {
   try {
-    const admissionId =
-      typeof req.params.id === "string" && req.params.id.trim() !== "" ? req.params.id : undefined
-
-    if (!admissionId) {
+    if (!req.params.id) {
       return res.status(400).json({ message: "ID rawat inap tidak diberikan" })
     }
 
-    const success = await HospitalService.deleteAdmission(admissionId)
+    const success = await HospitalService.deleteAdmission(req.params.id)
     if (!success) {
       return res.status(404).json({ message: "Data rawat inap tidak ditemukan" })
     }
@@ -222,8 +225,8 @@ hospitalRouter.post(
   requireHospitalAccess,
   validate([
     body("admissionId").isString().trim().notEmpty(),
-    body("doctorId").isString().trim().notEmpty(),
-    body("note").isString().trim().notEmpty(),
+    body("doctorName").isString().trim().notEmpty(),
+    body("doctorName").isString().trim().notEmpty(),
   ]),
   async (req, res, next) => {
     try {

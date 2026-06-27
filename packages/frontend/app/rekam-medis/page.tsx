@@ -32,9 +32,11 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import type {
     Appointment,
+    ClinicalDecision,
     EquipmentUsage,
     LabResult,
     MedicalEquipment,
@@ -48,6 +50,7 @@ import type {
 } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import {
+    createAdmission,
     calculateAge,
     createMedicalRecord,
     deleteMedicalRecord,
@@ -74,8 +77,17 @@ import {
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+const clinicalDecisionLabels: Record<ClinicalDecision, string> = {
+  "prescription": "Pulang + Resep",
+  "referral": "Rujukan",
+  "observation": "Observasi",
+  "inpatient-required": "Perlu Rawat Inap",
+  "outpatient-discharge": "Pulang Tanpa Resep",
+}
+
 export default function RekamMedisPage() {
   const router = useRouter()
+  const { toast } = useToast()
   const { data: records = [], loading: recordsLoading, error: recordsError, refetch: refetchRecords } = useClinicData<MedicalRecord>("medical-records");
   const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients");
   const { data: appointments = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments");
@@ -110,6 +122,9 @@ export default function RekamMedisPage() {
   })
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
   const [selectedEquipments, setSelectedEquipments] = useState<EquipmentUsage[]>([])
+  const [clinicalDecision, setClinicalDecision] = useState<ClinicalDecision>("prescription")
+  const [referralDestination, setReferralDestination] = useState("")
+  const [observationNotes, setObservationNotes] = useState("")
   const currentUser = getCurrentUser()
 
   const loadData = useCallback(async () => {
@@ -176,8 +191,17 @@ export default function RekamMedisPage() {
 
   const isRecordPaid = (recordId: string) => payments.some((payment) => payment.medicalRecordId === recordId)
 
+  const getAppointmentServiceLabel = (appointment?: Appointment | null) => {
+    if (!appointment) return "-"
+    if (appointment.serviceNames?.length) return appointment.serviceNames.join(", ")
+    return appointment.serviceName || "-"
+  }
+
   const viewingRecordPricing = viewingRecord ? getRecordPricing(viewingRecord) : null
   const viewingRecordPaid = viewingRecord ? isRecordPaid(viewingRecord.id) : false
+  const viewingAppointment = viewingRecord
+    ? appointments.find((appointment) => appointment.id === viewingRecord.appointmentId)
+    : null
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -190,27 +214,6 @@ export default function RekamMedisPage() {
     if (!appointmentId || !patientId || !doctorId || !doctorName) return
 
     try {
-      if (!isEditMode) {
-        await Promise.all(
-          prescriptions.map(async (rx) => {
-            const medicine = medicines.find((m) => m.id === rx.medicineId)
-            if (!medicine) return
-            const remainingStock = Math.max(0, medicine.stock - rx.quantity)
-            const nextStatus =
-              remainingStock === 0
-                ? "Habis"
-                : remainingStock <= medicine.minStock
-                  ? "Stok Rendah"
-                  : "Tersedia"
-            await updateMedicine(medicine.id, {
-              stock: remainingStock,
-              status: nextStatus,
-              updatedAt: new Date().toISOString(),
-            })
-          })
-        )
-      }
-
       const recordPayload: Omit<MedicalRecord, "id" | "createdAt"> = {
         patientId,
         appointmentId,
@@ -223,19 +226,46 @@ export default function RekamMedisPage() {
         prescription: prescriptions,
         equipmentsUsed: selectedEquipments,
         vitalSigns: vitalSigns,
+        clinicalDecision,
+        referralDestination: clinicalDecision === "referral" ? referralDestination : undefined,
+        observationNotes: clinicalDecision === "observation" ? observationNotes : undefined,
         notes: formData.notes,
       }
 
+      let savedRecord: MedicalRecord;
       if (isEditMode && editingRecord) {
-        await updateMedicalRecord(editingRecord.id, recordPayload)
+        savedRecord = await updateMedicalRecord(editingRecord.id, recordPayload)
       } else {
-        await createMedicalRecord(recordPayload)
+        savedRecord = await createMedicalRecord(recordPayload)
+      }
+
+      let shouldOpenInpatientAdmission = false
+
+      // Jika dokter memutuskan rawat inap, buat entri di modul rawat inap
+      if (clinicalDecision === "inpatient-required" && savedRecord) {
+        await createAdmission({
+          patientId: patientId,
+          patientName: selectedAppointment?.patientName ?? getPatientById(patientId)?.name ?? 'N/A',
+          medicalRecordId: savedRecord.id,
+          attendingDoctorId: doctorId,
+          attendingDoctorName: doctorName,
+          admittedAt: new Date().toISOString(),
+          status: 'pending',
+        });
+        toast({
+          title: "Rekomendasi Rawat Inap Dibuat",
+          description: `Pasien ${selectedAppointment?.patientName ?? getPatientById(patientId)?.name ?? 'N/A'} telah ditambahkan ke antrian rawat inap.`,
+        });
+        shouldOpenInpatientAdmission = true
       }
 
       resetForm()
       await loadData()
+      if (shouldOpenInpatientAdmission) {
+        router.push("/rawat-inap?tab=penerimaan")
+      }
     } catch (error) {
-      console.error("Gagal menyimpan rekam medis", error)
+      console.error("Gagal menyimpan hasil pemeriksaan", error)
     }
   }
 
@@ -258,6 +288,9 @@ export default function RekamMedisPage() {
     setPrescriptions([])
     setSelectedEquipments([])
     setSelectedAppointment(null)
+    setClinicalDecision("prescription")
+    setReferralDestination("")
+    setObservationNotes("")
     setIsDialogOpen(false)
     setIsEditMode(false)
     setEditingRecord(null)
@@ -316,6 +349,9 @@ export default function RekamMedisPage() {
     setSelectedEquipments(
       record.equipmentsUsed ? record.equipmentsUsed.map((eq) => ({ ...eq })) : []
     )
+    setClinicalDecision(record.clinicalDecision ?? "prescription")
+    setReferralDestination(record.referralDestination ?? "")
+    setObservationNotes(record.observationNotes ?? "")
     setIsDialogOpen(true)
   }
 
@@ -335,7 +371,7 @@ export default function RekamMedisPage() {
       }
       await loadData()
     } catch (error) {
-      console.error("Gagal menghapus rekam medis", error)
+      console.error("Gagal menghapus hasil pemeriksaan", error)
     } finally {
       setIsDeleteDialogOpen(false)
       setDeletingRecord(null)
@@ -434,27 +470,27 @@ export default function RekamMedisPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Rekam Medis</h1>
+          <h1 className="text-2xl font-bold text-foreground">Ruang Pemeriksaan</h1>
           <p className="text-muted-foreground text-sm">
-            Kelola catatan rekam medis pasien
+            Catat hasil pemeriksaan dan tentukan tindak lanjut pasien
           </p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button onClick={() => resetForm()}>
               <Plus className="w-4 h-4 mr-2" />
-              Buat Rekam Medis
+              Buat Pemeriksaan
             </Button>
           </DialogTrigger>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {isEditMode ? "Perbarui Rekam Medis" : "Buat Rekam Medis Baru"}
+              {isEditMode ? "Perbarui Hasil Pemeriksaan" : "Buat Hasil Pemeriksaan Baru"}
             </DialogTitle>
             <DialogDescription>
               {isEditMode
-                ? "Sesuaikan detail rekam medis yang sudah tersimpan"
-                : "Pilih kunjungan yang sudah selesai untuk membuat rekam medis"}
+                ? "Sesuaikan detail pemeriksaan yang sudah tersimpan"
+                : "Pilih kunjungan yang sudah selesai untuk membuat hasil pemeriksaan"}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -507,6 +543,9 @@ export default function RekamMedisPage() {
                         new Date().toISOString()
                     )}
                   </p>
+                  <p className="text-xs text-muted-foreground">
+                    Layanan: {getAppointmentServiceLabel(selectedAppointment)}
+                  </p>
                 </div>
               )}
 
@@ -524,6 +563,9 @@ export default function RekamMedisPage() {
                       <p className="text-sm font-medium">{selectedAppointment.patientName}</p>
                       <p className="text-xs text-muted-foreground">
                         Dokter: {selectedAppointment.doctorName} | {formatDate(selectedAppointment.date)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Layanan: {getAppointmentServiceLabel(selectedAppointment)}
                       </p>
                     </div>
 
@@ -577,6 +619,60 @@ export default function RekamMedisPage() {
                         placeholder="Catatan lainnya (opsional)"
                       />
                     </div>
+
+                    <div className="mt-4 space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="clinical-decision" className="font-medium text-primary">
+                          Keputusan Dokter
+                        </Label>
+                        <Select
+                          value={clinicalDecision}
+                          onValueChange={(value) => setClinicalDecision(value as ClinicalDecision)}
+                        >
+                          <SelectTrigger id="clinical-decision">
+                            <SelectValue placeholder="Pilih keputusan dokter" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="prescription">Pulang + Resep</SelectItem>
+                            <SelectItem value="referral">Rujukan</SelectItem>
+                            <SelectItem value="observation">Observasi</SelectItem>
+                            <SelectItem value="inpatient-required">Perlu Rawat Inap</SelectItem>
+                            <SelectItem value="outpatient-discharge">Pulang Tanpa Resep</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {clinicalDecision === "referral" && (
+                        <div className="space-y-2">
+                          <Label htmlFor="referral-destination">Tujuan Rujukan</Label>
+                          <Input
+                            id="referral-destination"
+                            value={referralDestination}
+                            onChange={(event) => setReferralDestination(event.target.value)}
+                            placeholder="Contoh: RS rujukan / poli spesialis"
+                          />
+                        </div>
+                      )}
+
+                      {clinicalDecision === "observation" && (
+                        <div className="space-y-2">
+                          <Label htmlFor="observation-notes">Catatan Observasi</Label>
+                          <Textarea
+                            id="observation-notes"
+                            value={observationNotes}
+                            onChange={(event) => setObservationNotes(event.target.value)}
+                            placeholder="Rencana monitoring, durasi observasi, atau instruksi lanjutan"
+                          />
+                        </div>
+                      )}
+
+                      {clinicalDecision === "inpatient-required" && (
+                        <p className="text-xs text-muted-foreground">
+                          Pasien akan otomatis masuk ke daftar tunggu Rawat Inap setelah hasil pemeriksaan disimpan.
+                        </p>
+                      )}
+                    </div>
+
                     {selectedPatientLabResults.length > 0 && (
                       <div className="rounded-2xl border border-primary/40 bg-primary/5 p-4 space-y-3">
                         <div className="flex items-center justify-between">
@@ -602,7 +698,7 @@ export default function RekamMedisPage() {
                           ))}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          Nilai laboratorium secara otomatis ditarik dari modul Laboratorium sehingga dokter dapat merujuk hasil sebelum menyimpan rekam medis.
+                          Nilai laboratorium secara otomatis ditarik dari modul Laboratorium sehingga dokter dapat merujuk hasil sebelum menyimpan pemeriksaan.
                         </p>
                       </div>
                     )}
@@ -862,10 +958,11 @@ export default function RekamMedisPage() {
                   disabled={
                     !(selectedAppointment || editingRecord) ||
                     !formData.diagnosis ||
-                    !formData.symptoms
+                    !formData.symptoms ||
+                    (clinicalDecision === "referral" && !referralDestination.trim())
                   }
                 >
-                  Simpan Rekam Medis
+                  Simpan Pemeriksaan
                 </Button>
               </DialogFooter>
             </form>
@@ -878,7 +975,7 @@ export default function RekamMedisPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Rekam Medis
+              Total Pemeriksaan
             </CardTitle>
             <FileText className="w-4 h-4 text-primary" />
           </CardHeader>
@@ -930,15 +1027,15 @@ export default function RekamMedisPage() {
         <CardHeader>
           <div className="flex flex-col md:flex-row md:items-center gap-4">
             <div className="flex-1">
-              <CardTitle className="text-base">Daftar Rekam Medis</CardTitle>
+              <CardTitle className="text-base">Daftar Hasil Pemeriksaan</CardTitle>
               <CardDescription>
-                Cari berdasarkan nama pasien, No. RM, atau diagnosis
+                Cari berdasarkan nama pasien, No. RM, diagnosis, atau keputusan dokter
               </CardDescription>
             </div>
             <div className="relative w-full md:w-72">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
-                placeholder="Cari rekam medis..."
+                placeholder="Cari hasil pemeriksaan..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-9"
@@ -955,6 +1052,7 @@ export default function RekamMedisPage() {
                   <TableHead>Pasien</TableHead>
                   <TableHead className="hidden md:table-cell">Dokter</TableHead>
                   <TableHead className="hidden lg:table-cell">Diagnosis</TableHead>
+                  <TableHead className="hidden lg:table-cell">Keputusan</TableHead>
                   <TableHead className="hidden md:table-cell">Resep</TableHead>
                   <TableHead className="hidden lg:table-cell">Alat</TableHead>
                   <TableHead className="text-right">Aksi</TableHead>
@@ -963,10 +1061,10 @@ export default function RekamMedisPage() {
               <TableBody>
                 {filteredRecords.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                       {searchTerm
-                        ? "Tidak ada rekam medis yang sesuai dengan pencarian"
-                        : "Belum ada data rekam medis"}
+                        ? "Tidak ada hasil pemeriksaan yang sesuai dengan pencarian"
+                        : "Belum ada data pemeriksaan"}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -990,6 +1088,13 @@ export default function RekamMedisPage() {
                           </TableCell>
                           <TableCell className="hidden lg:table-cell">
                             <p className="line-clamp-1">{record.diagnosis}</p>
+                          </TableCell>
+                          <TableCell className="hidden lg:table-cell">
+                            <Badge variant="secondary">
+                              {record.clinicalDecision
+                                ? clinicalDecisionLabels[record.clinicalDecision]
+                                : "-"}
+                            </Badge>
                           </TableCell>
                           <TableCell className="hidden md:table-cell">
                             {record.prescription && record.prescription.length > 0 ? (
@@ -1045,9 +1150,9 @@ export default function RekamMedisPage() {
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Hapus Rekam Medis</DialogTitle>
+            <DialogTitle>Hapus Hasil Pemeriksaan</DialogTitle>
             <DialogDescription>
-              Apakah Anda yakin ingin menghapus rekam medis untuk pasien{" "}
+              Apakah Anda yakin ingin menghapus hasil pemeriksaan untuk pasien{" "}
               <span className="font-semibold text-foreground">{getPatientById(deletingRecord?.patientId ?? "")?.name}</span> pada tanggal {formatDate(deletingRecord?.date ?? "")}? Tindakan ini tidak dapat dibatalkan.
             </DialogDescription>
           </DialogHeader>
@@ -1064,8 +1169,8 @@ export default function RekamMedisPage() {
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Detail Rekam Medis</DialogTitle>
-            <DialogDescription>Informasi lengkap rekam medis pasien</DialogDescription>
+            <DialogTitle>Detail Pemeriksaan</DialogTitle>
+            <DialogDescription>Informasi lengkap hasil pemeriksaan pasien</DialogDescription>
           </DialogHeader>
           {viewingRecord && (
             <div className="space-y-6">
@@ -1089,12 +1194,35 @@ export default function RekamMedisPage() {
                           <p className="font-medium">{formatDate(viewingRecord.date)}</p>
                         </div>
                         <div>
+                          <p className="text-sm text-muted-foreground">Layanan</p>
+                          <p className="font-medium">{getAppointmentServiceLabel(viewingAppointment)}</p>
+                        </div>
+                        <div>
                           <p className="text-sm text-muted-foreground">Usia</p>
                           <p className="font-medium">
                             {patient ? calculateAge(patient.birthDate) : "-"} tahun
                           </p>
                         </div>
                       </div>
+                    </div>
+
+                    <div className="rounded-lg border border-primary/40 bg-primary/5 p-4">
+                      <p className="text-sm text-muted-foreground">Keputusan Dokter</p>
+                      <p className="font-medium">
+                        {viewingRecord.clinicalDecision
+                          ? clinicalDecisionLabels[viewingRecord.clinicalDecision]
+                          : "-"}
+                      </p>
+                      {viewingRecord.referralDestination && (
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Tujuan rujukan: {viewingRecord.referralDestination}
+                        </p>
+                      )}
+                      {viewingRecord.observationNotes && (
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Observasi: {viewingRecord.observationNotes}
+                        </p>
+                      )}
                     </div>
 
                     {/* Vital Signs */}

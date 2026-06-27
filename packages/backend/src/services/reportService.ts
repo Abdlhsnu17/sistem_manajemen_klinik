@@ -1,5 +1,5 @@
-import { CollectionService } from "./collectionService"
-import type { Doctor, Service } from "../types"
+import type { Appointment, MedicalRecord, Medicine, Patient, Service } from "../types";
+import { CollectionService } from "./collectionService";
 
 type VisitCounts = {
   daily: number
@@ -18,6 +18,20 @@ type FinancialSummary = {
   byDoctor: { doctorId: string; doctorName: string; revenue: number }[]
   byService: { serviceId: string; serviceName: string; revenue: number }[]
   byMethod: { method: string; revenue: number }[]
+}
+
+type PaymentSummary = {
+  id: string
+  patientId: string
+  patientName: string
+  serviceName: string
+  category: string
+  date: string
+  treatment: string
+  medicines: string[]
+  serviceCost: number
+  medicineCost: number
+  total: number
 }
 
 export class ReportService {
@@ -76,40 +90,47 @@ export class ReportService {
 
     const totalRevenue = payments.reduce((sum, payment) => sum + payment.amount, 0)
 
+    // Gunakan Map untuk pencarian yang lebih efisien dan kode yang lebih bersih
+    const recordMap = new Map(records.map(r => [r.appointmentId, r]))
+    const paymentMap = new Map(payments.map(p => [p.medicalRecordId, p]))
+
     const byDoctor = doctors.map((doctor) => {
       const doctorAppointments = appointments.filter((appt) => appt.doctorId === doctor.id)
       const revenue = doctorAppointments.reduce((sum, appt) => {
-        const record = records.find((r) => r.appointmentId === appt.id)
-        const payment = record ? payments.find((p) => p.medicalRecordId === record.id) : null
+        const record = recordMap.get(appt.id)
+        const payment = record ? paymentMap.get(record.id) : undefined
         return sum + (payment?.amount ?? 0)
       }, 0)
       return { doctorId: doctor.id, doctorName: doctor.name, revenue }
     })
 
     const serviceRevenueMap: Record<string, number> = {}
-    appointments.forEach((appointment) => {
-      const record = records.find((r) => r.appointmentId === appointment.id)
-      const payment = record ? payments.find((p) => p.medicalRecordId === record.id) : null
-      const share = payment ? payment.amount / (appointment.serviceIds.length || 1) : 0
-      appointment.serviceIds.forEach((serviceId) => {
-        serviceRevenueMap[serviceId] = (serviceRevenueMap[serviceId] ?? 0) + share
-      })
+    payments.forEach((payment) => {
+      const record = records.find(r => r.id === payment.medicalRecordId)
+      const appointment = record ? appointments.find(a => a.id === record.appointmentId) : undefined
+      const serviceIds = appointment?.serviceIds ?? []
+      if (serviceIds.length > 0) {
+        const share = payment.amount / serviceIds.length
+        serviceIds.forEach((serviceId) => {
+          serviceRevenueMap[serviceId] = (serviceRevenueMap[serviceId] ?? 0) + share
+        })
+      }
     })
 
-    const byService = services.map((service) => {
-      const revenue = serviceRevenueMap[service.id] ?? 0
-      return { serviceId: service.id, serviceName: service.name, revenue }
-    })
+    const byService = services
+      .map((service) => ({
+        serviceId: service.id,
+        serviceName: service.name,
+        revenue: serviceRevenueMap[service.id] ?? 0,
+      }))
+      .filter(item => item.revenue > 0)
 
     const methodMap: Record<string, number> = {}
     payments.forEach((payment) => {
       methodMap[payment.method] = (methodMap[payment.method] ?? 0) + payment.amount
     })
 
-    const byMethod = Object.entries(methodMap).map(([method, revenue]) => ({
-      method,
-      revenue,
-    }))
+    const byMethod = Object.entries(methodMap).map(([method, revenue]) => ({ method, revenue }))
 
     return {
       totalRevenue,
@@ -117,5 +138,56 @@ export class ReportService {
       byService,
       byMethod,
     }
+  }
+
+  static async getPaymentSummaries(): Promise<PaymentSummary[]> {
+    const records = await CollectionService.list("medicalRecords") as MedicalRecord[]
+    const appointments = await CollectionService.list("appointments") as Appointment[]
+    const services = await CollectionService.list("services") as Service[]
+    const medicines = await CollectionService.list("medicines") as Medicine[]
+    const patients = await CollectionService.list("patients") as Patient[]
+
+    const appointmentMap = new Map(appointments.map(a => [a.id, a]))
+    const serviceMap = new Map(services.map(s => [s.id, s]))
+    const medicineMap = new Map(medicines.map(m => [m.id, m]))
+    const patientMap = new Map(patients.map(p => [p.id, p]))
+
+    const summaries: PaymentSummary[] = []
+
+    for (const record of records) {
+      const patient = patientMap.get(record.patientId)
+      if (!patient) continue
+
+      const appointment = appointmentMap.get(record.appointmentId)
+      const serviceIds = appointment?.serviceIds?.length ? appointment.serviceIds : (appointment?.serviceId ? [appointment.serviceId] : [])
+      
+      const serviceCost = serviceIds.reduce((sum, id) => {
+        const service = serviceMap.get(id)
+        return sum + (service?.price ?? 0)
+      }, 0)
+      
+      const medicineCost = (record.prescription ?? []).reduce((sum, rx) => {
+        const medicine = medicineMap.get(rx.medicineId)
+        return sum + ((medicine?.price ?? 0) * (rx.quantity ?? 0))
+      }, 0)
+
+      const primaryService = serviceMap.get(serviceIds[0])
+
+      summaries.push({
+        id: record.id,
+        patientId: record.patientId,
+        patientName: patient.name,
+        serviceName: primaryService?.name ?? appointment?.serviceName ?? 'Layanan',
+        category: primaryService?.category ?? 'Umum',
+        date: record.date,
+        treatment: record.treatment,
+        medicines: (record.prescription ?? []).map(rx => rx.medicineName),
+        serviceCost,
+        medicineCost,
+        total: serviceCost + medicineCost,
+      })
+    }
+
+    return summaries
   }
 }

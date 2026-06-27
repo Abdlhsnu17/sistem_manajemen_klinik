@@ -1,56 +1,51 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import type {
-  Appointment,
-  Bed,
-  DoctorVisitNote,
-  InpatientAdmission,
-  MedicalRecord,
-  Patient,
-} from "@/lib/auth-types"
+    Bed,
+    DoctorVisitNote,
+    InpatientAdmission,
+    Patient
+} from "@/lib/auth-types";
 import {
-  createAdmission,
-  createVisitNote,
-  deleteAdmission,
-  deleteVisitNote,
-  dischargeAdmission,
-  updateAdmission,
-  updateBed,
-  updateVisitNote,
-} from "@/lib/clinic-utils"
-import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+    createAdmission,
+    createVisitNote,
+    deleteAdmission,
+    deleteVisitNote,
+    dischargeAdmission,
+    updateAdmission,
+    updateVisitNote
+} from "@/lib/clinic-utils";
+import { FileText } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-type PatientSelectionOption = {
-  patientId: string
-  patientName: string
-  recordId?: string
-  admissionDate?: string
-  diagnosis?: string
-  attendingDoctorName?: string
-  attendingDoctorId?: string
-  patientNoRM?: string
-  patientAgeLabel?: string | null
+const rawatInapTabs = ["kamar", "penerimaan", "perawatan", "penyelesaian", "riwayat"] as const
+type RawatInapTab = (typeof rawatInapTabs)[number]
+
+const getInitialRawatInapTab = (): RawatInapTab => {
+  if (typeof window === "undefined") return "kamar"
+  const tab = new URLSearchParams(window.location.search).get("tab")
+  return rawatInapTabs.includes(tab as RawatInapTab) ? (tab as RawatInapTab) : "kamar"
 }
 
 const statusLabels: Record<InpatientAdmission["status"], string> = {
   ongoing: "Ranap (sedang dirawat)",
   discharged: "Pulang dalam keadaan sehat",
   pending: "Menunggu keputusan dokter",
+  referred: "Dirujuk",
+  deceased: "Meninggal",
 }
 
-const statusOptions: { value: InpatientAdmission["status"]; label: string }[] = [
-  { value: "ongoing", label: "Ranap (memerlukan rawat inap)" },
-  { value: "discharged", label: "Pulang normal setelah berobat" },
-  { value: "pending", label: "Menunggu keputusan dokter" },
-]
+const terminalAdmissionStatuses: InpatientAdmission["status"][] = ["discharged", "referred", "deceased"]
 
 type AdmissionFormState = Partial<InpatientAdmission> & { patientNoRM?: string }
 
@@ -62,7 +57,7 @@ const initialAdmissionForm: AdmissionFormState = {
   attendingDoctorName: "",
   attendingDoctorId: "",
   notes: "",
-  status: "ongoing",
+  status: "pending",
   patientNoRM: "",
 }
 
@@ -70,9 +65,7 @@ const initialVisitForm: Partial<DoctorVisitNote> = {
   admissionId: "",
   doctorName: "",
   note: "",
-}
-
-const formatAdmissionDate = (date?: string) => date?.split("T")[0]
+};
 
 const calculateAgeYears = (birthDate?: string) => {
   if (!birthDate) return null
@@ -92,137 +85,61 @@ export default function RawatInapPage() {
   const { data: beds = [], loading: bedsLoading, error: bedsError, refetch: refetchBeds } = useClinicData<Bed>("beds")
   const { data: admissions = [], loading: admissionsLoading, error: admissionsError, refetch: refetchAdmissions } = useClinicData<InpatientAdmission>("inpatient-admissions")
   const { data: notes = [], loading: notesLoading, error: notesError, refetch: refetchNotes } = useClinicData<DoctorVisitNote>("doctor-visit-notes")
-  const { data: medicalRecords = [], loading: medicalRecordsLoading, error: medicalRecordsError, refetch: refetchMedicalRecords } = useClinicData<MedicalRecord>("medical-records")
   const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
-  const { data: appointments = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments")
 
   const [dischargingAdmissionId, setDischargingAdmissionId] = useState<string | null>(null)
   const [admissionForm, setAdmissionForm] = useState<AdmissionFormState>(initialAdmissionForm)
   const [visitForm, setVisitForm] = useState<Partial<DoctorVisitNote>>(initialVisitForm)
   const [editingAdmissionId, setEditingAdmissionId] = useState<string | null>(null)
   const [editingVisitNoteId, setEditingVisitNoteId] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<RawatInapTab>(getInitialRawatInapTab)
+
+  useEffect(() => {
+    setActiveTab(getInitialRawatInapTab())
+  }, [])
+
+  const handleTabChange = (value: string) => {
+    if (!rawatInapTabs.includes(value as RawatInapTab)) return
+    const nextTab = value as RawatInapTab
+    setActiveTab(nextTab)
+    const nextUrl = new URL(window.location.href)
+    nextUrl.searchParams.set("tab", nextTab)
+    window.history.replaceState(null, "", `${nextUrl.pathname}${nextUrl.search}`)
+  }
 
   const patientMap = useMemo(() => new Map(patients.map((patient) => [patient.id, patient])), [patients])
   const admissionMap = useMemo(
     () => new Map(admissions.map((admission) => [admission.id, admission])),
     [admissions]
   )
+  
+  const pendingAdmissions = useMemo(() => admissions.filter(a => a.status === 'pending'), [admissions]);
+  const ongoingAdmissions = useMemo(() => admissions.filter(a => a.status === "ongoing"), [admissions]);
+  const completedAdmissions = useMemo(
+    () => admissions.filter(a => terminalAdmissionStatuses.includes(a.status)),
+    [admissions]
+  );
+  const availableBedCount = useMemo(() => beds.filter((bed) => bed.status === "available").length, [beds])
+  const occupiedBedCount = useMemo(() => beds.filter((bed) => bed.status === "occupied").length, [beds])
 
   const refresh = async () => {
     await Promise.all([
       refetchBeds(),
       refetchAdmissions(),
       refetchNotes(),
-      refetchMedicalRecords(),
       refetchPatients(),
-      refetchAppointments(),
     ])
   }
 
-
-  const latestMedicalRecordByPatient = useMemo(() => {
-    const map = new Map<string, MedicalRecord>()
-    medicalRecords.forEach((record) => {
-      const existing = map.get(record.patientId)
-      if (!existing || record.date > existing.date) {
-        map.set(record.patientId, record)
-      }
-    })
-    return map
-  }, [medicalRecords])
-
-  const firstAppointmentByPatient = useMemo(() => {
-    const map = new Map<string, Appointment>()
-    const getTimestamp = (appointment: Appointment) => {
-      const base = appointment.createdAt || appointment.date
-      return new Date(base).getTime()
-    }
-
-    appointments.forEach((appointment) => {
-      const existing = map.get(appointment.patientId)
-      if (!existing || getTimestamp(appointment) < getTimestamp(existing)) {
-        map.set(appointment.patientId, appointment)
-      }
-    })
-
-    return map
-  }, [appointments])
-
-  const latestVisitDoctorByPatient = useMemo(() => {
-    const map = new Map<string, DoctorVisitNote>()
-    const getTime = (note: DoctorVisitNote) => {
-      const timestamp = note.date || note.updatedAt
-      return new Date(timestamp).getTime()
-    }
-
-    notes.forEach((note) => {
-      const admission = admissionMap.get(note.admissionId)
-      if (!admission) return
-      const existing = map.get(admission.patientId)
-      if (!existing || getTime(note) > getTime(existing)) {
-        map.set(admission.patientId, note)
-      }
-    })
-
-    return map
-  }, [notes, admissionMap])
-
-  const patientSelection = useMemo<PatientSelectionOption[]>(() => {
-    const options: PatientSelectionOption[] = Array.from(latestMedicalRecordByPatient.values()).map((record) => {
-      const patient = patientMap.get(record.patientId)
-      const visitNote = latestVisitDoctorByPatient.get(record.patientId)
-      const appointment = firstAppointmentByPatient.get(record.patientId)
-      return {
-        patientId: record.patientId,
-        patientName: patient?.name ?? "Pasien",
-        recordId: record.id,
-        admissionDate: record.date,
-        diagnosis: record.diagnosis,
-        attendingDoctorName:
-          visitNote?.doctorName ?? record.doctorName ?? appointment?.doctorName,
-        attendingDoctorId:
-          visitNote?.doctorId ?? record.doctorId ?? appointment?.doctorId,
-        patientNoRM: patient?.noRM,
-        patientAgeLabel: formatPatientAge(patient?.birthDate),
-      }
-    })
-
-    patientMap.forEach((patient) => {
-      if (!latestMedicalRecordByPatient.has(patient.id)) {
-        const visitNote = latestVisitDoctorByPatient.get(patient.id)
-        const appointment = firstAppointmentByPatient.get(patient.id)
-        options.push({
-          patientId: patient.id,
-          patientName: patient.name,
-          attendingDoctorName: visitNote?.doctorName ?? appointment?.doctorName,
-          attendingDoctorId: visitNote?.doctorId ?? appointment?.doctorId,
-          patientNoRM: patient.noRM,
-          patientAgeLabel: formatPatientAge(patient.birthDate),
-        })
-      }
-    })
-
-    return options
-  }, [latestMedicalRecordByPatient, latestVisitDoctorByPatient, patientMap, firstAppointmentByPatient])
-
-  const filteredPatientSelection = patientSelection
-
-  const applyPatientSelection = (option?: PatientSelectionOption) => {
-    if (!option) return
-    setAdmissionForm((prev) => ({
-      ...prev,
-      patientId: option.patientId,
-      patientName: option.patientName,
-      medicalRecordId: option.recordId ?? prev.medicalRecordId,
-      patientNoRM: option.patientNoRM ?? prev.patientNoRM,
-      attendingDoctorName: option.attendingDoctorName ?? prev.attendingDoctorName,
-      attendingDoctorId: option.attendingDoctorId ?? prev.attendingDoctorId,
-    }))
-  }
-
-  const handlePatientSelect = (patientId: string) => {
-    const selection = patientSelection.find((option) => option.patientId === patientId)
-    applyPatientSelection(selection)
+  const handleSelectPending = (admission: InpatientAdmission) => {
+    setEditingAdmissionId(admission.id);
+    setAdmissionForm({
+      ...admission,
+      status: 'ongoing', // Default to ongoing when admitting
+      patientNoRM: patientMap.get(admission.patientId)?.noRM,
+    });
+    // Scroll to the form for better UX
+    document.getElementById('admission-form')?.scrollIntoView({ behavior: 'smooth' });
   }
 
   const resetAdmissionForm = () => {
@@ -235,35 +152,30 @@ export default function RawatInapPage() {
     setEditingVisitNoteId(null)
   }
 
-  const handleAssignBed = async () => {
-    const status = admissionForm.status ?? "ongoing"
-    const requiresBed = status === "ongoing"
-    const bed = requiresBed ? beds.find((item) => item.id === admissionForm.bedId) : undefined
-
-    if (requiresBed && !bed) return
-
-    if (!editingAdmissionId && requiresBed && bed) {
-      await updateBed(bed.id, {
-        status: "occupied",
-        assignedPatientId: admissionForm.patientId,
-      })
+  const handleSaveAdmission = async () => {
+    if (!editingAdmissionId) {
+      // Creating new admissions should be done from Ruang Pemeriksaan by recommending inpatient care.
+      // This form is now primarily for processing pending admissions.
+      // For now, we can keep the creation logic for admin flexibility, but clarify its purpose.
+      if (!admissionForm.patientId) {
+        window.alert("Pilih pasien terlebih dahulu.");
+        return;
+      }
+      await createAdmission(admissionForm);
+      resetAdmissionForm();
+      await refresh();
+      return;
     }
+
+    const bed = beds.find((item) => item.id === admissionForm.bedId);
 
     const { patientNoRM: _, ...restForm } = admissionForm
     const payload: Partial<InpatientAdmission> = {
       ...restForm,
       bedId: bed?.id ?? "",
       bedNumber: bed?.bedNumber ?? "",
-      ward: bed?.ward ?? admissionForm.ward ?? "",
-      status,
-      admittedAt: admissionForm.admittedAt ?? new Date().toISOString(),
-    }
-
-    if (editingAdmissionId) {
-      await updateAdmission(editingAdmissionId, payload)
-    } else {
-      await createAdmission(payload)
-    }
+    };
+    await updateAdmission(editingAdmissionId, payload);
     resetAdmissionForm()
     await refresh()
   }
@@ -356,10 +268,22 @@ export default function RawatInapPage() {
     }
   }
 
-  const handleDischarge = async (admissionId: string) => {
+  const handleDischarge = async (
+    admissionId: string,
+    disposition: "discharged" | "referred" | "deceased" = "discharged"
+  ) => {
+    const message =
+      disposition === "deceased"
+        ? "Tandai pasien rawat inap ini sebagai meninggal?"
+        : disposition === "referred"
+          ? "Tandai pasien rawat inap ini sebagai dirujuk?"
+          : "Pulangkan pasien rawat inap ini?"
+
+    if (!window.confirm(message)) return
+
     setDischargingAdmissionId(admissionId)
     try {
-      await dischargeAdmission(admissionId)
+      await dischargeAdmission(admissionId, disposition)
       await refresh()
     } catch (error) {
       console.error("Gagal memulangkan pasien rawat inap", error)
@@ -368,17 +292,15 @@ export default function RawatInapPage() {
     }
   }
 
-  const isLoading = bedsLoading || admissionsLoading || notesLoading || medicalRecordsLoading || patientsLoading || appointmentsLoading
-  const combinedError = bedsError || admissionsError || notesError || medicalRecordsError || patientsError || appointmentsError
+  const isLoading = bedsLoading || admissionsLoading || notesLoading || patientsLoading
+  const combinedError = bedsError || admissionsError || notesError || patientsError
 
   const handleRetry = useCallback(() => {
     if (bedsError) refetchBeds()
     if (admissionsError) refetchAdmissions()
     if (notesError) refetchNotes()
-    if (medicalRecordsError) refetchMedicalRecords()
     if (patientsError) refetchPatients()
-    if (appointmentsError) refetchAppointments()
-  }, [bedsError, refetchBeds, admissionsError, refetchAdmissions, notesError, refetchNotes, medicalRecordsError, refetchMedicalRecords, patientsError, refetchPatients, appointmentsError, refetchAppointments])
+  }, [bedsError, refetchBeds, admissionsError, refetchAdmissions, notesError, refetchNotes, patientsError, refetchPatients])
 
   if (isLoading) {
     return <DataLoading message="Memuat data rawat inap..." />
@@ -388,6 +310,51 @@ export default function RawatInapPage() {
 
   return (
     <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Bed Tersedia</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold">{availableBedCount}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Bed Terisi</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold">{occupiedBedCount}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Menunggu Admisi</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold">{pendingAdmissions.length}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Sedang Dirawat</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold">{ongoingAdmissions.length}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-5">
+          <TabsTrigger value="kamar">Kamar</TabsTrigger>
+          <TabsTrigger value="penerimaan">Penerimaan</TabsTrigger>
+          <TabsTrigger value="perawatan">Perawatan</TabsTrigger>
+          <TabsTrigger value="penyelesaian">Penyelesaian</TabsTrigger>
+          <TabsTrigger value="riwayat">Riwayat</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="kamar" className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>Status Bed & Kamar</CardTitle>
@@ -431,107 +398,70 @@ export default function RawatInapPage() {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
 
-      <Card>
+        <TabsContent value="penerimaan" className="space-y-6">
+      <Card id="admission-form">
         <CardHeader>
-          <CardTitle>Form Registrasi Rawat Inap</CardTitle>
+          <CardTitle>{editingAdmissionId ? "Form Penerimaan/Update Rawat Inap" : "Form Registrasi Manual"}</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            {editingAdmissionId
+              ? `Proses penerimaan untuk pasien ${admissionForm.patientName || ''}. Pilih bed untuk melanjutkan.`
+              : "Gunakan form ini untuk registrasi manual. Idealnya, pasien masuk dari daftar 'Menunggu Penerimaan'."}
+          </p>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <Label>Nama Pasien </Label>
-              <Select value={admissionForm.patientId ?? ""} onValueChange={(value) => handlePatientSelect(value)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Pilih pasien dari rekam medis" />
-                </SelectTrigger>
-                <SelectContent>
-                  {filteredPatientSelection.length === 0 ? (
-                    <SelectItem value="_no_match_" disabled>
-                      Tidak ada pasien yang cocok
-                    </SelectItem>
-                  ) : (
-                    filteredPatientSelection.map((option) => {
-                      return (
-                        <SelectItem key={`${option.patientId}-${option.recordId ?? "base"}`} value={option.patientId}>
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-semibold text-sm text-foreground">{option.patientName}</span>
-                              {option.patientAgeLabel && (
-                                <span className="text-xs text-muted-foreground">Umur {option.patientAgeLabel}</span>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                              {option.patientNoRM && <span>No. RM {option.patientNoRM}</span>}
-                              {option.diagnosis && <span>Diagnosis: {option.diagnosis}</span>}
-                            </div>
-                            {(option.attendingDoctorName || option.admissionDate) && (
-                              <div className="text-xs text-muted-foreground flex flex-wrap gap-2">
-                                {option.attendingDoctorName && <span>Dokter PJ: {option.attendingDoctorName}</span>}
-                                {option.admissionDate && (
-                                  <span>Tanggal masuk: {formatAdmissionDate(option.admissionDate)}</span>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </SelectItem>
-                      )
-                    })
-                  )}
-                </SelectContent>
-              </Select>
+              <Label>Nama Pasien</Label>
+              <Input
+                value={admissionForm.patientName ?? ""}
+                disabled
+                placeholder="Pilih pasien dari daftar tunggu"
+              />
             </div>
             <div className="space-y-1">
-              <Label>Status pasien</Label>
-              <Select
-                value={admissionForm.status ?? "ongoing"}
-                onValueChange={(value) => setAdmissionForm({ ...admissionForm, status: value as InpatientAdmission["status"] })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Pilih status pasien" />
-                </SelectTrigger>
-                <SelectContent>
-                  {statusOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label>No. Rekam Medis</Label>
+              <Input
+                value={admissionForm.patientNoRM ?? ""}
+                disabled
+                placeholder="-"
+              />
             </div>
-            <div className="space-y-1 lg:col-span-2">
-              <Label>Dokter </Label>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <Label>Dokter Penanggung Jawab (DPJP)</Label>
               <Input
                 value={admissionForm.attendingDoctorName ?? ""}
                 onChange={(event) =>
                   setAdmissionForm({ ...admissionForm, attendingDoctorName: event.target.value })
                 }
-                placeholder="Masukkan nama Dokter DJP"
+                placeholder="Nama dokter yang merekomendasikan"
+                disabled={!editingAdmissionId}
               />
             </div>
-          </div>
-          <div className="space-y-1">
-            <Label>Pilih Bed</Label>
-            <Select
-              value={admissionForm.bedId}
-              onValueChange={(value) => setAdmissionForm({ ...admissionForm, bedId: value })}
-              disabled={admissionForm.status !== "ongoing"}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Bed tersedia" />
-              </SelectTrigger>
-              <SelectContent>
-                {beds
-                  .filter((bed) => bed.status === "available")
-                  .map((bed) => (
-                    <SelectItem key={bed.id} value={bed.id}>
-                      {bed.bedNumber} - {bed.ward}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-            {admissionForm.status !== "ongoing" && (
-              <p className="text-xs text-muted-foreground">Bed hanya diperlukan kalau pasien masuk ranap</p>
-            )}
+            <div className="space-y-1">
+              <Label>Pilih Bed</Label>
+              <Select
+                value={admissionForm.bedId}
+                onValueChange={(value) => setAdmissionForm({ ...admissionForm, bedId: value })}
+                disabled={!editingAdmissionId}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Pilih bed yang tersedia" />
+                </SelectTrigger>
+                <SelectContent>
+                  {beds
+                    .filter((bed) => bed.status === "available")
+                    .map((bed) => (
+                      <SelectItem key={bed.id} value={bed.id}>
+                        {bed.bedNumber} - {bed.ward}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <div className="space-y-1">
             <Label>Keterangan</Label>
@@ -542,8 +472,8 @@ export default function RawatInapPage() {
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={handleAssignBed}>
-              {editingAdmissionId ? "Perbarui Rawat Inap" : "Simpan Rawat Inap"}
+            <Button onClick={handleSaveAdmission} disabled={!editingAdmissionId}>
+              {editingAdmissionId ? "Selesaikan Penerimaan & Simpan" : "Simpan (Manual)"}
             </Button>
             {editingAdmissionId && (
               <Button variant="outline" onClick={resetAdmissionForm}>
@@ -554,9 +484,55 @@ export default function RawatInapPage() {
         </CardContent>
       </Card>
 
+      <Alert>
+        <FileText className="h-4 w-4" />
+        <AlertTitle>Alur Kerja Rekomendasi</AlertTitle>
+        <AlertDescription>
+          Untuk menambahkan pasien ke daftar "Menunggu Penerimaan", dokter harus memilih keputusan <strong>Perlu Rawat Inap</strong> dari modul <strong>Ruang Pemeriksaan</strong>.
+          Ini akan secara otomatis membuat entri dengan status "pending".
+        </AlertDescription>
+      </Alert>
+
       <Card>
         <CardHeader>
-          <CardTitle>Daftar Pasien Rawat Inap</CardTitle>
+          <CardTitle>Pasien Menunggu Penerimaan</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Pasien yang telah direkomendasikan untuk rawat inap oleh dokter dan menunggu penempatan bed.
+          </p>
+        </CardHeader>
+        <CardContent>
+          {pendingAdmissions.length > 0 ? (
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Pasien</TableHead>
+                    <TableHead>Dokter Perekomendasi</TableHead>
+                    <TableHead>Tanggal Rekomendasi</TableHead>
+                    <TableHead>Aksi</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pendingAdmissions.map((admission) => (
+                    <TableRow key={admission.id}>
+                      <TableCell>{admission.patientName}</TableCell>
+                      <TableCell>{admission.attendingDoctorName ?? '-'}</TableCell>
+                      <TableCell>{new Date(admission.admittedAt).toLocaleDateString('id-ID')}</TableCell>
+                      <TableCell><Button size="sm" onClick={() => handleSelectPending(admission)}>Proses Penerimaan</Button></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : <p className="text-sm text-muted-foreground">Tidak ada pasien yang menunggu penerimaan.</p>}
+        </CardContent>
+      </Card>
+        </TabsContent>
+
+        <TabsContent value="perawatan" className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Pasien Sedang Dirawat</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -572,15 +548,15 @@ export default function RawatInapPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {admissions.map((admission) => {
+                {ongoingAdmissions.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                      Tidak ada pasien yang sedang dirawat.
+                    </TableCell>
+                  </TableRow>
+                ) : ongoingAdmissions.map((admission) => {
                   const relatedPatient = patientMap.get(admission.patientId)
                   const patientAgeLabel = formatPatientAge(relatedPatient?.birthDate)
-                  const savedDoctorName = admission.attendingDoctorName
-                  const visitDoctorName = latestVisitDoctorByPatient.get(admission.patientId)?.doctorName
-                  const recordDoctorName = latestMedicalRecordByPatient.get(admission.patientId)?.doctorName
-                  const appointmentDoctorName = firstAppointmentByPatient.get(admission.patientId)?.doctorName
-                  const displayedDoctorName =
-                    savedDoctorName ?? visitDoctorName ?? recordDoctorName ?? appointmentDoctorName ?? "-"
                   return (
                     <TableRow key={admission.id}>
                       <TableCell>
@@ -595,22 +571,10 @@ export default function RawatInapPage() {
                         </div>
                       </TableCell>
                       <TableCell>{admission.bedNumber || "-"}</TableCell>
-                      <TableCell>{displayedDoctorName}</TableCell>
+                      <TableCell>{admission.attendingDoctorName ?? '-'}</TableCell>
                       <TableCell>{statusLabels[admission.status] ?? admission.status}</TableCell>
                       <TableCell>{admission.notes ?? "-"}</TableCell>
-                      <TableCell className="space-y-2">
-                        {admission.status === "discharged" ? (
-                          <span className="text-sm text-muted-foreground">Sudah pulang</span>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void handleDischarge(admission.id)}
-                            disabled={dischargingAdmissionId === admission.id}
-                          >
-                            {dischargingAdmissionId === admission.id ? "Memproses..." : "Pulangkan"}
-                          </Button>
-                        )}
+                      <TableCell>
                         <div className="flex gap-2">
                           <Button size="sm" variant="ghost" onClick={() => handleEditAdmission(admission)}>
                             Edit
@@ -645,7 +609,7 @@ export default function RawatInapPage() {
                   <SelectValue placeholder="Pilih pasien" />
                 </SelectTrigger>
                 <SelectContent>
-                  {admissions.map((admission) => (
+                  {ongoingAdmissions.map((admission) => (
                     <SelectItem key={admission.id} value={admission.id}>
                       {admission.patientName}
                     </SelectItem>
@@ -734,6 +698,124 @@ export default function RawatInapPage() {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
+
+        <TabsContent value="penyelesaian" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Pulang / Meninggal / Rujuk</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Akhiri episode rawat inap. Bed pasien akan otomatis dilepas setelah status keluar disimpan.
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Pasien</TableHead>
+                      <TableHead>Bed</TableHead>
+                      <TableHead>Dokter</TableHead>
+                      <TableHead>Catatan</TableHead>
+                      <TableHead>Aksi Keluar</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {ongoingAdmissions.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                          Tidak ada pasien aktif yang perlu diselesaikan.
+                        </TableCell>
+                      </TableRow>
+                    ) : ongoingAdmissions.map((admission) => (
+                      <TableRow key={admission.id}>
+                        <TableCell>{admission.patientName}</TableCell>
+                        <TableCell>{admission.bedNumber || "-"}</TableCell>
+                        <TableCell>{admission.attendingDoctorName ?? "-"}</TableCell>
+                        <TableCell>{admission.notes ?? "-"}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void handleDischarge(admission.id, "discharged")}
+                              disabled={dischargingAdmissionId === admission.id}
+                            >
+                              Pulangkan
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void handleDischarge(admission.id, "referred")}
+                              disabled={dischargingAdmissionId === admission.id}
+                            >
+                              Rujuk
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void handleDischarge(admission.id, "deceased")}
+                              disabled={dischargingAdmissionId === admission.id}
+                            >
+                              Meninggal
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="riwayat" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Riwayat Rawat Inap</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Pasien</TableHead>
+                      <TableHead>Bed</TableHead>
+                      <TableHead>Dokter</TableHead>
+                      <TableHead>Status Akhir</TableHead>
+                      <TableHead>Tanggal Keluar</TableHead>
+                      <TableHead>Catatan</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {completedAdmissions.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                          Belum ada riwayat rawat inap selesai.
+                        </TableCell>
+                      </TableRow>
+                    ) : completedAdmissions.map((admission) => (
+                      <TableRow key={admission.id}>
+                        <TableCell>{admission.patientName}</TableCell>
+                        <TableCell>{admission.bedNumber || "-"}</TableCell>
+                        <TableCell>{admission.attendingDoctorName ?? "-"}</TableCell>
+                        <TableCell>{statusLabels[admission.status] ?? admission.status}</TableCell>
+                        <TableCell>
+                          {admission.dischargedAt
+                            ? new Date(admission.dischargedAt).toLocaleDateString("id-ID")
+                            : "-"}
+                        </TableCell>
+                        <TableCell>{admission.notes ?? "-"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

@@ -98,6 +98,13 @@ export interface Appointment {
   createdAt: string
 }
 
+export type ClinicalDecision =
+  | "outpatient-discharge"
+  | "prescription"
+  | "referral"
+  | "observation"
+  | "inpatient-required"
+
 export interface MedicalRecord {
   id: string
   patientId: string
@@ -111,6 +118,9 @@ export interface MedicalRecord {
   prescription?: Prescription[]
   equipmentsUsed?: EquipmentUsage[]
   vitalSigns?: VitalSigns
+  clinicalDecision?: ClinicalDecision
+  referralDestination?: string
+  observationNotes?: string
   notes?: string
   createdAt: string
 }
@@ -243,8 +253,9 @@ export interface PharmacyRequest {
   patientName: string
   doctorId?: string
   doctorName?: string
-  prescription: Prescription[]
-  status: "pending" | "verified" | "dispensed"
+  items?: Prescription[]
+  prescription?: Prescription[]
+  status: "requested" | "processing" | "fulfilled" | "cancelled" | "pending" | "verified" | "dispensed"
   verificationNotes?: string
   dispensingNotes?: string
   requestedAt: string
@@ -294,11 +305,12 @@ export interface InpatientAdmission {
   ward: string
   admittedAt: string
   expectedDischarge?: string
-  status: "ongoing" | "discharged" | "pending"
+  status: "ongoing" | "discharged" | "pending" | "referred" | "deceased"
   attendingDoctorId?: string
   attendingDoctorName?: string
   notes?: string
   dischargedAt?: string
+  dischargeDisposition?: "discharged" | "referred" | "deceased"
   medicalRecordId?: string
   updatedAt: string
 }

@@ -1,6 +1,6 @@
-import { CollectionService } from "./collectionService"
-import { now } from "../utils"
-import type { Bed, DoctorVisitNote, InpatientAdmission } from "../types"
+import type { Bed, DoctorVisitNote, InpatientAdmission } from "../types";
+import { now } from "../utils";
+import { CollectionService } from "./collectionService";
 
 export class HospitalService {
   static async listBeds() {
@@ -16,12 +16,41 @@ export class HospitalService {
   }
 
   static async createAdmission(data: Partial<InpatientAdmission>) {
-    return CollectionService.createItem("inpatientAdmissions", {
+    if (!data.patientId) {
+      throw new Error("Informasi pasien wajib diisi untuk admisi.")
+    }
+
+    const admissionStatus = data.status ?? "pending"
+
+    // 1. Validasi bed jika pasien langsung masuk rawat inap
+    if (admissionStatus === "ongoing") {
+      if (!data.bedId) {
+        throw new Error("Bed wajib dipilih jika pasien masuk rawat inap.")
+      }
+
+      const bed = await CollectionService.findById("beds", data.bedId)
+      if (!bed) {
+        throw new Error(`Bed dengan ID ${data.bedId} tidak ditemukan.`)
+      }
+      if (bed.status !== "available") {
+        throw new Error(`Bed ${bed.bedNumber} tidak tersedia (status: ${bed.status}).`)
+      }
+    }
+
+    // 2. Buat data admisi
+    const newAdmission = await CollectionService.createItem("inpatientAdmissions", {
       ...data,
-      status: data.status ?? "pending",
+      status: admissionStatus,
       admittedAt: data.admittedAt ?? now(),
       updatedAt: now(),
     })
+
+    // 3. Update status bed setelah admisi berhasil dibuat
+    if (newAdmission.bedId && newAdmission.status === "ongoing") {
+      await CollectionService.updateItem("beds", newAdmission.bedId, { status: "occupied", assignedPatientId: newAdmission.patientId })
+    }
+
+    return newAdmission
   }
 
   static async updateAdmission(admissionId: string, payload: Partial<InpatientAdmission>) {
@@ -62,12 +91,16 @@ export class HospitalService {
     return { admission: updatedAdmission, bed: updatedBed }
   }
 
-  static async dischargeAdmission(admissionId: string) {
+  static async dischargeAdmission(
+    admissionId: string,
+    disposition: "discharged" | "referred" | "deceased" = "discharged"
+  ) {
     const admission = await CollectionService.findById("inpatientAdmissions", admissionId)
     if (!admission) return null
 
     const updatedAdmission = await CollectionService.updateItem("inpatientAdmissions", admissionId, {
-      status: "discharged",
+      status: disposition,
+      dischargeDisposition: disposition,
       dischargedAt: now(),
     })
 

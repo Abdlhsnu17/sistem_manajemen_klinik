@@ -1,10 +1,11 @@
-import type { Request, Response } from "express"
-import bcrypt from "bcryptjs"
-import type { CollectionName } from "../models/defaultData"
-import { CollectionService } from "../services/collectionService"
-import { PharmacyService } from "../services/pharmacyService"
-import { AuthService } from "../services/authService"
-import { sanitizeUser } from "../utils"
+import bcrypt from "bcryptjs";
+import type { NextFunction, Request, Response } from "express";
+import type { CollectionName } from "../models/defaultData";
+import { AuthService } from "../services/authService";
+import { CollectionService } from "../services/collectionService";
+import { PharmacyService } from "../services/pharmacyService";
+import type { MedicalRecord } from "../types";
+import { sanitizeUser } from "../utils";
 
 export class CollectionController {
   static async list<K extends CollectionName>(req: Request, res: Response, collection: K) {
@@ -29,44 +30,53 @@ export class CollectionController {
     return res.json(item)
   }
 
-  static async create<K extends CollectionName>(req: Request, res: Response, collection: K) {
-    if (collection === "users") {
-      const hashedPassword = await bcrypt.hash(req.body.password, 10)
-      try {
+  static async create<K extends CollectionName>(req: Request, res: Response, collection: K, next: NextFunction) {
+    try {
+      if (collection === "users") {
+        const hashedPassword = await bcrypt.hash(req.body.password, 10)
         const user = await AuthService.createUserWithPassword(req.body, hashedPassword)
         return res.status(201).json(sanitizeUser(user))
-      } catch (error) {
-        if ((error as Error).message.includes("terdaftar")) {
-          return res.status(409).json({ message: (error as Error).message })
-        }
-        throw error
       }
-    }
 
-    const item = await CollectionService.createItem(collection, req.body)
-    if (collection === "medicalRecords") {
-      await PharmacyService.createFromMedicalRecord(item as any)
+      const item = await CollectionService.createItem(collection, req.body)
+      if (collection === "medicalRecords") {
+        await PharmacyService.createFromMedicalRecord(item as MedicalRecord)
+      }
+      return res.status(201).json(item)
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("terdaftar")) {
+        return res.status(409).json({ message: error.message })
+      }
+      next(error)
     }
-    return res.status(201).json(item)
   }
 
-  static async update<K extends CollectionName>(req: Request, res: Response, collection: K) {
-    if (collection === "users") {
-      const payload = { ...req.body }
-      if (typeof payload.password === "string" && payload.password) {
-        payload.password = await bcrypt.hash(payload.password, 10)
-      } else {
-        delete payload.password
+  static async update<K extends CollectionName>(req: Request, res: Response, collection: K, next: NextFunction) {
+    try {
+      if (collection === "users") {
+        const payload = { ...req.body }
+        if (typeof payload.password === "string" && payload.password) {
+          payload.password = await bcrypt.hash(payload.password, 10)
+        } else {
+          delete payload.password
+        }
+
+        const updated = await AuthService.updateUser(req.params.id, payload)
+        if (!updated) return res.status(404).json({ message: "Item tidak ditemukan" })
+        return res.json(sanitizeUser(updated))
       }
 
-      const updated = await AuthService.updateUser(req.params.id, payload)
+      const updated = await CollectionService.updateItem(collection, req.params.id, req.body)
       if (!updated) return res.status(404).json({ message: "Item tidak ditemukan" })
-      return res.json(sanitizeUser(updated))
-    }
 
-    const updated = await CollectionService.updateItem(collection, req.params.id, req.body)
-    if (!updated) return res.status(404).json({ message: "Item tidak ditemukan" })
-    return res.json(updated)
+      if (collection === "medicalRecords") {
+        await PharmacyService.syncFromMedicalRecord(updated as MedicalRecord)
+      }
+
+      return res.json(updated)
+    } catch (error) {
+      next(error)
+    }
   }
 
   static async remove<K extends CollectionName>(req: Request, res: Response, collection: K) {
