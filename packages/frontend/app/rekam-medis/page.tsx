@@ -1,90 +1,87 @@
 "use client"
 
-import React from "react"
+import React from "react";
 
-import { useState, useEffect, useCallback } from "react"
-import { useRouter } from "next/navigation"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Textarea } from "@/components/ui/textarea"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import {
-  Search,
-  Plus,
-  Eye,
-  FileText,
-  Stethoscope,
-  Pill,
-  Wrench,
-  X,
-  Heart,
-  Thermometer,
-  Activity,
-  Pencil,
-  Trash,
-} from "lucide-react"
-import { getCurrentUser } from "@/lib/auth-utils"
-import {
-  getPatients,
-  getDoctors,
-  getServices,
-  getAppointments,
-  getMedicalRecords,
-  getMedicines,
-  updateMedicine,
-  createMedicalRecord,
-  updateMedicalRecord,
-  deleteMedicalRecord,
-  getMedicalEquipments,
-  getLabResults,
-  formatDate,
-  formatCurrency,
-  calculateAge,
-  getPayments,
-  addPayment,
-} from "@/lib/clinic-utils"
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import type {
-  LabResult,
-  MedicalRecord,
-  Patient,
-  Prescription,
-  Appointment,
-  Medicine,
-  MedicalEquipment,
-  EquipmentUsage,
-  VitalSigns,
-  Service,
-  PaymentMethod,
-  PaymentRecord,
-} from "@/lib/auth-types"
+    Appointment,
+    EquipmentUsage,
+    LabResult,
+    MedicalEquipment,
+    MedicalRecord,
+    Medicine,
+    Patient,
+    PaymentRecord,
+    Prescription,
+    Service,
+    VitalSigns,
+} from "@/lib/auth-types";
+import { getCurrentUser } from "@/lib/auth-utils";
+import {
+    calculateAge,
+    createMedicalRecord,
+    deleteMedicalRecord,
+    formatCurrency,
+    formatDate,
+    getAppointments,
+    getLabResults,
+    getMedicalEquipments,
+    getMedicalRecords,
+    getMedicines,
+    getPatients,
+    getPayments,
+    getServices,
+    updateMedicalRecord,
+    updateMedicine
+} from "@/lib/clinic-utils";
+import {
+    Activity,
+    Eye,
+    FileText,
+    Heart,
+    Pencil,
+    Pill,
+    Plus,
+    Search,
+    Stethoscope,
+    Thermometer,
+    Trash,
+    Wrench,
+    X,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 
 export default function RekamMedisPage() {
   const router = useRouter()
@@ -120,10 +117,6 @@ export default function RekamMedisPage() {
   })
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
   const [selectedEquipments, setSelectedEquipments] = useState<EquipmentUsage[]>([])
-  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
-  const [paymentTarget, setPaymentTarget] = useState<MedicalRecord | null>(null)
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod>("tunai")
-  const [paymentNotes, setPaymentNotes] = useState("")
   const currentUser = getCurrentUser()
 
   const loadData = useCallback(async () => {
@@ -184,12 +177,6 @@ export default function RekamMedisPage() {
         .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())
     : []
 
-  const PAYMENT_METHOD_OPTIONS: { value: PaymentMethod; label: string; description: string }[] = [
-    { value: "tunai", label: "Tunai / Cash", description: "Bayar langsung di kasir" },
-    { value: "transfer-himbara", label: "Transfer Bank/HIMBARA", description: "Bayar lewat transfer bank resmi" },
-    { value: "qris", label: "QRIS Klinik", description: "Scan QRIS untuk e-wallet" },
-  ]
-
   const getRecordPricing = (record: MedicalRecord) => {
     const appointment = appointments.find((a) => a.id === record.appointmentId)
     const appointmentServiceIds =
@@ -221,37 +208,6 @@ export default function RekamMedisPage() {
   }
 
   const isRecordPaid = (recordId: string) => payments.some((payment) => payment.medicalRecordId === recordId)
-
-  const openPaymentDialog = (record: MedicalRecord) => {
-    setPaymentTarget(record)
-    setSelectedPaymentMethod("tunai")
-    setPaymentNotes("")
-    setIsPaymentDialogOpen(true)
-  }
-
-  const closePaymentDialog = () => {
-    setIsPaymentDialogOpen(false)
-    setPaymentTarget(null)
-    setPaymentNotes("")
-  }
-
-  const handleConfirmPayment = async () => {
-    if (!paymentTarget) return
-    const pricing = getRecordPricing(paymentTarget)
-    const newPayment: PaymentRecord = {
-      id: `payment-${Date.now()}`,
-      medicalRecordId: paymentTarget.id,
-      patientId: paymentTarget.patientId,
-      amount: pricing.total,
-      method: selectedPaymentMethod,
-      notes: paymentNotes.trim() || undefined,
-      createdAt: new Date().toISOString(),
-      paidAt: new Date().toISOString(),
-    }
-    await addPayment(newPayment)
-    setPayments((prev) => [...prev, newPayment])
-    closePaymentDialog()
-  }
 
   const viewingRecordPricing = viewingRecord ? getRecordPricing(viewingRecord) : null
   const viewingRecordPaid = viewingRecord ? isRecordPaid(viewingRecord.id) : false
@@ -1305,10 +1261,10 @@ export default function RekamMedisPage() {
                           <Button
                             variant="secondary"
                             size="sm"
-                            onClick={() => openPaymentDialog(viewingRecord)}
+                            onClick={() => router.push("/pembayaran")}
                             disabled={viewingRecordPaid}
                           >
-                            Catat Pembayaran
+                            {viewingRecordPaid ? "Sudah Dibayar" : "Buka Modul Pembayaran"}
                           </Button>
                         </div>
                       </div>
@@ -1317,68 +1273,6 @@ export default function RekamMedisPage() {
                 )
               })()}
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
-      <Dialog open={isPaymentDialogOpen} onOpenChange={closePaymentDialog}>
-        <DialogContent className="max-w-md space-y-4">
-          <DialogHeader>
-            <DialogTitle>Catat Pembayaran</DialogTitle>
-            <DialogDescription>Rekonsiliasi tagihan setelah pasien selesai berobat</DialogDescription>
-          </DialogHeader>
-          {paymentTarget && (
-            <>
-              <div className="rounded-2xl border border-border/50 bg-background/60 p-4 space-y-1">
-                <p className="text-xs text-muted-foreground">Pasien</p>
-                <p className="text-sm font-semibold">
-                  {getPatientById(paymentTarget.patientId)?.name}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {formatDate(paymentTarget.date)}
-                </p>
-                <p className="text-xs text-muted-foreground text-right">
-                  Total tagihan: {formatCurrency(getRecordPricing(paymentTarget).total)}
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label>Metode Pembayaran Langsung</Label>
-                <Select
-                  value={selectedPaymentMethod}
-                  onValueChange={(value) => setSelectedPaymentMethod(value as PaymentMethod)}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih metode pembayaran langsung" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PAYMENT_METHOD_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        <div>
-                          <p className="font-medium">{option.label}</p>
-                          <p className="text-xs text-muted-foreground">{option.description}</p>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Catatan (opsional)</Label>
-                <Textarea
-                  value={paymentNotes}
-                  onChange={(event) => setPaymentNotes(event.target.value)}
-                  placeholder="Nomor bukti transfer atau komentar"
-                  rows={3}
-                />
-              </div>
-              <DialogFooter className="space-x-2">
-                <Button variant="ghost" onClick={closePaymentDialog}>
-                  Batal
-                </Button>
-                <Button onClick={handleConfirmPayment} disabled={!paymentTarget}>
-                  Simpan Pembayaran
-                </Button>
-              </DialogFooter>
-            </>
           )}
         </DialogContent>
       </Dialog>
