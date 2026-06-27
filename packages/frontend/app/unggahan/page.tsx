@@ -23,12 +23,12 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { DataLoading } from "@/hooks/use-clinic-data";
+import { DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import { buildApiBaseUrl } from "@/lib/api-base";
 import type { DocumentCategory, DocumentUpload } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
-import { deleteDocument, formatBytes, formatDate, getDocuments, uploadDocument } from "@/lib/clinic-utils";
+import { deleteDocument, formatBytes, formatDate, uploadDocument } from "@/lib/clinic-utils";
 import { downloadWithAuth, openWithAuth } from "@/lib/download-with-auth";
 import { AlertTriangle, Download, Eye, FileText, Trash, UploadCloud } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -54,12 +54,16 @@ export default function UnggahanPage() {
   const router = useRouter()
   const { toast } = useToast()
   const user = getCurrentUser()
-  const [documents, setDocuments] = useState<DocumentUpload[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [filterCategory, setFilterCategory] = useState<DocumentCategory | typeof ALL_CATEGORY_FILTER_VALUE>(
     ALL_CATEGORY_FILTER_VALUE,
   )
+  const documentEndpoint =
+    filterCategory === ALL_CATEGORY_FILTER_VALUE ? "documents" : `documents?category=${filterCategory}`
+  const { data: documents = [], loading, error, refetch: loadDocuments } = useClinicData<DocumentUpload>(
+    documentEndpoint,
+    filterCategory,
+  )
+
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [category, setCategory] = useState<DocumentCategory>(DOCUMENT_CATEGORIES[0].value)
@@ -74,30 +78,11 @@ export default function UnggahanPage() {
   const viewUrl = (id: string) => `${DOCUMENT_API_BASE}/documents/${id}/view`
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  const loadDocuments = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const data = await getDocuments(
-        filterCategory === ALL_CATEGORY_FILTER_VALUE ? undefined : filterCategory,
-      )
-      setDocuments(data)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memuat daftar dokumen")
-    } finally {
-      setLoading(false)
-    }
-  }, [filterCategory])
-
   useEffect(() => {
     if (!user || !allowedRoles.includes(user.role)) {
       router.push("/dashboard")
     }
   }, [router, user])
-
-  useEffect(() => {
-    loadDocuments()
-  }, [loadDocuments])
 
   const openDeleteDialog = (document: DocumentUpload) => {
     setDocumentToDelete(document)
@@ -307,7 +292,7 @@ export default function UnggahanPage() {
           )}
 
           {loading ? (
-            <DataLoading />
+            <DataLoading message="Memuat daftar dokumen..." />
           ) : (
             <TooltipProvider>
               <div className="rounded-md border overflow-x-auto">

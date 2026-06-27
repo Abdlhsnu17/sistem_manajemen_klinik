@@ -56,17 +56,23 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-
-const ROLES: { value: User["role"]; label: string }[] = [
-  { value: "admin", label: "Administrator" },
-  { value: "admin-ruangan", label: "Admin Ruangan" },
-  { value: "dokter", label: "Dokter" },
-  { value: "perawat", label: "Perawat" },
-  { value: "bidan", label: "Bidan" },
-  { value: "apoteker", label: "Apoteker" },
-  { value: "analis-lab", label: "Analis Lab" },
-  { value: "resepsionis", label: "Resepsionis" },
-]
+ 
+const ROLE_DETAILS: Record<User["role"], { label: string; className: string }> = {
+  "super-admin": { label: "Super Admin", className: "bg-red-700 text-white" },
+  admin: { label: "Administrator", className: "bg-destructive text-destructive-foreground" },
+  "admin-ruangan": { label: "Admin Ruangan", className: "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-300" },
+  dokter: { label: "Dokter", className: "bg-primary text-primary-foreground" },
+  perawat: { label: "Perawat", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300" },
+  bidan: { label: "Bidan", className: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/50 dark:text-fuchsia-300" },
+  apoteker: { label: "Apoteker", className: "bg-chart-4 text-foreground" },
+  "analis-lab": { label: "Analis Lab", className: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300" },
+  resepsionis: { label: "Resepsionis", className: "bg-chart-2 text-foreground" },
+  pasien: { label: "Pasien", className: "border border-border bg-transparent text-foreground" },
+};
+ 
+const EDITABLE_ROLES = (Object.keys(ROLE_DETAILS) as User["role"][]).filter(
+  (role) => role !== "super-admin" && role !== "pasien"
+);
 
 export default function PenggunaPage() {
   const router = useRouter()
@@ -202,18 +208,6 @@ export default function PenggunaPage() {
       u.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
       u.email.toLowerCase().includes(searchTerm.toLowerCase())
   )
-
-  const roleColors: Record<User["role"], string> = {
-    admin: "bg-destructive text-destructive-foreground",
-    "admin-ruangan": "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-300",
-    dokter: "bg-primary text-primary-foreground",
-    perawat: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300",
-    bidan: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/50 dark:text-fuchsia-300",
-    resepsionis: "bg-chart-2 text-foreground",
-    apoteker: "bg-chart-4 text-foreground",
-    "analis-lab": "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300",
-    pasien: "border border-border bg-transparent text-foreground",
-  }
 
   const countByRoles = (roles: User["role"][]) =>
     users.filter((user) => roles.includes(user.role)).length
@@ -371,9 +365,9 @@ export default function PenggunaPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {ROLES.map((role) => (
-                      <SelectItem key={role.value} value={role.value}>
-                        {role.label}
+                    {EDITABLE_ROLES.map((role) => (
+                      <SelectItem key={role} value={role}>
+                        {ROLE_DETAILS[role].label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -474,8 +468,8 @@ export default function PenggunaPage() {
                       <TableCell className="font-mono text-sm">{user.username}</TableCell>
                       <TableCell className="hidden md:table-cell">{user.email}</TableCell>
                       <TableCell>
-                        <Badge className={roleColors[user.role]}>
-                          {ROLES.find((r) => r.value === user.role)?.label}
+                        <Badge className={ROLE_DETAILS[user.role]?.className ?? ""}>
+                          {ROLE_DETAILS[user.role]?.label ?? user.role}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">

@@ -3,14 +3,9 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import type { Appointment, Doctor, Patient, User } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
-import {
-    getAppointments,
-    getDoctors,
-    getPatients,
-    getTodayAppointments,
-} from "@/lib/clinic-utils";
 import { getAllowedModuleSections } from "@/lib/module-registry";
 import {
     Activity,
@@ -29,7 +24,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     Bar,
     BarChart,
@@ -43,51 +38,6 @@ import {
     YAxis,
 } from "recharts";
 
-type DashboardState = {
-  loading: boolean
-  error: string | null
-  stats: {
-    totalPatients: number
-    newPatientsThisMonth: number
-    totalDoctors: number
-    activeDoctors: number
-    todayAppointments: number
-    waitingQueue: number
-    inProgress: number
-    completed: number
-  }
-  weeklyData: { name: string; kunjungan: number }[]
-  queueData: { name: string; value: number; color: string }[]
-  patientsList: Patient[]
-  doctorsList: Doctor[]
-  appointmentsList: Appointment[]
-}
-
-type DashboardAction =
-  | { type: "FETCH_START" }
-  | { type: "FETCH_SUCCESS"; payload: Omit<DashboardState, "loading" | "error"> }
-  | { type: "FETCH_ERROR"; payload: { error: string } }
-
-const initialState: DashboardState = {
-  loading: true,
-  stats: {
-    totalPatients: 0,
-    newPatientsThisMonth: 0,
-    totalDoctors: 0,
-    activeDoctors: 0,
-    todayAppointments: 0,
-    waitingQueue: 0,
-    inProgress: 0,
-    completed: 0,
-  },
-  error: null,
-  weeklyData: [],
-  queueData: [],
-  patientsList: [],
-  doctorsList: [],
-  appointmentsList: [],
-}
-
 type ReportRow = {
   section: string
   description: string
@@ -96,13 +46,14 @@ type ReportRow = {
 }
 
 function buildReportRows(args: {
-  state: Omit<DashboardState, "loading">
+  stats: any,
+  weeklyData: any[],
+  queueData: any[],
   doctors: Doctor[]
   patients: Patient[]
   appointments: Appointment[]
 }): ReportRow[] {
-  const { state, doctors, patients, appointments } = args
-  const { stats, weeklyData, queueData } = state
+  const { stats, weeklyData, queueData, doctors, patients, appointments } = args
   const activeDoctors = doctors.filter((doctor) => doctor.status === "Aktif").length
   const inactiveDoctors = doctors.length - activeDoctors
 
@@ -303,24 +254,14 @@ const dashboardQuickAccessByRole: Partial<Record<User["role"], string[]>> = {
   "analis-lab": ["/laboratorium"],
 }
 
-function dashboardReducer(state: DashboardState, action: DashboardAction): DashboardState {
-  switch (action.type) {
-    case "FETCH_START":
-      return { ...state, loading: true, error: null }
-    case "FETCH_SUCCESS":
-      return { ...state, loading: false, error: null, ...action.payload }
-    case "FETCH_ERROR":
-      return { ...state, loading: false, error: action.payload.error }
-    default:
-      return state
-  }
-}
-
 export default function DashboardPage() {
   const router = useRouter()
   const [currentUser, setCurrentUser] = useState<Omit<User, "password"> | null>(null)
-  const [state, dispatch] = useReducer(dashboardReducer, initialState)
-  const { loading, error, stats, weeklyData, queueData, patientsList, doctorsList, appointmentsList } = state
+  
+  const { data: patientsList = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
+  const { data: doctorsList = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors")
+  const { data: appointmentsList = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments")
+  const { data: todayAppointmentsList = [], loading: todayAppointmentsLoading, error: todayAppointmentsError, refetch: refetchTodayAppointments } = useClinicData<Appointment>("appointments/today")
 
   const allowedModuleSections = useMemo(
     () => getAllowedModuleSections(currentUser?.role),
@@ -346,15 +287,61 @@ export default function DashboardPage() {
     return allowedModules.slice(0, 6)
   }, [allowedModuleSections, currentUser?.role])
 
+  const { stats, weeklyData, queueData } = useMemo(() => {
+    const thisMonth = new Date()
+    thisMonth.setDate(1)
+    const newPatientsThisMonth = patientsList.filter(
+      (p) => new Date(p.createdAt) >= thisMonth
+    ).length
+
+    const waiting = todayAppointmentsList.filter((a) => a.status === "Menunggu").length
+    const inProgress = todayAppointmentsList.filter(
+      (a) => a.status === "Dipanggil" || a.status === "Diperiksa"
+    ).length
+    const completed = todayAppointmentsList.filter((a) => a.status === "Selesai").length
+
+    const days = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
+    const weekData = days.map((day, index) => {
+      const date = new Date()
+      const currentDayIndex = date.getDay()
+      const diff = index - currentDayIndex
+      date.setDate(date.getDate() + diff)
+      const dateStr = date.toISOString().split("T")[0]
+      const count = appointmentsList.filter((a) => a.date === dateStr).length
+      return { name: day, kunjungan: count }
+    })
+
+    return {
+      stats: {
+        totalPatients: patientsList.length,
+        newPatientsThisMonth,
+        totalDoctors: doctorsList.length,
+        activeDoctors: doctorsList.filter((d) => d.status === "Aktif").length,
+        todayAppointments: todayAppointmentsList.length,
+        waitingQueue: waiting,
+        inProgress,
+        completed,
+      },
+      weeklyData: weekData,
+      queueData: [
+        { name: "Menunggu", value: waiting, color: "hsl(var(--chart-4))" },
+        { name: "Diperiksa", value: inProgress, color: "hsl(var(--chart-1))" },
+        { name: "Selesai", value: completed, color: "hsl(var(--chart-2))" },
+      ],
+    }
+  }, [patientsList, doctorsList, appointmentsList, todayAppointmentsList])
+
   const reportRows = useMemo(
     () =>
       buildReportRows({
-        state,
+        stats,
+        weeklyData,
+        queueData,
         doctors: doctorsList,
         patients: patientsList,
         appointments: appointmentsList,
       }),
-    [state, doctorsList, patientsList, appointmentsList],
+    [stats, weeklyData, queueData, doctorsList, patientsList, appointmentsList],
   )
 
   const handleDownload = (format: "csv" | "xlsx") => {
@@ -377,104 +364,51 @@ export default function DashboardPage() {
     }
   }, [router])
 
-  const loadStats = useCallback(async () => {
-    try {
-      dispatch({ type: "FETCH_START" })
-      const [
-        patientsResponse,
-        doctorsResponse,
-        todayApptsResponse,
-        allApptsResponse,
-      ] = await Promise.allSettled([
-        getPatients(),
-        getDoctors(),
-        getTodayAppointments(),
-        getAppointments(),
-      ])
-
-      const patients =
-        patientsResponse.status === "fulfilled" ? patientsResponse.value : []
-      const doctors =
-        doctorsResponse.status === "fulfilled" ? doctorsResponse.value : []
-      const todayAppts =
-        todayApptsResponse.status === "fulfilled" ? todayApptsResponse.value : []
-      const allAppts =
-        allApptsResponse.status === "fulfilled" ? allApptsResponse.value : []
-
-      const thisMonth = new Date()
-      thisMonth.setDate(1)
-      const newPatientsThisMonth = patients.filter(
-        (p) => new Date(p.createdAt) >= thisMonth
-      ).length
-
-      const waiting = todayAppts.filter((a) => a.status === "Menunggu").length
-      const inProgress = todayAppts.filter(
-        (a) => a.status === "Dipanggil" || a.status === "Diperiksa"
-      ).length
-      const completed = todayAppts.filter((a) => a.status === "Selesai").length
-
-      const days = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
-      const weekData = days.map((day, index) => {
-        const date = new Date()
-        const currentDayIndex = date.getDay()
-        const diff = index - currentDayIndex
-        date.setDate(date.getDate() + diff)
-        const dateStr = date.toISOString().split("T")[0]
-        const count = allAppts.filter((a) => a.date === dateStr).length
-        return { name: day, kunjungan: count }
-      })
-
-      dispatch({
-        type: "FETCH_SUCCESS",
-        payload: {
-          patientsList: patients,
-          doctorsList: doctors,
-          appointmentsList: allAppts,
-          stats: {
-            totalPatients: patients.length,
-            newPatientsThisMonth,
-            totalDoctors: doctors.length,
-            activeDoctors: doctors.filter((d) => d.status === "Aktif").length,
-            todayAppointments: todayAppts.length,
-            waitingQueue: waiting,
-            inProgress,
-            completed,
-          },
-          weeklyData: weekData,
-          queueData: [
-            { name: "Menunggu", value: waiting, color: "hsl(var(--chart-4))" },
-            { name: "Diperiksa", value: inProgress, color: "hsl(var(--chart-1))" },
-            { name: "Selesai", value: completed, color: "hsl(var(--chart-2))" },
-          ],
-        },
-      })
-    } catch (error) {
-      console.error("Failed to load dashboard stats", error)
-      dispatch({
-        type: "FETCH_ERROR",
-        payload: { error: error instanceof Error ? error.message : "Gagal memuat data." },
-      })
-    }
-  }, [])
-
   useEffect(() => {
-    void loadStats()
+    const refetchAll = () => {
+      void refetchPatients()
+      void refetchDoctors()
+      void refetchAppointments()
+      void refetchTodayAppointments()
+    }
     const interval = setInterval(() => {
-      void loadStats()
+      refetchAll()
     }, 30000)
     return () => clearInterval(interval)
-  }, [loadStats])
+  }, [refetchPatients, refetchDoctors, refetchAppointments, refetchTodayAppointments])
+
+  const isLoading = patientsLoading || doctorsLoading || appointmentsLoading || todayAppointmentsLoading
+  const combinedError = patientsError || doctorsError || appointmentsError || todayAppointmentsError
+  const handleRetry = () => {
+    if (patientsError) refetchPatients()
+    if (doctorsError) refetchDoctors()
+    if (appointmentsError) refetchAppointments()
+    if (todayAppointmentsError) refetchTodayAppointments()
+  }
 
   if (!currentUser) return null
+  if (isLoading) return <DataLoading />
+  if (combinedError) return <DataError error={combinedError} onRetry={handleRetry} />
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold text-foreground">
-          Selamat Datang, {currentUser.name}
-        </h1>
+      <div className="flex items-center gap-4">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary text-xl font-bold text-primary-foreground">
+          {currentUser.name
+            .split(" ")
+            .map((n) => n[0])
+            .slice(0, 2)
+            .join("")
+            .toUpperCase()}
         </div>
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">
+            Selamat Datang, {currentUser.name}
+          </h1>
+          <p className="text-sm text-muted-foreground">Ini adalah ringkasan aktivitas klinik Anda hari ini.</p>
+        </div>
+      </div>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

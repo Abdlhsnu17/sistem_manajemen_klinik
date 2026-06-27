@@ -14,7 +14,6 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef } from "react";
 
 type SidebarProps = {
   collapsed?: boolean
@@ -47,11 +46,6 @@ export default function Sidebar({
 
   const filteredSections = getAllowedModuleSections(user?.role)
 
-  const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({})
-  const scrollToSection = (id: string) => {
-    sectionRefs.current[id]?.scrollIntoView({ behavior: "smooth", block: "start" })
-  }
-
   const handleToggleDesktop = () => {
     onToggleDesktop?.()
   }
@@ -71,28 +65,41 @@ export default function Sidebar({
         <div className={cn("flex h-full flex-col", collapsed ? "md:gap-2" : "gap-3")}>
           <div
             className={cn(
-              "neumorphic-surface flex h-14 items-center justify-between gap-2 px-3 transition-all duration-300"
+              "neumorphic-surface flex items-center transition-all duration-300",
+              collapsed
+                ? "h-14 md:h-20 md:flex-col md:justify-center md:gap-1 md:px-2 md:py-2"
+                : "h-14 justify-between gap-2 px-3"
             )}
           >
             <Link
               href="/dashboard"
-              className="flex min-w-0 items-center gap-2.5 overflow-hidden"
+              className={cn(
+                "flex min-w-0 items-center gap-2.5",
+                collapsed ? "md:w-full md:justify-center" : "flex-1"
+              )}
               onClick={handleLinkClick}
+              aria-label="Ke dashboard"
             >
-              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[0.875rem] bg-sidebar-primary text-sidebar-primary-foreground">
-                <Image
-                  src={LOGO_SRC}
-                  alt="Logo aplikasi"
-                  width={32}
-                  height={32}
-                  className="h-8 w-8 object-contain"
-                  priority
-                />
-              </div>
+              <Image
+                src={LOGO_SRC}
+                alt="Logo aplikasi"
+                width={96}
+                height={56}
+                className={cn(
+                  "transition-all duration-300",
+                  collapsed
+                    ? "h-10 w-10 object-contain md:h-11 md:w-11"
+                    : "h-12 w-24 object-contain"
+                )}
+                priority
+              />
               <span
-                className={cn("truncate text-lg font-semibold text-foreground", collapsed && "sr-only")}
+                className={cn(
+                  "min-w-0 text-sm font-semibold leading-tight text-foreground",
+                  collapsed && "md:sr-only"
+                )}
               >
-                SIMKLAB
+                Sistem Klinik Abdi Care
               </span>
             </Link>
             <Button
@@ -119,9 +126,6 @@ export default function Sidebar({
                   <div
                     key={section.id}
                     className={cn(collapsed ? "md:space-y-0" : "space-y-1.5")}
-                    ref={(el) => {
-                      sectionRefs.current[section.id] = el
-                    }}
                   >
                     {!collapsed && section.label && (
                       <div className="space-y-0.5 px-2">
@@ -146,7 +150,7 @@ export default function Sidebar({
                               "flex items-center rounded-[0.875rem] px-3 py-2 text-sm font-medium transition-colors",
                               collapsed ? "md:h-10 md:justify-center md:gap-0 md:px-0 md:py-0" : "h-10 gap-3",
                               isActive
-                                ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-[var(--sidebar-active-shadow)]"
+                                ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-[--sidebar-active-shadow]"
                                 : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             )}
                             aria-label={item.title}

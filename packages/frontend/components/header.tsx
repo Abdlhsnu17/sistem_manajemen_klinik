@@ -2,9 +2,8 @@
 
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { getCurrentUser } from "@/lib/auth-utils"
 import { getMedicines, getTodayAppointments } from "@/lib/clinic-utils"
-import { Bell, Clock3, Menu, UserRound, X } from "lucide-react"
+import { Bell, Clock3, Menu, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { cn } from "@/lib/utils"
 
@@ -26,7 +25,6 @@ export default function Header({
   isMobileSidebarOpen,
 }: HeaderProps) {
   const [currentTime, setCurrentTime] = useState(new Date())
-  const user = getCurrentUser()
   const [rawNotifications, setRawNotifications] = useState<NotificationItem[]>([])
   const [dismissedSignatures, setDismissedSignatures] = useState<Record<string, string>>({})
   const [isNotificationOpen, setIsNotificationOpen] = useState(false)
@@ -206,22 +204,12 @@ export default function Header({
       return next
     })
   }, [isNotificationOpen, visibleNotifications])
-  const getGreeting = (hours: number) => {
-    if (hours < 12) return "Pagi"
-    if (hours < 15) return "Siang"
-    if (hours < 18) return "Sore"
-    return "Malam"
-  }
-  const greetingLabel = getGreeting(currentTime.getHours())
-
   const mobileToggleLabel = isMobileSidebarOpen ? "Tutup menu" : "Buka menu"
   const notificationCount = visibleNotifications.length
-  const userName = user?.name || "Pengguna"
-  const userInitial = userName.charAt(0).toUpperCase()
 
   return (
-    <header className="neumorphic-surface relative z-30 flex w-full shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="neumorphic-surface relative z-30 flex w-full shrink-0 items-center justify-between gap-3 px-4 py-3">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         <Button
           variant="ghost"
           size="icon"
@@ -232,49 +220,36 @@ export default function Header({
         >
           {isMobileSidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </Button>
-        <div className="flex h-16 min-w-[15rem] items-center gap-3 rounded-[1rem] border border-sidebar-border bg-sidebar-accent px-4 shadow-[inset_2px_2px_8px_rgba(24,30,91,0.08),inset_-2px_-2px_8px_rgba(255,255,255,0.65)]">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.875rem] bg-sidebar-primary text-sidebar-primary-foreground">
-            <Clock3 className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <span className="text-[0.6rem] font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-              Waktu
-            </span>
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <span className="font-mono text-lg font-semibold tracking-tight text-foreground">
-                {formatTime(currentTime)}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {dayName}, {day} {month} {year}
-              </span>
+        <div className="flex min-h-12 flex-1 items-center justify-between gap-4 px-1 py-1">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground">
+              <Clock3 className="h-4 w-4" />
             </div>
+            <div className="min-w-0">
+              <span className="text-[0.58rem] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+                Waktu
+              </span>
+              <div className="font-mono text-base font-semibold tracking-tight text-foreground sm:text-lg">
+                {formatTime(currentTime)}
+              </div>
+            </div>
+          </div>
+          <div className="shrink-0 text-right text-xs font-medium text-muted-foreground sm:text-sm">
+            {dayName}, {day} {month} {year}
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        <div className="hidden h-16 min-w-[18rem] max-w-[28rem] items-center gap-3 rounded-[1rem] border border-sidebar-border bg-sidebar-accent px-4 shadow-[inset_2px_2px_8px_rgba(24,30,91,0.08),inset_-2px_-2px_8px_rgba(255,255,255,0.65)] sm:flex">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.875rem] bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
-            {userInitial || <UserRound className="h-5 w-5" />}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-foreground">
-              Selamat {greetingLabel}, {userName}
-            </p>
-            <p className="truncate text-xs text-muted-foreground capitalize">
-              {(user?.role && `Sebagai ${user.role}`) || "Akses penuh sistem"}
-            </p>
-          </div>
-        </div>
+      <div className="flex shrink-0 items-center">
         <Popover open={isNotificationOpen} onOpenChange={setIsNotificationOpen}>
           <PopoverTrigger asChild>
             <Button
               variant="ghost"
               size="icon"
-              className="relative h-16 w-16 rounded-[1rem] border border-sidebar-border bg-sidebar-accent text-foreground shadow-[inset_2px_2px_8px_rgba(24,30,91,0.08),inset_-2px_-2px_8px_rgba(255,255,255,0.65)] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              className="relative h-10 w-10 rounded-[0.875rem] text-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               aria-label="Notifikasi"
             >
-              <Bell className="h-5 w-5" />
+              <Bell className="h-4 w-4" />
               {notificationCount > 0 && (
                 <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-semibold text-destructive-foreground">
                   {notificationCount}

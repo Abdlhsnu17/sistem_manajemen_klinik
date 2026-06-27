@@ -19,12 +19,12 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
-import type { LabResult, Patient } from "@/lib/auth-types";
-import { getCurrentUser, hasAdminAccess } from "@/lib/auth-utils";
+import type { LabResult, Patient, User } from "@/lib/auth-types";
+import { getCurrentUser, hasAdminAccess, hasRole, isAuthenticated } from "@/lib/auth-utils";
 import { createLabResult, deleteLabResult, formatDate } from "@/lib/clinic-utils";
 import { AlertTriangle, FlaskConical, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PatientCombobox } from "./patient-combobox";
 
 const defaultTests = [
@@ -48,6 +48,26 @@ export default function LaboratoriumPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletingResultId, setDeletingResultId] = useState<string | null>(null);
   const currentUser = getCurrentUser();
+
+  useEffect(() => {
+    if (!isAuthenticated()) {
+      router.push("/login");
+      return;
+    }
+    // Roles that can access the lab page
+    const allowedRoles: User["role"][] = [
+      "admin",
+      "super-admin",
+      "admin-ruangan",
+      "dokter",
+      "perawat",
+      "bidan",
+      "analis-lab",
+    ];
+    if (!hasRole(allowedRoles)) {
+      router.push("/dashboard");
+    }
+  }, [router]);
 
   const toggleTest = (test: string) => {
     setActiveTests((prev) =>
@@ -107,22 +127,24 @@ export default function LaboratoriumPage() {
     const notes = labNotes.trim() || undefined;
 
     try {
-      const createdResults = await Promise.all(
-        entries.map((entry) =>
-          createLabResult({
-            patientId: selectedPatientId,
-            testName: entry.test,
-            resultValue: entry.value,
-            notes: notes,
-            performedAt: timestamp,
-          })
-        ),
-      )
+      const createdResults: LabResult[] = []
+      for (const entry of entries) {
+        const newResult = await createLabResult({
+          patientId: selectedPatientId,
+          testName: entry.test,
+          resultValue: entry.value,
+          notes: notes,
+          performedAt: timestamp,
+        })
+        createdResults.push(newResult)
+      }
 
       await refetchLabResults();
       toast({
         title: "Hasil Laboratorium Tersimpan",
-        description: `${createdResults.length} hasil tes untuk pasien ${selectedPatient?.name} telah ditambahkan ke EMR.`,
+        description: `${createdResults.length} hasil tes untuk pasien ${
+          selectedPatient?.name
+        } telah ditambahkan ke EMR.`,
       })
       handleResetInputs()
     } catch (error) {

@@ -23,18 +23,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import type {
-    Appointment,
-    MedicalRecord,
-    Medicine,
-    Patient,
     PaymentMethod,
     PaymentRecord,
-    Service,
 } from "@/lib/auth-types";
 import { addPayment, formatCurrency, formatDate } from "@/lib/clinic-utils";
 import { ArrowUpRightSquare, CreditCard, QrCode, Shield, ShieldCheck, Wallet } from "lucide-react";
 import type { ElementType } from "react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 type PaymentOption = {
   title: string
@@ -127,80 +122,26 @@ type PaymentSummary = {
 
 export default function PembayaranPage() {
   const { toast } = useToast()
-  const { data: records = [], loading: recordsLoading, error: recordsError, refetch: refetchRecords } = useClinicData<MedicalRecord>("medical-records")
-  const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
-  const { data: appointments = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments")
-  const { data: services = [], loading: servicesLoading, error: servicesError, refetch: refetchServices } = useClinicData<Service>("services")
-  const { data: medicines = [], loading: medicinesLoading, error: medicinesError, refetch: refetchMedicines } = useClinicData<Medicine>("medicines")
-  const { data: paymentRecords = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments")
+  // Diasumsikan ada endpoint baru di backend: `GET /api/payment-summaries`
+  const { 
+    data: paymentSummaries = [], 
+    loading: summariesLoading, 
+    error: summariesError, 
+    refetch: refetchSummaries 
+  } = useClinicData<PaymentSummary>("payment-summaries")
+  
+  const { 
+    data: paymentRecords = [], 
+    loading: paymentsLoading, 
+    error: paymentsError, 
+    refetch: refetchPayments 
+  } = useClinicData<PaymentRecord>("payments")
 
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
   const [selectedSummary, setSelectedSummary] = useState<PaymentSummary | null>(null)
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>(paymentOptions[0].value)
   const [paymentNotes, setPaymentNotes] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const paymentSummaries: PaymentSummary[] = useMemo(() => {
-    if (!records.length || !patients.length || !appointments.length || !services.length || !medicines.length) {
-      return []
-    }
-
-    const appointmentsMap = new Map(appointments.map((a) => [a.id, a]))
-    const patientsMap = new Map(patients.map((p) => [p.id, p]))
-    const servicesMap = new Map(services.map((s) => [s.id, s]))
-    const medicinesMap = new Map(medicines.map((m) => [m.id, m]))
-
-    return records
-      .map((record): PaymentSummary => {
-        const appointment = appointmentsMap.get(record.appointmentId)
-        const patient = patientsMap.get(record.patientId)
-        const fallbackService = servicesMap.get(appointment?.serviceId ?? "")
-        const appointmentServiceIds =
-          appointment?.serviceIds?.length
-            ? appointment.serviceIds
-            : appointment?.serviceId
-              ? [appointment.serviceId]
-              : []
-        const servicesForAppointment = appointmentServiceIds
-          .map((id) => servicesMap.get(id))
-          .filter((service): service is Service => Boolean(service))
-        const resolvedServices =
-          servicesForAppointment.length > 0
-            ? servicesForAppointment
-            : fallbackService
-              ? [fallbackService]
-              : []
-        const serviceCost = resolvedServices.reduce((sum, service) => sum + service.price, 0)
-        const serviceNames =
-          appointment?.serviceNames?.length && appointment.serviceNames.length > 0
-            ? appointment.serviceNames
-            : resolvedServices.map((service) => service.name)
-        const serviceLabel =
-          serviceNames.length > 0
-            ? serviceNames.join(", ")
-            : appointment?.serviceName ?? "Layanan Klinik"
-        const medicinesUsed = record.prescription ?? []
-        const medicineCost = medicinesUsed.reduce((sum, rx) => {
-          const medicine = medicinesMap.get(rx.medicineId)
-          return sum + (medicine?.price ?? 0) * rx.quantity
-        }, 0)
-
-        return {
-          id: record.id,
-          patientId: patient?.id ?? record.patientId,
-          patientName: patient?.name ?? appointment?.patientName ?? "Pasien Tidak Diketahui",
-          serviceName: serviceLabel,
-          category: resolvedServices[0]?.category ?? fallbackService?.category ?? "Lainnya",
-          date: record.date,
-          treatment: record.treatment,
-          medicines: medicinesUsed.map((rx) => rx.medicineName),
-          serviceCost,
-          medicineCost,
-          total: serviceCost + medicineCost,
-        }
-      })
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-  }, [records, appointments, patients, services, medicines])
 
   const paymentSummaryMap = new Map(paymentSummaries.map((summary) => [summary.id, summary]))
   const paidRecordIds = new Set(paymentRecords.map((payment) => payment.medicalRecordId))
@@ -257,7 +198,11 @@ export default function PembayaranPage() {
         description: `Pembayaran untuk ${selectedSummary.patientName} sejumlah ${formatCurrency(selectedSummary.total)} telah disimpan.`,
       })
       
-      await refetchPayments()
+      // Memuat ulang kedua data untuk memastikan konsistensi
+      await Promise.all([
+        refetchPayments(),
+        refetchSummaries(),
+      ])
       handleDialogOpenChange(false)
     } catch (error) {
       console.error("Gagal menambahkan pembayaran", error)
@@ -271,14 +216,10 @@ export default function PembayaranPage() {
     }
   }
 
-  const isLoading = recordsLoading || patientsLoading || appointmentsLoading || servicesLoading || medicinesLoading || paymentsLoading
-  const combinedError = recordsError || patientsError || appointmentsError || servicesError || medicinesError || paymentsError
+  const isLoading = summariesLoading || paymentsLoading
+  const combinedError = summariesError || paymentsError
   const handleRetry = () => {
-    if (recordsError) refetchRecords()
-    if (patientsError) refetchPatients()
-    if (appointmentsError) refetchAppointments()
-    if (servicesError) refetchServices()
-    if (medicinesError) refetchMedicines()
+    if (summariesError) refetchSummaries()
     if (paymentsError) refetchPayments()
   }
 

@@ -12,6 +12,7 @@ import { useState, useEffect } from "react"
  * - "doctors"
  * - "services"
  * - "appointments"
+ * - "appointments/today"
  * - "medical-records"
  * - "medicines"
  * - "medical-equipments"
@@ -43,6 +44,7 @@ import {
   getDoctors,
   getServices,
   getAppointments,
+  getTodayAppointments,
   getMedicalRecords,
   getMedicines,
   getMedicalEquipments,
@@ -63,6 +65,7 @@ type CollectionType =
   | "doctors"
   | "services"
   | "appointments"
+  | "appointments/today"
   | "medical-records"
   | "medicines"
   | "medical-equipments"
@@ -115,6 +118,7 @@ export function useClinicData<T extends DataType>(
     doctors: getDoctors as () => Promise<T[]>,
     services: getServices as () => Promise<T[]>,
     appointments: getAppointments as () => Promise<T[]>,
+    "appointments/today": getTodayAppointments as () => Promise<T[]>,
     "medical-records": getMedicalRecords as () => Promise<T[]>,
     medicines: getMedicines as () => Promise<T[]>,
     "medical-equipments": getMedicalEquipments as () => Promise<T[]>,
