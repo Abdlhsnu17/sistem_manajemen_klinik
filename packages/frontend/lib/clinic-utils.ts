@@ -18,6 +18,7 @@ import type {
     Patient,
     PatientNotification,
     PaymentRecord,
+    PaymentSummary,
     PharmacyRequest,
     SatisfactionSurvey,
     Service,
@@ -402,6 +403,57 @@ export async function deletePayment(id: string): Promise<void> {
 
 export async function addPayment(payment: Omit<PaymentRecord, "id" | "createdAt">): Promise<PaymentRecord> {
   return createPayment(payment)
+}
+
+export async function getPaymentSummaries(): Promise<PaymentSummary[]> {
+  const [records, appointments, services, medicines] = await Promise.all([
+    getMedicalRecords(),
+    getAppointments(),
+    getServices(),
+    getMedicines(),
+  ])
+
+  return records.map((record) => {
+    const appointment = appointments.find((item) => item.id === record.appointmentId)
+    const appointmentServiceIds =
+      appointment?.serviceIds?.length && appointment.serviceIds.length > 0
+        ? appointment.serviceIds
+        : appointment?.serviceId
+          ? [appointment.serviceId]
+          : []
+    const resolvedServices = appointmentServiceIds
+      .map((id) => services.find((service) => service.id === id))
+      .filter((service): service is Service => Boolean(service))
+    const serviceCost = resolvedServices.reduce((sum, service) => sum + service.price, 0)
+    const medicineCost = (record.prescription ?? []).reduce((sum, prescription) => {
+      const medicine = medicines.find((item) => item.id === prescription.medicineId)
+      return sum + (medicine?.price ?? 0) * prescription.quantity
+    }, 0)
+    const serviceNames =
+      resolvedServices.length > 0
+        ? resolvedServices.map((service) => service.name)
+        : appointment?.serviceName
+          ? [appointment.serviceName]
+          : ["Layanan Klinik"]
+    const category =
+      resolvedServices.length > 0
+        ? Array.from(new Set(resolvedServices.map((service) => service.category))).join(", ")
+        : "Layanan"
+
+    return {
+      id: record.id,
+      patientId: record.patientId,
+      patientName: appointment?.patientName ?? "Pasien",
+      serviceName: serviceNames.join(", "),
+      category,
+      date: record.date,
+      treatment: record.treatment,
+      medicines: (record.prescription ?? []).map((prescription) => prescription.medicineName),
+      serviceCost,
+      medicineCost,
+      total: serviceCost + medicineCost,
+    }
+  })
 }
 
 // Utility functions

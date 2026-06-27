@@ -29,7 +29,10 @@ import type {
   Medicine,
   MedicalEquipment,
   PaymentRecord,
+  PaymentSummary,
   LabResult,
+  DocumentCategory,
+  DocumentUpload,
   PharmacyRequest,
   InsuranceProfile,
   InsuranceBridgeMember,
@@ -49,7 +52,9 @@ import {
   getMedicines,
   getMedicalEquipments,
   getLabResults,
+  getDocuments,
   getPayments,
+  getPaymentSummaries,
   getPharmacyRequests,
   getInsuranceProfiles,
   getInsuranceBridgeMembers,
@@ -71,6 +76,9 @@ type CollectionType =
   | "medical-equipments"
   | "lab-results"
   | "payments"
+  | "payment-summaries"
+  | "documents"
+  | `documents?category=${DocumentCategory}`
   | "pharmacy-requests"
   | "insurance-profiles"
   | "insurance-bridge-members"
@@ -90,6 +98,8 @@ type DataType =
   | MedicalEquipment
   | LabResult
   | PaymentRecord
+  | PaymentSummary
+  | DocumentUpload
   | PharmacyRequest
   | InsuranceProfile
   | InsuranceBridgeMember
@@ -107,42 +117,61 @@ interface UseClinicDataResult<T> {
 }
 
 export function useClinicData<T extends DataType>(
-  collection: CollectionType
+  collection: CollectionType,
+  refreshKey?: unknown
 ): UseClinicDataResult<T> {
   const [data, setData] = useState<T[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
 
-  const fetchers: Record<CollectionType, () => Promise<T[]>> = {
-    patients: getPatients as () => Promise<T[]>,
-    doctors: getDoctors as () => Promise<T[]>,
-    services: getServices as () => Promise<T[]>,
-    appointments: getAppointments as () => Promise<T[]>,
-    "appointments/today": getTodayAppointments as () => Promise<T[]>,
-    "medical-records": getMedicalRecords as () => Promise<T[]>,
-    medicines: getMedicines as () => Promise<T[]>,
-    "medical-equipments": getMedicalEquipments as () => Promise<T[]>,
-    "lab-results": getLabResults as () => Promise<T[]>,
-    payments: getPayments as () => Promise<T[]>,
-    "pharmacy-requests": getPharmacyRequests as () => Promise<T[]>,
-    "insurance-profiles": getInsuranceProfiles as () => Promise<T[]>,
-    "insurance-bridge-members": getInsuranceBridgeMembers as () => Promise<T[]>,
-    beds: getBeds as () => Promise<T[]>,
-    "inpatient-admissions": getAdmissions as () => Promise<T[]>,
-    "doctor-visit-notes": getVisitNotes as () => Promise<T[]>,
-    "patient-notifications": getPatientNotifications as () => Promise<T[]>,
-    "satisfaction-surveys": getSatisfactionSurveys as () => Promise<T[]>,
+  const getFetcher = (): (() => Promise<T[]>) => {
+    if (collection.startsWith("documents?category=")) {
+      const category = collection.split("=").at(1) as DocumentCategory | undefined
+      return (() => getDocuments(category) as Promise<T[]>)
+    }
+    if (collection === "documents") {
+      const category =
+        typeof refreshKey === "string" && refreshKey !== "semua-kategori"
+          ? (refreshKey as DocumentCategory)
+          : undefined
+      return (() => getDocuments(category) as Promise<T[]>)
+    }
+
+    const fetchers: Record<Exclude<CollectionType, `documents?category=${DocumentCategory}`>, () => Promise<T[]>> = {
+      patients: getPatients as () => Promise<T[]>,
+      doctors: getDoctors as () => Promise<T[]>,
+      services: getServices as () => Promise<T[]>,
+      appointments: getAppointments as () => Promise<T[]>,
+      "appointments/today": getTodayAppointments as () => Promise<T[]>,
+      "medical-records": getMedicalRecords as () => Promise<T[]>,
+      medicines: getMedicines as () => Promise<T[]>,
+      "medical-equipments": getMedicalEquipments as () => Promise<T[]>,
+      "lab-results": getLabResults as () => Promise<T[]>,
+      payments: getPayments as () => Promise<T[]>,
+      "payment-summaries": getPaymentSummaries as () => Promise<T[]>,
+      documents: getDocuments as () => Promise<T[]>,
+      "pharmacy-requests": getPharmacyRequests as () => Promise<T[]>,
+      "insurance-profiles": getInsuranceProfiles as () => Promise<T[]>,
+      "insurance-bridge-members": getInsuranceBridgeMembers as () => Promise<T[]>,
+      beds: getBeds as () => Promise<T[]>,
+      "inpatient-admissions": getAdmissions as () => Promise<T[]>,
+      "doctor-visit-notes": getVisitNotes as () => Promise<T[]>,
+      "patient-notifications": getPatientNotifications as () => Promise<T[]>,
+      "satisfaction-surveys": getSatisfactionSurveys as () => Promise<T[]>,
+    }
+
+    const fetcher = fetchers[collection as Exclude<CollectionType, `documents?category=${DocumentCategory}`>]
+    if (!fetcher) {
+      throw new Error(`Unknown collection: ${collection}`)
+    }
+    return fetcher
   }
 
   const fetchData = async () => {
     try {
       setLoading(true)
       setError(null)
-      const fetcher = fetchers[collection]
-      if (!fetcher) {
-        throw new Error(`Unknown collection: ${collection}`)
-      }
-      const result = await fetcher()
+      const result = await getFetcher()()
       setData(result)
     } catch (err) {
       setError(err instanceof Error ? err : new Error(String(err)))
@@ -153,7 +182,7 @@ export function useClinicData<T extends DataType>(
 
   useEffect(() => {
     fetchData()
-  }, [collection])
+  }, [collection, refreshKey])
 
   const refetch = async () => {
     await fetchData()
@@ -165,12 +194,12 @@ export function useClinicData<T extends DataType>(
 /**
  * Loading component untuk menampilkan state loading
  */
-export function DataLoading() {
+export function DataLoading({ message = "Memuat data..." }: { message?: string }) {
   return (
     <div className="flex items-center justify-center p-8">
       <div className="text-center">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
-        <p className="text-muted-foreground">Memuat data...</p>
+        <p className="text-muted-foreground">{message}</p>
       </div>
     </div>
   )

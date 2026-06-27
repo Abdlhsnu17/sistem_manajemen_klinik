@@ -143,6 +143,20 @@ export interface PaymentRecord {
   paidAt: string
 }
 
+export interface PaymentSummary {
+  id: string
+  patientId: string
+  patientName: string
+  serviceName: string
+  category: string
+  date: string
+  treatment: string
+  medicines: string[]
+  serviceCost: number
+  medicineCost: number
+  total: number
+}
+
 export type DocumentCategory =
   | "laporan-barang-masuk"
   | "berita-surat-masuk"

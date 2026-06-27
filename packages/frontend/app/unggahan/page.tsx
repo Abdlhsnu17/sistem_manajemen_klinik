@@ -57,10 +57,8 @@ export default function UnggahanPage() {
   const [filterCategory, setFilterCategory] = useState<DocumentCategory | typeof ALL_CATEGORY_FILTER_VALUE>(
     ALL_CATEGORY_FILTER_VALUE,
   )
-  const documentEndpoint =
-    filterCategory === ALL_CATEGORY_FILTER_VALUE ? "documents" : `documents?category=${filterCategory}`
   const { data: documents = [], loading, error, refetch: loadDocuments } = useClinicData<DocumentUpload>(
-    documentEndpoint,
+    "documents",
     filterCategory,
   )
 
@@ -287,7 +285,7 @@ export default function UnggahanPage() {
 
           {error && (
             <Alert className="bg-destructive/10 border-destructive">
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>{error.message}</AlertDescription>
             </Alert>
           )}
 

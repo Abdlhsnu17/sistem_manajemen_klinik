@@ -260,15 +260,16 @@ export default function Header({
           </PopoverTrigger>
           <PopoverContent
             align="end"
-            className="w-80 space-y-3 rounded-3xl border border-border/30 bg-surface p-4 shadow-[0_25px_60px_rgba(15,23,42,0.25)]"
+            sideOffset={10}
+            className="w-72 space-y-3 rounded-xl border border-border/60 bg-popover p-3 shadow-[0_14px_32px_rgba(15,23,42,0.16)]"
           >
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold">Notifikasi</p>
               <span className="text-xs text-muted-foreground">{notificationCount} baru</span>
             </div>
-            <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
+            <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
               {visibleNotifications.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="rounded-lg bg-background px-3 py-2 text-xs text-muted-foreground">
                   Tidak ada notifikasi terbaru saat ini.
                 </p>
               ) : (
@@ -276,10 +277,10 @@ export default function Header({
                   <div
                     key={notification.id}
                     className={cn(
-                      'rounded-2xl border px-3 py-2 shadow-[inset_2px_2px_10px_rgba(24,30,91,0.1)]',
+                      'rounded-lg border px-3 py-2',
                       notification.severity === 'warning'
-                        ? 'border-destructive/60 bg-destructive/10 text-destructive-foreground'
-                        : 'border-border/40 bg-surface text-foreground'
+                        ? 'border-destructive/40 bg-destructive/10 text-destructive-foreground'
+                        : 'border-border/50 bg-background text-foreground'
                     )}
                   >
                     <p className="text-sm font-semibold text-foreground">{notification.title}</p>
