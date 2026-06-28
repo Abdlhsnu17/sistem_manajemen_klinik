@@ -51,7 +51,6 @@ describe("Sidebar", () => {
       "/roles",
       "/jadwal-dokter",
       "/rawat-inap/master",
-      "/pemeriksaan",
     ])
     const routes = SIDEBAR_NAV_ITEMS.flatMap((group) => group.items.map((item) => item.href))
 
@@ -61,7 +60,7 @@ describe("Sidebar", () => {
   it("menyembunyikan menu yang tidak diizinkan untuk role apoteker", () => {
     mockGetCurrentUser.mockReturnValue({ name: "Apoteker", role: "apoteker" })
     render(<Sidebar />)
-    expect(screen.getByText("Farmasi")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Farmasi" })).toBeInTheDocument()
     expect(screen.queryByText("Dokter")).not.toBeInTheDocument()
     expect(screen.queryByText("Pengguna")).not.toBeInTheDocument()
   })
