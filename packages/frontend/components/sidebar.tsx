@@ -4,13 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { getCurrentUser, logout } from "@/lib/auth-utils";
 import { LOGO_SRC } from "@/lib/brand";
-import { getAllowedModuleSections } from "@/lib/module-registry";
-import {
-  getAllowedModuleHrefs,
-  loadRoleAccessSettings,
-  ROLE_ACCESS_CHANGED_EVENT,
-  type RoleAccessSettings,
-} from "@/lib/role-access";
+import { SIDEBAR_NAV_ITEMS } from "@/lib/sidebar-nav";
 import { cn } from "@/lib/utils";
 import {
     ChevronLeft,
@@ -20,7 +14,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 
 type SidebarProps = {
   collapsed?: boolean
@@ -38,7 +32,6 @@ export default function Sidebar({
   const pathname = usePathname()
   const router = useRouter()
   const user = getCurrentUser()
-  const [roleAccessSettings, setRoleAccessSettings] = useState<RoleAccessSettings>({})
 
   const sidebarWidthClass = collapsed ? "md:w-16" : "md:w-64"
   const handleLinkClick = () => {
@@ -52,23 +45,13 @@ export default function Sidebar({
     router.push("/login")
   }
 
-  useEffect(() => {
-    const refreshRoleAccess = () => setRoleAccessSettings(loadRoleAccessSettings())
-
-    refreshRoleAccess()
-    window.addEventListener(ROLE_ACCESS_CHANGED_EVENT, refreshRoleAccess)
-    window.addEventListener("storage", refreshRoleAccess)
-
-    return () => {
-      window.removeEventListener(ROLE_ACCESS_CHANGED_EVENT, refreshRoleAccess)
-      window.removeEventListener("storage", refreshRoleAccess)
-    }
-  }, [])
-
-  const filteredSections = getAllowedModuleSections(
-    user?.role,
-    getAllowedModuleHrefs(user?.role, roleAccessSettings)
-  )
+  const visibleNavGroups = useMemo(() => {
+    if (!user) return [];
+    return SIDEBAR_NAV_ITEMS.map(group => ({
+      ...group,
+      items: group.items.filter(item => item.roles.includes(user.role))
+    })).filter(group => group.items.length > 0);
+  }, [user]);
 
   const handleToggleDesktop = () => {
     onToggleDesktop?.()
@@ -145,24 +128,21 @@ export default function Sidebar({
                 collapsed ? "md:gap-1 md:px-2 md:py-2" : "gap-2 px-3 py-3"
               )}
             >
-              <nav className={cn("flex flex-1 flex-col", collapsed ? "md:gap-0.5" : "gap-2")}>
-                {filteredSections.map((section) => (
+              <nav className={cn("flex flex-1 flex-col", collapsed ? "md:gap-1" : "gap-4")}>
+                {visibleNavGroups.map((group) => (
                   <div
-                    key={section.id}
-                    className={cn(collapsed ? "md:space-y-0" : "space-y-1.5")}
+                    key={group.title}
+                    className={cn(collapsed ? "md:space-y-0" : "space-y-1")}
                   >
-                    {!collapsed && section.label && (
-                      <div className="space-y-0.5 px-2">
+                    {!collapsed && group.title && (
+                      <div className="px-2">
                         <p className="text-[0.62rem] uppercase tracking-[0.22em] text-muted-foreground">
-                          {section.label || "Menu Utama"}
-                        </p>
-                        <p className="text-[0.7rem] leading-snug text-muted-foreground/70">
-                          {section.hint}
+                          {group.title}
                         </p>
                       </div>
                     )}
                     <div className="flex flex-col gap-1">
-                      {section.items.map((item) => {
+                      {group.items.map((item) => {
                         const Icon = item.icon
                         const isActive =
                           pathname === item.href || pathname.startsWith(`${item.href}/`)
@@ -171,22 +151,23 @@ export default function Sidebar({
                             key={item.href}
                             href={item.href}
                             className={cn(
-                              "flex items-center rounded-[0.875rem] px-3 py-2 text-sm font-medium transition-colors",
-                              collapsed ? "md:h-10 md:justify-center md:gap-0 md:px-0 md:py-0" : "h-10 gap-3",
+                              "flex items-center rounded-[0.8rem] text-sm font-medium transition-colors",
+                              collapsed ? "md:h-10 md:justify-center md:gap-0 md:px-0 md:py-0" : "h-9 gap-3 px-3",
                               isActive
                                 ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-[--sidebar-active-shadow]"
                                 : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             )}
                             aria-label={item.title}
+                            title={item.title}
                             onClick={handleLinkClick}
                           >
                             <Icon
                               className={cn(
-                                'h-5 w-5 transition-colors',
+                                'h-4 w-4 shrink-0 transition-colors',
                                 isActive ? 'text-sidebar-primary-foreground' : 'text-sidebar-foreground/60'
                               )}
                             />
-                            <span className={cn(collapsed && "sr-only")}>{item.title}</span>
+                            <span className={cn("truncate", collapsed && "md:sr-only")}>{item.title}</span>
                           </Link>
                         )
                       })}

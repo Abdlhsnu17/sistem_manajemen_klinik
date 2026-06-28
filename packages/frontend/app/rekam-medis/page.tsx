@@ -32,8 +32,8 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/hooks/use-toast";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
+import { useToast } from "@/hooks/use-toast";
 import type {
     Appointment,
     ClinicalDecision,
@@ -50,14 +50,13 @@ import type {
 } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import {
-    createAdmission,
     calculateAge,
+    createAdmission,
     createMedicalRecord,
     deleteMedicalRecord,
     formatCurrency,
     formatDate,
-    updateMedicalRecord,
-    updateMedicine
+    updateMedicalRecord
 } from "@/lib/clinic-utils";
 import {
     Activity,
@@ -524,51 +523,45 @@ export default function RekamMedisPage() {
                   </Select>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-border/60 bg-transparent p-4 space-y-1">
-                  <p className="text-xs text-muted-foreground">Kunjungan</p>
-                  <p className="font-medium">
-                    {selectedAppointment?.patientName ??
-                      getPatientById(editingRecord?.patientId ?? "")?.name ??
-                      "-"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Dokter:{" "}
-                    {selectedAppointment?.doctorName ??
-                      editingRecord?.doctorName ??
-                      "-"}{" "}
-                    |{" "}
-                    {formatDate(
-                      selectedAppointment?.date ??
-                        editingRecord?.date ??
-                        new Date().toISOString()
-                    )}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Layanan: {getAppointmentServiceLabel(selectedAppointment)}
-                  </p>
-                </div>
+                (() => {
+                  const patient = getPatientById(selectedAppointment?.patientId ?? editingRecord?.patientId ?? "");
+                  return (
+                    <div className="rounded-2xl border border-border/60 bg-transparent p-4 space-y-1">
+                      <p className="text-xs text-muted-foreground">Kunjungan</p>
+                      <p className="font-medium">
+                        {patient?.name ?? "-"}
+                        {patient && <span className="text-sm text-muted-foreground ml-2">({calculateAge(patient.birthDate)} thn, {patient.gender})</span>}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Dokter: {selectedAppointment?.doctorName ?? editingRecord?.doctorName ?? "-"} | {formatDate(selectedAppointment?.date ?? editingRecord?.date ?? new Date().toISOString())}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Layanan: {getAppointmentServiceLabel(selectedAppointment)}
+                      </p>
+                    </div>
+                  );
+                })()
               )}
 
               {selectedAppointment && (
                 <Tabs defaultValue="info" className="w-full">
                   <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
-                    <TabsTrigger value="info">Info & Diagnosis</TabsTrigger>
+                    <TabsTrigger value="info">Diagnosis</TabsTrigger>
                     <TabsTrigger value="vitals">Vital Signs</TabsTrigger>
                     <TabsTrigger value="prescription">Resep Obat</TabsTrigger>
                     <TabsTrigger value="equipment">Alat Medis</TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="info" className="space-y-4 mt-4">
-                    <div className="rounded-lg border border-border/60 bg-transparent p-3">
-                      <p className="text-sm font-medium">{selectedAppointment.patientName}</p>
-                      <p className="text-xs text-muted-foreground">
-                        Dokter: {selectedAppointment.doctorName} | {formatDate(selectedAppointment.date)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Layanan: {getAppointmentServiceLabel(selectedAppointment)}
-                      </p>
-                    </div>
-
+                    {(() => {
+                      const patient = getPatientById(selectedAppointment.patientId);
+                      return (
+                        <div className="rounded-lg border border-border/60 bg-transparent p-3">
+                          <p className="text-sm font-medium">{patient?.name ?? selectedAppointment.patientName} <span className="text-xs text-muted-foreground">({patient ? `${calculateAge(patient.birthDate)} thn, ${patient.gender}` : '...'})</span></p>
+                          <p className="text-xs text-muted-foreground">Dokter: {selectedAppointment.doctorName} | {formatDate(selectedAppointment.date)}</p>
+                        </div>
+                      );
+                    })()}
                     <div className="space-y-2">
                       <Label htmlFor="symptoms">Keluhan / Gejala *</Label>
                       <Textarea

@@ -228,6 +228,9 @@ export default function LayananPage() {
                   ? "Perbarui informasi layanan"
                   : "Isi formulir untuk menambahkan layanan baru"}
               </DialogDescription>
+              <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-md p-2">
+                <strong>Catatan:</strong> Form ini untuk membuat <strong>master/katalog layanan</strong>, bukan untuk mencatat layanan yang diterima pasien. Data pasien akan dihubungkan dengan layanan ini di modul <strong>Antrian</strong> dan <strong>Ruang Pemeriksaan</strong>.
+              </p>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
