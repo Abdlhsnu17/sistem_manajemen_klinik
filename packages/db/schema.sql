@@ -459,7 +459,7 @@ CREATE TABLE `satisfaction_surveys` (
 CREATE TABLE `services` (
   `id` varchar(64) NOT NULL,
   `name` varchar(128) NOT NULL,
-  `category` enum('Konsultasi','Pemeriksaan','Tindakan','Laboratorium') NOT NULL,
+  `category` enum('Konsultasi','Pemeriksaan','Tindakan','Laboratorium','Radiologi') NOT NULL,
   `price` decimal(14,2) NOT NULL,
   `duration` int(11) NOT NULL,
   `description` text NOT NULL,

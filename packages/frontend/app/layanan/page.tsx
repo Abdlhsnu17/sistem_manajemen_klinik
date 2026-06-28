@@ -50,7 +50,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-const CATEGORIES: Service["category"][] = ["Konsultasi", "Pemeriksaan", "Tindakan", "Laboratorium"];
+const CATEGORIES: Service["category"][] = ["Konsultasi", "Pemeriksaan", "Tindakan", "Laboratorium", "Radiologi"];
 
 export default function LayananPage() {
   const router = useRouter()
@@ -109,7 +109,7 @@ export default function LayananPage() {
       }
 
       await refetchServices()
-      resetForm()
+      resetForm({ keepDialogOpen: !editingService })
     } catch (error) {
       toast({
         title: "Gagal Menyimpan Layanan",
@@ -121,10 +121,12 @@ export default function LayananPage() {
     }
   }
 
-  const resetForm = () => {
+  const resetForm = ({ keepDialogOpen = false }: { keepDialogOpen?: boolean } = {}) => {
     setFormData(initialFormData);
     setEditingService(null)
-    setIsDialogOpen(false)
+    if (!keepDialogOpen) {
+      setIsDialogOpen(false)
+    }
   }
 
   const handleEdit = (service: Service) => {
@@ -322,7 +324,7 @@ export default function LayananPage() {
               </div>
 
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={resetForm}>
+                <Button type="button" variant="outline" onClick={() => resetForm()}>
                   Batal
                 </Button>
                 <Button type="submit" disabled={!formData.name || isSubmitting}>
@@ -542,5 +544,5 @@ export default function LayananPage() {
         </CardContent>
       </Card>
     </div>
-  )
+  );
 }

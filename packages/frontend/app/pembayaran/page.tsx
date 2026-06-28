@@ -231,7 +231,7 @@ export default function PembayaranPage() {
             <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
               {paymentSummaries.length === 0 ? (
                 <>
-                  Belum ada rekam medis selesai yang dapat dihitung. Tambahkan tindakan di{" "}
+                  Belum ada pemeriksaan selesai yang dapat dihitung. Tambahkan tindakan di{" "}
                   <span className="font-semibold text-foreground">Ruang Pemeriksaan</span> sebelum memilih metode pembayaran.
                 </>
               ) : (

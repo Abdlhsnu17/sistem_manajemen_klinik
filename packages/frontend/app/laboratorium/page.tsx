@@ -19,7 +19,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
-import type { LabResult, Patient, User } from "@/lib/auth-types";
+import type { LabResult, Patient, Service, User } from "@/lib/auth-types";
 import { getCurrentUser, hasAdminAccess, hasRole, isAuthenticated } from "@/lib/auth-utils";
 import { createLabResult, deleteLabResult, formatDate } from "@/lib/clinic-utils";
 import { AlertTriangle, FlaskConical, Trash2 } from "lucide-react";
@@ -27,20 +27,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PatientCombobox } from "./patient-combobox";
 
-const defaultTests = [
-  "Hemoglobin",
-  "Kolesterol Total",
-  "Gula Darah Puasa / HbA1c",
-  "Fungsi Hati (SGOT / SGPT)",
-  "Kreatinin",
-]
-
 export default function LaboratoriumPage() {
   const router = useRouter();
   const { data: patients, loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients");
   const { data: labResults, loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results");
+  const { data: labServices = [], loading: servicesLoading, error: servicesError, refetch: refetchLabServices } = useClinicData<Service>("services?category=Laboratorium");
 
-  const [activeTests, setActiveTests] = useState<string[]>(["Hemoglobin", "Gula Darah Puasa / HbA1c"])
+  const [activeTests, setActiveTests] = useState<string[]>([])
   const [selectedPatientId, setSelectedPatientId] = useState("")
   const [testValues, setTestValues] = useState<Record<string, string>>({})
   const [labNotes, setLabNotes] = useState("")
@@ -75,8 +68,8 @@ export default function LaboratoriumPage() {
     )
   }
 
-  const resetToDefault = () => {
-    setActiveTests(["Hemoglobin", "Gula Darah Puasa / HbA1c"])
+  const clearActiveTests = () => {
+    setActiveTests([])
   }
 
   const selectedPatientLabResults = useMemo(() => {
@@ -186,13 +179,15 @@ export default function LaboratoriumPage() {
     }
   };
 
-  const combinedError = patientsError || labResultsError;
+  const combinedError = patientsError || labResultsError || servicesError;
   const handleRetry = () => {
     if (patientsError) refetchPatients();
     if (labResultsError) refetchLabResults();
+    if (servicesError) refetchLabServices();
   };
 
-  if (patientsLoading || labResultsLoading) return <DataLoading />;
+  const isLoading = patientsLoading || labResultsLoading || servicesLoading;
+  if (isLoading) return <DataLoading message="Memuat data laboratorium..." />;
   if (combinedError) return <DataError error={combinedError} onRetry={handleRetry} />;
 
   const selectedPatient = patients?.find((patient) => patient.id === selectedPatientId)
@@ -242,24 +237,27 @@ export default function LaboratoriumPage() {
             <Badge>{activeTests.length} aktif</Badge>
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {[...defaultTests, ...activeTests.filter((test) => !defaultTests.includes(test))].map(
-              (test) => (
+            {labServices.length === 0 ? (
+              <p className="text-sm text-muted-foreground col-span-full">
+                Tidak ada layanan laboratorium yang terdaftar. Silakan tambahkan di modul Layanan dengan kategori &quot;Laboratorium&quot;.
+              </p>
+            ) : labServices.map((service) => (
                 <button
-                  key={test}
+                  key={service.id}
                   type="button"
-                  onClick={() => toggleTest(test)}
+                  onClick={() => toggleTest(service.name)}
                   className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left transition ${
-                    activeTests.includes(test)
+                    activeTests.includes(service.name)
                       ? "border-primary/70 bg-primary/10 text-foreground"
                       : "border-border bg-background text-muted-foreground"
                   }`}
                 >
-                  <span>{test}</span>
+                  <span>{service.name}</span>
                   <span className="text-xs font-semibold">
-                    {activeTests.includes(test) ? "Aktif" : "Tambah"}
+                    {activeTests.includes(service.name) ? "Aktif" : "Tambah"}
                   </span>
                 </button>
-              )
+              ),
             )}
           </div>
           {activeTests.length > 0 && (
@@ -291,19 +289,19 @@ export default function LaboratoriumPage() {
           </div>
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" onClick={handleSaveResults}>
-              Simpan hasil ke Ruang Pemeriksaan
+              Simpan hasil ke Rekam Medis
             </Button>
             <Button variant="outline" onClick={handleResetInputs}>
               Reset input
             </Button>
-            <Button variant="ghost" onClick={resetToDefault}>
-              Reset daftar standar
+            <Button variant="ghost" onClick={clearActiveTests}>
+              Hapus Pilihan Tes
             </Button>
           </div>
           <div className="rounded-2xl border border-border bg-transparent p-4 space-y-2">
             <p className="text-sm font-medium text-foreground">Ringkasan penyimpanan</p>
             <p className="text-xs text-muted-foreground">
-              Data hasil laboratorium akan otomatis muncul di Ruang Pemeriksaan. Simpan dan buka Ruang Pemeriksaan untuk meninjau riwayat pasien.
+              Data hasil laboratorium akan otomatis muncul di halaman Ruang Pemeriksaan. Simpan dan buka halaman Ruang Pemeriksaan untuk meninjau riwayat pasien.
             </p>
             {selectedPatient && (
               <p className="text-xs text-muted-foreground">
@@ -376,10 +374,10 @@ export default function LaboratoriumPage() {
         <CardHeader className="space-y-1">
           <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Integrasi EMR</p>
           <CardTitle className="text-xl font-semibold text-foreground">
-            Hasil laboratorium langsung ke pemeriksaan pasien
+            Hasil laboratorium langsung ke rekam medis pasien
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Setelah disimpan, dokter atau staf medis dapat meninjau hasil ini di Ruang Pemeriksaan. Gunakan tombol di bawah untuk menuju pasien atau hasil pemeriksaan terkait.
+            Setelah disimpan, dokter atau staf medis dapat meninjau hasil ini di halaman Ruang Pemeriksaan. Gunakan tombol di bawah untuk menuju pasien atau rekam medis terkait.
           </p>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
@@ -392,7 +390,7 @@ export default function LaboratoriumPage() {
             className="gap-2"
             onClick={() => router.push("/rekam-medis")}
           >
-            Lihat Ruang Pemeriksaan
+            Buka Ruang Pemeriksaan
           </Button>
         </CardContent>
       </Card>

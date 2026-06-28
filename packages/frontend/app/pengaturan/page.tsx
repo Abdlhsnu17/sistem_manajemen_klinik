@@ -173,18 +173,15 @@ export default function PengaturanPage() {
       const formData = new FormData();
       formData.append('avatar', avatarFile);
 
-      // Panggil fungsi utilitas yang sudah mengelola otentikasi
       const updatedUser = await updateUserAvatar(formData);
 
-      const userFromStorage = getCurrentUser();
-      if (userFromStorage) {
-        const newUserState = { ...userFromStorage, ...updatedUser };
-        // Perbarui state lokal dan localStorage
-        localStorage.setItem('clinic_current_user', JSON.stringify(newUserState));
-        setCurrentUser(newUserState as SafeUser & { avatarUrl?: string });
-        // State lokal dan localStorage telah diperbarui.
-        // Idealnya, komponen lain seperti sidebar akan ikut terupdate melalui global state management (e.g., Context API).
-      }
+      // Perbarui data pengguna di localStorage dan state dengan data terbaru dari server.
+      // Ini memastikan bahwa cache di sisi klien sinkron dengan sumber kebenaran (backend),
+      // dan tidak lagi menggabungkan dengan data lama yang mungkin sudah usang.
+      localStorage.setItem('clinic_current_user', JSON.stringify(updatedUser));
+      setCurrentUser(updatedUser as SafeUser & { avatarUrl?: string });
+      // TODO: Implementasikan state management global (seperti Context API atau Zustand)
+      // untuk menyebarkan perubahan user state ke seluruh komponen (misal: sidebar) tanpa perlu me-refresh halaman.
 
       toast({ title: "Foto Profil Diperbarui", description: "Foto profil Anda berhasil diubah." });
       setAvatarFile(null);

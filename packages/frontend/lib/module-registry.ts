@@ -44,7 +44,7 @@ export const moduleSections: ModuleSection[] = [
   {
     id: "operasional-klinik",
     label: "Operasional Klinik",
-    hint: "Ringkasan, pendaftaran, antrian, pemeriksaan, dan rawat inap",
+    hint: "Ringkasan, pendaftaran, antrian, rawat inap, dan rekam medis",
     items: [
       {
         title: "Dashboard",
@@ -63,30 +63,30 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-chart-1/10 text-chart-1",
       },
       {
-        title: "Pendaftaran & Antrian",
+        title: "Jadwal & Antrian",
         shortTitle: "Antrian",
-        description: "Daftarkan kunjungan, pilih layanan, dan pantau status antrian.",
+        description: "Pantau jadwal, nomor antrian, dan status pelayanan.",
         href: "/antrian",
         icon: CalendarDays,
         roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan", "resepsionis"],
         toneClassName: "bg-chart-4/15 text-chart-4",
       },
       {
-        title: "Ruang Pemeriksaan",
-        shortTitle: "Pemeriksaan",
-        description: "Catat hasil pemeriksaan, keputusan dokter, resep, rujukan, atau rawat inap.",
-        href: "/rekam-medis",
-        icon: FileText,
-        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan"],
-        toneClassName: "bg-chart-5/10 text-chart-5",
-      },
-      {
         title: "Rawat Inap",
-        description: "Kelola pasien rawat inap dari keputusan pemeriksaan sampai keluar.",
+        description: "Kelola kamar, bed, admisi, dan visit dokter.",
         href: "/rawat-inap",
         icon: BedDouble,
         roles: ["admin", "admin-ruangan", "perawat"],
         toneClassName: "bg-chart-2/10 text-chart-2",
+      },
+      {
+        title: "Ruang Pemeriksaan",
+        shortTitle: "Pemeriksaan",
+        description: "Catat diagnosis, tindakan, resep, dan riwayat pasien.",
+        href: "/rekam-medis",
+        icon: FileText,
+        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan"],
+        toneClassName: "bg-chart-5/10 text-chart-5",
       },
     ],
   },
@@ -104,9 +104,8 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-accent/15 text-accent",
       },
       {
-        title: "Katalog Layanan",
-        shortTitle: "Layanan",
-        description: "Master jenis layanan, durasi, tarif, dan kategori untuk pendaftaran.",
+        title: "Layanan",
+        description: "Kelola katalog layanan, durasi, dan tarif.",
         href: "/layanan",
         icon: ClipboardList,
         roles: ["admin", "admin-ruangan", "pasien"],
@@ -117,7 +116,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Input dan telusuri hasil pemeriksaan penunjang.",
         href: "/laboratorium",
         icon: FlaskConical,
-        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan", "resepsionis", "analis-lab"],
+        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan", "analis-lab"],
         toneClassName: "bg-chart-3/10 text-chart-3",
       },
     ],
@@ -129,7 +128,7 @@ export const moduleSections: ModuleSection[] = [
     items: [
       {
         title: "Farmasi",
-        description: "Proses resep yang dibuat dari Ruang Pemeriksaan.",
+        description: "Verifikasi e-resep dan proses penyerahan obat.",
         href: "/farmasi",
         icon: Package,
         roles: ["admin", "admin-ruangan", "apoteker"],
@@ -161,7 +160,7 @@ export const moduleSections: ModuleSection[] = [
     items: [
       {
         title: "Pembayaran",
-        description: "Catat pembayaran dari layanan, tindakan, obat, dan rawat inap.",
+        description: "Catat pembayaran dan metode transaksi pasien.",
         href: "/pembayaran",
         icon: CreditCard,
         roles: ["admin", "admin-ruangan", "resepsionis", "apoteker"],

@@ -10,7 +10,7 @@ Tujuan dari pengembangan sistem SIMKLAB adalah sebagai berikut:
 
 - Menyediakan sistem informasi klinik yang terpusat dan mudah dikelola.
 - Mendukung proses pelayanan pasien dari pendaftaran hingga pembayaran secara digital.
-- Memudahkan pencatatan rekam medis, hasil laboratorium, serta permintaan farmasi.
+- Memudahkan pencatatan hasil pemeriksaan (rekam medis), hasil laboratorium, serta permintaan farmasi.
 - Mendukung pengelolaan data dokter, layanan, alat medis, dan obat secara terstruktur.
 - Meningkatkan akurasi data, efisiensi kerja, dan keterlacakan aktivitas operasional klinik.
 - Menyediakan aplikasi berbasis web yang dapat diakses sesuai hak akses masing-masing pengguna.
@@ -22,7 +22,7 @@ Ruang lingkup pengembangan SIMKLAB meliputi:
 - Pengelolaan data pasien
 - Pengelolaan data dokter dan layanan klinik
 - Pengelolaan jadwal dan antrian kunjungan
-- Pengelolaan rekam medis pasien
+- Pengelolaan hasil pemeriksaan (rekam medis) pasien
 - Pengelolaan hasil laboratorium
 - Pengelolaan obat dan permintaan farmasi
 - Pengelolaan alat medis
