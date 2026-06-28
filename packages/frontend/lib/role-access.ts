@@ -15,11 +15,38 @@ export const MANAGED_ROLE_ORDER: UserRole[] = [
   "resepsionis",
   "apoteker",
   "analis-lab",
+  "kasir",
+  "manajemen",
   "pasien",
 ];
 
 const allModuleHrefs = moduleSections.flatMap((section) => section.items.map((item) => item.href));
 const validModuleHrefs = new Set(allModuleHrefs);
+const PUBLIC_PATHS = new Set(["/", "/login", "/daftar", "/lupa-password"]);
+
+const READABLE_COLLECTION_ROLES: Record<string, UserRole[]> = {
+  patients: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "resepsionis", "kasir", "manajemen"],
+  users: ["admin", "super-admin"],
+  doctors: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "apoteker", "analis-lab", "resepsionis", "kasir", "manajemen", "pasien"],
+  services: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "apoteker", "analis-lab", "resepsionis", "kasir", "manajemen", "pasien"],
+  appointments: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "resepsionis", "kasir", "manajemen"],
+  "appointments/today": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "resepsionis", "kasir", "manajemen"],
+  "medical-records": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "analis-lab", "apoteker", "kasir", "manajemen"],
+  medicines: ["admin", "admin-ruangan", "apoteker", "dokter", "bidan", "perawat", "kasir", "manajemen"],
+  "medical-equipments": ["admin", "admin-ruangan", "perawat", "dokter", "manajemen"],
+  "lab-results": ["admin", "admin-ruangan", "analis-lab", "dokter", "bidan", "perawat", "manajemen"],
+  payments: ["admin", "admin-ruangan", "resepsionis", "kasir", "manajemen"],
+  "payment-summaries": ["admin", "admin-ruangan", "resepsionis", "kasir", "manajemen"],
+  documents: ["admin", "admin-ruangan", "resepsionis", "manajemen"],
+  "pharmacy-requests": ["admin", "admin-ruangan", "apoteker", "dokter", "bidan", "perawat", "kasir", "manajemen"],
+  "insurance-profiles": ["admin", "admin-ruangan", "resepsionis", "dokter", "bidan", "kasir"],
+  "insurance-bridge-members": ["admin", "admin-ruangan", "resepsionis", "kasir"],
+  beds: ["admin", "admin-ruangan", "perawat", "dokter", "bidan", "manajemen"],
+  "inpatient-admissions": ["admin", "admin-ruangan", "perawat", "dokter", "bidan", "manajemen"],
+  "doctor-visit-notes": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "manajemen"],
+  "patient-notifications": ["admin", "admin-ruangan", "resepsionis"],
+  "satisfaction-surveys": ["admin", "admin-ruangan", "resepsionis", "pasien", "manajemen"],
+};
 
 function canRoleUseModule(role: UserRole, href: string) {
   if (href !== "/pengguna") return true;
@@ -107,4 +134,43 @@ export function getAllowedModuleHrefs(
   if (role === "super-admin") return new Set(allModuleHrefs);
 
   return new Set(normalizeRoleAccessSettings(settings)[role] ?? []);
+}
+
+export function canRoleAccessPath(
+  role: Pick<User, "role">["role"] | null | undefined,
+  pathname: string,
+  settings: RoleAccessSettings = getDefaultRoleAccessSettings()
+) {
+  if (PUBLIC_PATHS.has(pathname)) return true;
+  if (!role) return false;
+
+  const matchedModule = allModuleHrefs
+    .filter((href) => pathname === href || pathname.startsWith(`${href}/`))
+    .sort((a, b) => b.length - a.length)[0];
+
+  if (!matchedModule) return true;
+  return getAllowedModuleHrefs(role, settings).has(matchedModule);
+}
+
+export function getRoleLandingPath(
+  role: Pick<User, "role">["role"] | null | undefined,
+  settings: RoleAccessSettings = getDefaultRoleAccessSettings()
+) {
+  if (!role) return "/login";
+
+  const allowedHrefs = getAllowedModuleHrefs(role, settings);
+  if (allowedHrefs.has("/dashboard")) return "/dashboard";
+
+  return allModuleHrefs.find((href) => allowedHrefs.has(href)) ?? "/pengaturan";
+}
+
+export function canRoleReadCollection(
+  role: Pick<User, "role">["role"] | null | undefined,
+  collection: string
+) {
+  if (!role) return false;
+  if (role === "super-admin" || role === "admin") return true;
+
+  const baseCollection = collection.startsWith("documents?category=") ? "documents" : collection;
+  return READABLE_COLLECTION_ROLES[baseCollection]?.includes(role) ?? false;
 }

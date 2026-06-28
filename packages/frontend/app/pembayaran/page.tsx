@@ -1,409 +1,52 @@
-"use client"
+"use client";
+import { CreditCard, HandCoins, Landmark, QrCode, ShieldCheck } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
-import { useToast } from "@/hooks/use-toast";
-import type {
-    PaymentMethod,
-    PaymentRecord,
-} from "@/lib/auth-types";
-import { addPayment, formatCurrency, formatDate } from "@/lib/clinic-utils";
-import { CreditCard, QrCode, Shield, Wallet } from "lucide-react";
-import type { ElementType } from "react";
-import { useMemo, useState } from "react";
-
-type PaymentOption = {
-  title: string
-  description: string
-  icon: ElementType
-  badge: string
-  value: PaymentMethod
-  href?: string
-}
-
-const paymentOptions: PaymentOption[] = [
+const paymentMethods = [
   {
     title: "Tunai",
-    description: "Pembayaran langsung di loket klinik tanpa perlu tautan eksternal.",
-    icon: Wallet,
-    badge: "Pribadi",
-    value: "tunai",
+    description: "Pembayaran langsung di loket klinik.",
+    icon: <HandCoins size={48} />,
   },
   {
-    title: "Transfer Bank/Himbara",
-    description:
-      "Transfer ke HIMBARA (BSI, Mandiri, BRI, BNI) atau bank swasta (BCA, Mayapada, BSI) serta bank lain di Indonesia; gunakan kode bayar klinik.",
-    href: "https://www.himbara.or.id",
-    icon: CreditCard,
-    badge: "Elektronik",
-    value: "transfer-himbara",
+    title: "Debit Bank",
+    description: "Gunakan kartu debit Bank Mandiri atau BCA.",
+    icon: <CreditCard size={48} />,
   },
   {
-    title: "QRIS Klinik",
-    description: "Scan QRIS (kode bank klinik) untuk pembayaran cepat lewat e-wallet.",
-    href: "https://www.bi.go.id/id/ruang-media/siaran-pers/Pages/BI-Quick-Response-Code-Indonesia-Standard--QRIS-.aspx",
-    icon: QrCode,
-    badge: "Digital",
-    value: "qris",
+    title: "QRIS",
+    description: "Scan QRIS (BI) untuk transaksi cepat.",
+    icon: <QrCode size={48} />,
   },
-]
-
-const paymentMethodLabels = paymentOptions.reduce<Record<PaymentMethod, string>>((acc, option) => {
-  acc[option.value] = option.title
-  return acc
-}, {} as Record<PaymentMethod, string>)
-
-type PaymentSummary = {
-  id: string
-  patientId: string
-  patientName: string
-  serviceName: string
-  category: string
-  date: string
-  treatment: string
-  medicines: string[]
-  serviceCost: number
-  medicineCost: number
-  total: number
-}
+  {
+    title: "Asuransi Kesehatan",
+    description: "Terima polis dari mitra asuransi jiwa/kesehatan.",
+    icon: <ShieldCheck size={48} />,
+  },
+  {
+    title: "BPJS Kesehatan",
+    description: "Tranfser klaim melalui portal resmi.",
+    icon: <Landmark size={48} />,
+  },
+];
 
 export default function PembayaranPage() {
-  const { toast } = useToast()
-  // Mengambil data ringkasan tagihan dari endpoint backend.
-  const { 
-    data: paymentSummaries = [], 
-    loading: summariesLoading, 
-    error: summariesError, 
-    refetch: refetchSummaries 
-  } = useClinicData<PaymentSummary>("payment-summaries")
-  
-  const { 
-    data: paymentRecords = [], 
-    loading: paymentsLoading, 
-    error: paymentsError, 
-    refetch: refetchPayments 
-  } = useClinicData<PaymentRecord>("payments")
-
-  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
-  const [selectedSummary, setSelectedSummary] = useState<PaymentSummary | null>(null)
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>(paymentOptions[0].value)
-  const [paymentNotes, setPaymentNotes] = useState("")
-  const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const { outstandingSummaries, paidEntries, totalOutstanding, totalPaid, recentPaidEntries } = useMemo(() => {
-    const paymentSummaryMap = new Map(paymentSummaries.map((summary) => [summary.id, summary]));
-    const paidRecordIds = new Set(paymentRecords.map((payment) => payment.medicalRecordId));
-    
-    const outstanding = paymentSummaries.filter((summary) => !paidRecordIds.has(summary.id));
-    
-    const paid = paymentRecords
-      .map((payment) => {
-        const summary = paymentSummaryMap.get(payment.medicalRecordId);
-        if (!summary) return null;
-        return { ...summary, payment };
-      })
-      .filter((entry): entry is PaymentSummary & { payment: PaymentRecord } => entry !== null);
-      
-    const outstandingTotal = outstanding.reduce((sum, entry) => sum + entry.total, 0);
-    const paidTotal = paid.reduce((sum, entry) => sum + entry.payment.amount, 0);
-    
-    const recentPaid = [...paid]
-      .sort((a, b) => new Date(b.payment.paidAt).getTime() - new Date(a.payment.paidAt).getTime())
-      .slice(0, 5);
-
-    return { outstandingSummaries: outstanding, paidEntries: paid, totalOutstanding: outstandingTotal, totalPaid: paidTotal, recentPaidEntries: recentPaid };
-  }, [paymentSummaries, paymentRecords]);
-
-  const openPaymentDialog = (summary: PaymentSummary) => {
-    setSelectedSummary(summary)
-    setSelectedMethod(paymentOptions[0].value)
-    setPaymentNotes("")
-    setIsPaymentDialogOpen(true)
-  }
-
-  const handleDialogOpenChange = (open: boolean) => {
-    setIsPaymentDialogOpen(open)
-    if (!open) {
-      setSelectedSummary(null)
-      setPaymentNotes("")
-    }
-  }
-
-  const handleConfirmPayment = async () => {
-    if (!selectedSummary) return
-    setIsSubmitting(true)
-    try {
-      const newPaymentData = {
-        medicalRecordId: selectedSummary.id,
-        patientId: selectedSummary.patientId,
-        amount: selectedSummary.total,
-        method: selectedMethod,
-        notes: paymentNotes.trim() || undefined,
-        paidAt: new Date().toISOString(),
-      }
-      
-      await addPayment(newPaymentData)
-      
-      toast({
-        title: "Pembayaran Berhasil Dicatat",
-        description: `Pembayaran untuk ${selectedSummary.patientName} sejumlah ${formatCurrency(selectedSummary.total)} telah disimpan.`,
-      })
-      
-      // Memuat ulang kedua data untuk memastikan konsistensi
-      await Promise.all([
-        refetchPayments(),
-        refetchSummaries(),
-      ])
-      handleDialogOpenChange(false)
-    } catch (error) {
-      console.error("Gagal menambahkan pembayaran", error)
-      toast({
-        title: "Gagal Mencatat Pembayaran",
-        description: error instanceof Error ? error.message : "Terjadi kesalahan yang tidak diketahui.",
-        variant: "destructive",
-      })
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  const isLoading = summariesLoading || paymentsLoading
-  const combinedError = summariesError || paymentsError
-  const handleRetry = () => {
-    if (summariesError) refetchSummaries()
-    if (paymentsError) refetchPayments()
-  }
-
-  if (isLoading) return <DataLoading />
-  if (combinedError) return <DataError error={combinedError} onRetry={handleRetry} />
-
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Administrasi</p>
-        <h1 className="text-3xl font-bold text-foreground">Pencatatan Pembayaran</h1>
-        <p className="text-sm text-muted-foreground">
-          Catat pembayaran langsung seperti tunai, transfer, atau QRIS. BPJS dan asuransi swasta dikelola di modul Asuransi.
-        </p>
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">Pilih Metode Pembayaran</h1>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {paymentMethods.map((method) => (
+          <Card key={method.title} className="cursor-pointer hover:shadow-lg transition-shadow">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-lg font-medium">{method.title}</CardTitle>
+              {method.icon}
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">{method.description}</p>
+            </CardContent>
+          </Card>
+        ))}
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Wallet className="w-4 h-4" />
-            Ringkasan Tagihan
-          </CardTitle>
-          <CardDescription>
-            Perkiraan biaya dihitung dari rekam medis pasien, tindakan, dan resep yang dimasukkan sebelumnya.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-            <p>Total tagihan tertunggak: {formatCurrency(totalOutstanding)}</p>
-            <p>
-              {outstandingSummaries.length} menunggu pembayaran · {paidEntries.length} sudah tercatat
-            </p>
-            <p className="text-base font-semibold text-foreground">
-              {formatCurrency(totalPaid)}
-            </p>
-          </div>
-
-          {outstandingSummaries.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
-              {paymentSummaries.length === 0 ? (
-                <>
-                  Belum ada pemeriksaan selesai yang dapat dihitung. Tambahkan tindakan di{" "}
-                  <span className="font-semibold text-foreground">Ruang Pemeriksaan</span> sebelum memilih metode pembayaran.
-                </>
-              ) : (
-                "Semua tagihan telah dicatat dan tidak ada saldo tertunggak."
-              )}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {outstandingSummaries.map((summary) => (
-                <div
-                  key={summary.id}
-                  className="rounded-2xl border border-border bg-transparent p-4 space-y-4"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="text-[11px] uppercase tracking-[0.4em] text-muted-foreground">
-                        Pasien
-                      </p>
-                      <p className="text-base font-semibold text-foreground">
-                        {summary.patientName}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{formatDate(summary.date)}</p>
-                    </div>
-                    <Badge className="border border-border bg-transparent text-xs uppercase">
-                      {summary.category}
-                    </Badge>
-                  </div>
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0 space-y-1">
-                      <p className="text-sm font-semibold text-foreground">
-                        {summary.serviceName}
-                      </p>
-                      {summary.treatment && (
-                        <p className="text-xs text-muted-foreground">Tindakan: {summary.treatment}</p>
-                      )}
-                      {summary.medicines.length > 0 && (
-                        <p className="text-xs text-muted-foreground">
-                          Resep: {summary.medicines.slice(0, 3).join(", ")}
-                          {summary.medicines.length > 3 && ` +${summary.medicines.length - 3} lainnya`}
-                        </p>
-                      )}
-                    </div>
-                    <div className="text-right space-y-1">
-                      <p className="text-lg font-semibold text-foreground">{formatCurrency(summary.total)}</p>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => openPaymentDialog(summary)}
-                      >
-                        Catat Pembayaran
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="flex justify-between border-t border-border/30 pt-3 text-xs text-muted-foreground">
-                    <span>
-                      Layanan: <span className="text-foreground">{formatCurrency(summary.serviceCost)}</span>
-                    </span>
-                    <span>
-                      Obat: <span className="text-foreground">{formatCurrency(summary.medicineCost)}</span>
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Shield className="w-4 h-4" />
-            Riwayat Pembayaran
-          </CardTitle>
-          <CardDescription>
-            Daftar pembayaran langsung yang telah dicatat lewat sistem.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {paidEntries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Belum ada pembayaran yang dicatat. Gunakan tombol “Catat Pembayaran” pada tagihan tertunggak untuk mulai menyimpan bukti transaksi.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {recentPaidEntries.map((entry) => (
-                <div
-                  key={entry.payment.id}
-                  className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-transparent p-4"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <p className="text-[11px] uppercase tracking-[0.4em] text-muted-foreground">
-                      Pasien
-                    </p>
-                    <p className="text-base font-semibold text-foreground">
-                      {entry.patientName}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {paymentMethodLabels[entry.payment.method]} • {formatDate(entry.payment.paidAt)}
-                    </p>
-                    {entry.payment.notes && (
-                      <p className="text-xs text-muted-foreground">
-                        Catatan: {entry.payment.notes}
-                      </p>
-                    )}
-                  </div>
-                  <div className="text-right space-y-1">
-                    <p className="text-lg font-semibold text-foreground">
-                      {formatCurrency(entry.payment.amount)}
-                    </p>
-                    <Badge variant="secondary" className="capitalize">
-                      {entry.serviceName}
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Dialog open={isPaymentDialogOpen} onOpenChange={handleDialogOpenChange}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Catat Pembayaran</DialogTitle>
-            <DialogDescription>
-              Catat pembayaran langsung untuk <span className="font-semibold text-foreground">{selectedSummary?.patientName}</span>.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 pt-2">
-            <p className="text-sm text-muted-foreground">
-              Total tagihan: <span className="font-semibold text-foreground">{formatCurrency(selectedSummary?.total ?? 0)}</span>
-            </p>
-            <div className="space-y-1">
-              <Label htmlFor="payment-method">Metode Pembayaran Langsung</Label>
-              <Select
-                value={selectedMethod}
-                onValueChange={(value) => setSelectedMethod(value as PaymentMethod)}
-              >
-                <SelectTrigger id="payment-method">
-                  <SelectValue placeholder="Pilih metode" />
-                </SelectTrigger>
-                <SelectContent>
-                  {paymentOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="payment-notes">Catatan (opsional)</Label>
-              <Textarea
-                id="payment-notes"
-                placeholder="Contoh: Nomor kwitansi, referensi transfer, atau bukti QRIS"
-                value={paymentNotes}
-                onChange={(event) => setPaymentNotes(event.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter className="space-x-2">
-            <Button variant="ghost" onClick={() => handleDialogOpenChange(false)}>
-              Batal
-            </Button>
-            <Button onClick={handleConfirmPayment} disabled={!selectedSummary || isSubmitting}>
-              {isSubmitting ? "Menyimpan..." : "Simpan Pembayaran"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
-  )
+  );
 }

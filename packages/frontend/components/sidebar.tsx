@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { getCurrentUser, logout } from "@/lib/auth-utils";
 import { LOGO_SRC } from "@/lib/brand";
+import { getAllowedModuleHrefs, loadRoleAccessSettings, ROLE_ACCESS_CHANGED_EVENT } from "@/lib/role-access";
 import { SIDEBAR_NAV_ITEMS } from "@/lib/sidebar-nav";
 import { cn } from "@/lib/utils";
 import {
@@ -14,7 +15,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type SidebarProps = {
   collapsed?: boolean
@@ -32,6 +33,7 @@ export default function Sidebar({
   const pathname = usePathname()
   const router = useRouter()
   const user = getCurrentUser()
+  const [roleAccessSettings, setRoleAccessSettings] = useState(loadRoleAccessSettings)
 
   const sidebarWidthClass = collapsed ? "md:w-16" : "md:w-64"
   const handleLinkClick = () => {
@@ -47,14 +49,22 @@ export default function Sidebar({
 
   const visibleNavGroups = useMemo(() => {
     if (!user) return [];
+    const allowedHrefs = getAllowedModuleHrefs(user.role, roleAccessSettings);
     return SIDEBAR_NAV_ITEMS.map(group => ({
       ...group,
-      items:
-        user.role === "super-admin"
-          ? group.items
-          : group.items.filter(item => item.roles.includes(user.role))
+      items: group.items.filter(item => allowedHrefs.has(item.href))
     })).filter(group => group.items.length > 0);
-  }, [user]);
+  }, [roleAccessSettings, user]);
+
+  useEffect(() => {
+    const syncRoleAccessSettings = () => setRoleAccessSettings(loadRoleAccessSettings())
+    window.addEventListener(ROLE_ACCESS_CHANGED_EVENT, syncRoleAccessSettings)
+    window.addEventListener("storage", syncRoleAccessSettings)
+    return () => {
+      window.removeEventListener(ROLE_ACCESS_CHANGED_EVENT, syncRoleAccessSettings)
+      window.removeEventListener("storage", syncRoleAccessSettings)
+    }
+  }, [])
 
   const handleToggleDesktop = () => {
     onToggleDesktop?.()

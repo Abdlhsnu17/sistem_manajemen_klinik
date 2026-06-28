@@ -4,7 +4,7 @@ import { PdfReportService } from "../services/pdfReportService"
 import { requireRole } from "../middlewares/auth"
 
 export const reportsRouter = Router()
-const requireReportsAccess = requireRole("admin", "admin-ruangan")
+const requireReportsAccess = requireRole("admin", "admin-ruangan", "manajemen")
 
 /**
  * @openapi

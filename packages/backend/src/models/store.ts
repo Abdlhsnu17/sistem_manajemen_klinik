@@ -38,7 +38,7 @@ async function ensureDefaultUsersInMysql() {
 
   try {
     await db.query(
-      "ALTER TABLE users MODIFY role enum('super-admin','admin','admin-ruangan','dokter','bidan','perawat','apoteker','analis-lab','resepsionis','pasien') NOT NULL",
+      "ALTER TABLE users MODIFY role enum('super-admin','admin','admin-ruangan','dokter','bidan','perawat','apoteker','analis-lab','resepsionis','kasir','manajemen','pasien') NOT NULL",
     )
   } catch (error) {
     console.warn("[store] mysql role enum update skipped:", (error as Error)?.message ?? error)

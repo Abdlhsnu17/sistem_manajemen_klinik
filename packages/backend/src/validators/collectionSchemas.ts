@@ -47,7 +47,7 @@ export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationC
     body("medicalRecordId").isString().trim().notEmpty(),
     body("patientId").isString().trim().notEmpty(),
     body("amount").isNumeric(),
-    body("method").isString().trim().notEmpty(),
+    body("method").isIn(["Tunai", "Debit Bank", "QRIS", "Asuransi Kesehatan", "BPJS Kesehatan"]),
   ],
   beds: [
     body("bedNumber").isString().trim().notEmpty(),

@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs"
-import type { Request, Response } from "express"
+import type { NextFunction, Request, Response } from "express"
 import { NODE_ENV } from "../config/appConfig"
+import { warn as logWarn } from "../config/logger"
 import { clearAuthCookie, setAuthCookie, signAuthToken } from "../middlewares/auth"
 import { AuthService } from "../services/authService"
 import type { User } from "../types"
@@ -14,12 +15,15 @@ function isBcryptHash(value: string) {
 }
 
 export class AuthController {
-  static async login(req: Request, res: Response) {
+  static async login(req: Request, res: Response, next: NextFunction) {
     const { username, password } = req.body as { username: string; password: string }
 
     try {
       const found = await AuthService.findUserByUsername(username)
-      if (!found) return res.status(401).json({ message: "Kredensial tidak valid" })
+      if (!found) {
+        logWarn(`Login failed for username: '${username}'. User not found.`)
+        return res.status(401).json({ message: "Kredensial tidak valid" })
+      }
 
       const hasBrokenAdminSeedPassword =
         found.username === "admin" && found.password === BROKEN_ADMIN_SEED_HASH && password === DEFAULT_ADMIN_PASSWORD
@@ -29,7 +33,10 @@ export class AuthController {
         : isBcryptHash(found.password)
         ? await bcrypt.compare(password, found.password)
         : password === found.password
-      if (!passwordMatch) return res.status(401).json({ message: "Kredensial tidak valid" })
+      if (!passwordMatch) {
+        logWarn(`Login failed for username: '${username}'. Incorrect password.`)
+        return res.status(401).json({ message: "Kredensial tidak valid" })
+      }
 
       if (!isBcryptHash(found.password) || hasBrokenAdminSeedPassword) {
         const hashedPassword = await bcrypt.hash(password, 10)
@@ -40,12 +47,11 @@ export class AuthController {
       setAuthCookie(res, token)
       return res.json({ user: sanitizeUser(found) })
     } catch (error) {
-      console.error("/auth/login error", error)
-      return res.status(500).json({ message: "Internal server error" })
+      next(error)
     }
   }
 
-  static async register(req: Request, res: Response) {
+  static async register(req: Request, res: Response, next: NextFunction) {
     const { username, password, name, email } = req.body as Required<Pick<User, "username" | "password" | "name" | "email">>
     try {
       const exists = await AuthService.userExists(username, email)
@@ -61,12 +67,11 @@ export class AuthController {
       setAuthCookie(res, token)
       return res.status(201).json({ user: sanitizeUser(newUser) })
     } catch (error) {
-      console.error("/auth/register error", error)
-      return res.status(500).json({ message: "Internal server error" })
+      next(error)
     }
   }
 
-  static async requestPasswordReset(req: Request, res: Response) {
+  static async requestPasswordReset(req: Request, res: Response, next: NextFunction) {
     const { email } = req.body as { email: string }
     try {
       const userRow = await AuthService.findUserByEmail(email)
@@ -80,12 +85,11 @@ export class AuthController {
         ...(NODE_ENV !== "production" ? { devToken: payload.token } : {}),
       })
     } catch (error) {
-      console.error("/auth/request-password-reset error", error)
-      return res.status(500).json({ message: "Internal server error" })
+      next(error)
     }
   }
 
-  static async resetPassword(req: Request, res: Response) {
+  static async resetPassword(req: Request, res: Response, next: NextFunction) {
     const { token, password } = req.body as { token: string; password: string }
     try {
       const request = await AuthService.getValidPasswordResetRequest(token)
@@ -97,12 +101,11 @@ export class AuthController {
       await AuthService.markPasswordResetRequestUsed(request.id)
       return res.json({ success: true })
     } catch (error) {
-      console.error("/auth/reset-password error", error)
-      return res.status(500).json({ message: "Internal server error" })
+      next(error)
     }
   }
 
-  static async changePassword(req: Request, res: Response) {
+  static async changePassword(req: Request, res: Response, next: NextFunction) {
     const { currentPassword, newPassword } = req.body as { currentPassword: string; newPassword: string }
 
     try {
@@ -128,8 +131,7 @@ export class AuthController {
       clearAuthCookie(res)
       return res.json({ message: "Password berhasil diubah" })
     } catch (error) {
-      console.error("/auth/change-password error", error)
-      return res.status(500).json({ message: "Internal server error" })
+      next(error)
     }
   }
 

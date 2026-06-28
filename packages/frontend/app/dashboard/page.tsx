@@ -18,6 +18,8 @@ import type {
 } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import { getAllowedModuleSections } from "@/lib/module-registry";
+import { getAllowedModuleHrefs, loadRoleAccessSettings, ROLE_ACCESS_CHANGED_EVENT, canRoleReadCollection } from "@/lib/role-access";
+
 import {
     Activity,
     ArrowRight,
@@ -162,7 +164,7 @@ function buildReportRows(args: {
 }
 
 function sanitizeForCsv(value: string | number) {
-  return `"${String(value).replace(/\"/g, '""')}"`
+  return `"${String(value).replace(/"/g, '""')}"`
 }
 
 function generateCSV(rows: ReportRow[]) {
@@ -177,7 +179,7 @@ function generateCSV(rows: ReportRow[]) {
       .map(sanitizeForCsv)
       .join(",")
   )
-  return [header.map(sanitizeForCsv).join(","), ...body].join("\r\n")
+  return [header.map(sanitizeForCsv).join(","), ...body].join("\n")
 }
 
 function getModuleIconColorClass(toneClassName: string) {
@@ -318,28 +320,33 @@ const dashboardQuickAccessByRole: Partial<Record<User["role"], string[]>> = {
   perawat: ["/antrian", "/rawat-inap", "/rekam-medis", "/laboratorium", "/pasien"],
   bidan: ["/antrian", "/rekam-medis", "/laboratorium", "/pasien"],
   resepsionis: ["/pasien", "/antrian", "/pembayaran", "/asuransi", "/komunikasi"],
-  apoteker: ["/farmasi", "/obat", "/pembayaran"],
+  apoteker: ["/farmasi", "/depo-farmasi", "/pembayaran"],
   "analis-lab": ["/laboratorium"],
+  kasir: ["/pembayaran"],
+  manajemen: ["/laporan", "/pembayaran", "/pasien"],
 }
 
 export default function DashboardPage() {
   const router = useRouter()
   const [currentUser, setCurrentUser] = useState<Omit<User, "password"> | null>(null)
+  const [roleAccessSettings, setRoleAccessSettings] = useState(loadRoleAccessSettings)
+  const userRole = currentUser?.role
+  const canRead = (collection: string) => canRoleReadCollection(userRole, collection)
   
-  const { data: patientsList = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
-  const { data: doctorsList = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors")
-  const { data: appointmentsList = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments")
-  const { data: todayAppointmentsList = [], loading: todayAppointmentsLoading, error: todayAppointmentsError, refetch: refetchTodayAppointments } = useClinicData<Appointment>("appointments/today")
-  const { data: admissionsList = [], loading: admissionsLoading, error: admissionsError, refetch: refetchAdmissions } = useClinicData<InpatientAdmission>("inpatient-admissions")
-  const { data: bedsList = [], loading: bedsLoading, error: bedsError, refetch: refetchBeds } = useClinicData<Bed>("beds")
-  const { data: labResultsList = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results")
-  const { data: pharmacyRequestsList = [], loading: pharmacyRequestsLoading, error: pharmacyRequestsError, refetch: refetchPharmacyRequests } = useClinicData<PharmacyRequest>("pharmacy-requests")
-  const { data: paymentsList = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments")
-  const { data: notificationsList = [], loading: notificationsLoading, error: notificationsError, refetch: refetchNotifications } = useClinicData<PatientNotification>("patient-notifications")
+  const { data: patientsList = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients", undefined, { enabled: canRead("patients") })
+  const { data: doctorsList = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors", undefined, { enabled: canRead("doctors") })
+  const { data: appointmentsList = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments", undefined, { enabled: canRead("appointments") })
+  const { data: todayAppointmentsList = [], loading: todayAppointmentsLoading, error: todayAppointmentsError, refetch: refetchTodayAppointments } = useClinicData<Appointment>("appointments/today", undefined, { enabled: canRead("appointments/today") })
+  const { data: admissionsList = [], loading: admissionsLoading, error: admissionsError, refetch: refetchAdmissions } = useClinicData<InpatientAdmission>("inpatient-admissions", undefined, { enabled: canRead("inpatient-admissions") })
+  const { data: bedsList = [], loading: bedsLoading, error: bedsError, refetch: refetchBeds } = useClinicData<Bed>("beds", undefined, { enabled: canRead("beds") })
+  const { data: labResultsList = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results", undefined, { enabled: canRead("lab-results") })
+  const { data: pharmacyRequestsList = [], loading: pharmacyRequestsLoading, error: pharmacyRequestsError, refetch: refetchPharmacyRequests } = useClinicData<PharmacyRequest>("pharmacy-requests", undefined, { enabled: canRead("pharmacy-requests") })
+  const { data: paymentsList = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments", undefined, { enabled: canRead("payments") })
+  const { data: notificationsList = [], loading: notificationsLoading, error: notificationsError, refetch: refetchNotifications } = useClinicData<PatientNotification>("patient-notifications", undefined, { enabled: canRead("patient-notifications") })
 
   const allowedModuleSections = useMemo(
-    () => getAllowedModuleSections(currentUser?.role),
-    [currentUser?.role],
+    () => getAllowedModuleSections(userRole, getAllowedModuleHrefs(userRole, roleAccessSettings)),
+    [roleAccessSettings, userRole],
   )
   const quickAccessModules = useMemo(() => {
     const allowedModules = allowedModuleSections
@@ -534,6 +541,16 @@ export default function DashboardPage() {
       setCurrentUser(user)
     }
   }, [router])
+
+  useEffect(() => {
+    const syncRoleAccessSettings = () => setRoleAccessSettings(loadRoleAccessSettings())
+    window.addEventListener(ROLE_ACCESS_CHANGED_EVENT, syncRoleAccessSettings)
+    window.addEventListener("storage", syncRoleAccessSettings)
+    return () => {
+      window.removeEventListener(ROLE_ACCESS_CHANGED_EVENT, syncRoleAccessSettings)
+      window.removeEventListener("storage", syncRoleAccessSettings)
+    }
+  }, [])
 
   useEffect(() => {
     const refetchAll = () => {

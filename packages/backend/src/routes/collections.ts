@@ -4,7 +4,7 @@ import type { CollectionName } from "../models/defaultData"
 import { requireNonEmptyBody, validate } from "../middlewares/validate"
 import { collectionCreateSchemas, collectionUpdateSchemas } from "../validators/collectionSchemas"
 import { collectionPermissions } from "../config/collectionPermissions"
-import { requireRole } from "../middlewares/auth"
+import { requireRole, requireOwnershipOrRole } from "../middlewares/auth"
 
 type GenericCollectionName = Exclude<CollectionName, "documents">
 
@@ -46,7 +46,18 @@ function createCollectionRouter<K extends CollectionName>(collection: K) {
   router.get("/", requireRead, (req, res) => CollectionController.list(req, res, collection))
   router.get("/:id", requireRead, (req, res) => CollectionController.getOne(req, res, collection))
   router.post("/", requireWrite, createValidation, (req, res, next) => CollectionController.create(req, res, collection, next))
-  router.put("/:id", requireWrite, updateValidation, (req, res, next) => CollectionController.update(req, res, collection, next))
+
+  if (collection === "users") {
+    const requireUserUpdate = requireOwnershipOrRole(...write)
+    router.put("/:id", requireUserUpdate, updateValidation, (req, res, next) =>
+      CollectionController.update(req, res, collection, next),
+    )
+  } else {
+    router.put("/:id", requireWrite, updateValidation, (req, res, next) =>
+      CollectionController.update(req, res, collection, next),
+    )
+  }
+
   router.delete("/:id", requireWrite, (req, res) => CollectionController.remove(req, res, collection))
 
   return router

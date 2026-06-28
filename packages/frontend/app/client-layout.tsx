@@ -4,7 +4,13 @@ import Header from "@/components/header";
 import Sidebar from "@/components/sidebar";
 import { ThemeModeProvider } from "@/components/theme-mode-provider";
 import { getCurrentUser } from "@/lib/auth-utils";
-import { usePathname } from "next/navigation";
+import {
+  canRoleAccessPath,
+  getRoleLandingPath,
+  loadRoleAccessSettings,
+  ROLE_ACCESS_CHANGED_EVENT,
+} from "@/lib/role-access";
+import { usePathname, useRouter } from "next/navigation";
 import type React from "react";
 import { useEffect, useState } from "react";
 
@@ -16,6 +22,7 @@ export default function ClientLayout({
   children: React.ReactNode
 }>) {
   const pathname = usePathname()
+  const router = useRouter()
   const [user, setUser] = useState<ReturnType<typeof getCurrentUser>>(null)
   const [mounted, setMounted] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
@@ -36,6 +43,33 @@ export default function ClientLayout({
     setMounted(true)
     setUser(getCurrentUser())
   }, [pathname])
+
+  useEffect(() => {
+    const syncUser = () => setUser(getCurrentUser())
+    window.addEventListener(ROLE_ACCESS_CHANGED_EVENT, syncUser)
+    window.addEventListener("storage", syncUser)
+    return () => {
+      window.removeEventListener(ROLE_ACCESS_CHANGED_EVENT, syncUser)
+      window.removeEventListener("storage", syncUser)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!mounted) return
+
+    const publicPaths = ["/", "/login", "/daftar", "/lupa-password"]
+    if (publicPaths.includes(pathname)) return
+
+    if (!user) {
+      router.replace("/login")
+      return
+    }
+
+    const roleAccessSettings = loadRoleAccessSettings()
+    if (!canRoleAccessPath(user.role, pathname, roleAccessSettings)) {
+      router.replace(getRoleLandingPath(user.role, roleAccessSettings))
+    }
+  }, [mounted, pathname, router, user])
 
   useEffect(() => {
     setIsMobileSidebarOpen(false)

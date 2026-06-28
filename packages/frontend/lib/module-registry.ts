@@ -45,14 +45,14 @@ export const moduleSections: ModuleSection[] = [
   {
     id: "operasional-klinik",
     label: "Operasional Klinik",
-    hint: "Ringkasan, pendaftaran, antrian, rawat inap, dan rekam medis",
+    hint: "Ringkasan, pendaftaran, antrian, rawat inap, dan pemeriksaan",
     items: [
       {
         title: "Dashboard",
         description: "Ringkasan aktivitas dan indikator utama klinik.",
         href: "/dashboard",
         icon: LayoutDashboard,
-        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan", "resepsionis", "apoteker", "pasien"],
+        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan", "resepsionis", "apoteker", "kasir", "manajemen", "pasien"],
         toneClassName: "bg-primary/10 text-primary",
       },
       {
@@ -64,8 +64,7 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-chart-1/10 text-chart-1",
       },
       {
-        title: "Jadwal & Antrian",
-        shortTitle: "Antrian",
+        title: "Antrian",
         description: "Pantau jadwal, nomor antrian, dan status pelayanan.",
         href: "/antrian",
         icon: CalendarDays,
@@ -81,10 +80,9 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-chart-2/10 text-chart-2",
       },
       {
-        title: "Ruang Pemeriksaan",
-        shortTitle: "Pemeriksaan",
+        title: "Pemeriksaan",
         description: "Catat diagnosis, tindakan, resep, dan riwayat pasien.",
-        href: "/rekam-medis",
+        href: "/pemeriksaan",
         icon: FileText,
         roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan"],
         toneClassName: "bg-chart-5/10 text-chart-5",
@@ -94,7 +92,7 @@ export const moduleSections: ModuleSection[] = [
   {
     id: "layanan-klinis",
     label: "Layanan Klinis",
-    hint: "Tenaga medis, katalog layanan, dan pemeriksaan penunjang",
+    hint: "Tenaga medis, katalog layanan, pemeriksaan, dan penunjang",
     items: [
       {
         title: "Dokter",
@@ -105,9 +103,10 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-accent/15 text-accent",
       },
       {
-        title: "Layanan",
+        title: "Layanan Klinis",
+        shortTitle: "Layanan",
         description: "Kelola katalog layanan, durasi, dan tarif.",
-        href: "/layanan",
+        href: "/layanan-klinis",
         icon: ClipboardList,
         roles: ["admin", "admin-ruangan", "pasien"],
         toneClassName: "bg-primary/10 text-primary",
@@ -125,7 +124,7 @@ export const moduleSections: ModuleSection[] = [
   {
     id: "farmasi-inventori",
     label: "Farmasi & Inventori",
-    hint: "E-Resep, obat, stok, dan alat medis",
+    hint: "E-Resep, depo farmasi, dan alat medis",
     items: [
       {
         title: "Farmasi",
@@ -137,7 +136,6 @@ export const moduleSections: ModuleSection[] = [
       },
       {
         title: "Depo Farmasi",
-        shortTitle: "Depo Farmasi",
         description: "Pantau stok, kategori, dan ketersediaan obat.",
         href: "/depo-farmasi",
         icon: Warehouse,
@@ -157,7 +155,7 @@ export const moduleSections: ModuleSection[] = [
   {
     id: "administrasi-keuangan",
     label: "Administrasi Keuangan",
-    hint: "Pembayaran pasien dan penjamin layanan",
+    hint: "Pembayaran pasien dan asuransi",
     items: [
       {
         title: "Pembayaran",
@@ -168,8 +166,7 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-primary/10 text-primary",
       },
       {
-        title: "Penjamin / Asuransi",
-        shortTitle: "Asuransi",
+        title: "Asuransi",
         description: "Kelola profil penjamin dan verifikasi peserta.",
         href: "/asuransi",
         icon: ShieldCheck,
@@ -184,8 +181,7 @@ export const moduleSections: ModuleSection[] = [
     hint: "Unggahan, pesan pasien, dan laporan klinis",
     items: [
       {
-        title: "Unggahan Dokumen",
-        shortTitle: "Unggahan",
+        title: "Unggahan",
         description: "Simpan dan unduh dokumen operasional klinik.",
         href: "/unggahan",
         icon: UploadCloud,
@@ -193,8 +189,7 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-chart-3/10 text-chart-3",
       },
       {
-        title: "Komunikasi Pasien",
-        shortTitle: "Komunikasi",
+        title: "Komunikasi",
         description: "Kirim pengingat dan kelola survei kepuasan.",
         href: "/komunikasi",
         icon: MessageCircle,
@@ -202,8 +197,7 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-chart-2/10 text-chart-2",
       },
       {
-        title: "Laporan Klinis",
-        shortTitle: "Laporan",
+        title: "Laporan",
         description: "Analisis kunjungan, pendapatan, dan performa layanan.",
         href: "/laporan",
         icon: ChartBar,
@@ -240,6 +234,8 @@ export const moduleSections: ModuleSection[] = [
           "resepsionis",
           "apoteker",
           "analis-lab",
+          "kasir",
+          "manajemen",
           "pasien",
         ],
         toneClassName: "bg-transparent text-muted-foreground",

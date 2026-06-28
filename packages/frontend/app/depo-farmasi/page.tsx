@@ -323,7 +323,7 @@ export default function ObatPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button onClick={handleAddMedicine} disabled={isSubmitting || !newMedicineForm.name}>
-                {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Menambahkan...</> : "Tambah ke Master Obat"}
+                {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Menambahkan...</> : "Simpan Data Obat"}
               </Button>
               <Button variant="outline" onClick={() => setIsAddCardOpen(false)}>
                 Tutup

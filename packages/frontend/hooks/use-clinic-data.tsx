@@ -124,12 +124,18 @@ interface UseClinicDataResult<T> {
   refetch: () => Promise<void>
 }
 
+type UseClinicDataOptions = {
+  enabled?: boolean
+}
+
 export function useClinicData<T extends DataType>(
   collection: CollectionType,
-  refreshKey?: unknown
+  refreshKey?: unknown,
+  options: UseClinicDataOptions = {}
 ): UseClinicDataResult<T> {
   const [data, setData] = useState<T[]>([])
-  const [loading, setLoading] = useState(true)
+  const enabled = options.enabled ?? true
+  const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<Error | null>(null)
 
   const getFetcher = useCallback((): (() => Promise<T[]>) => {
@@ -177,6 +183,13 @@ export function useClinicData<T extends DataType>(
   }, [collection, refreshKey])
 
   const fetchData = useCallback(async () => {
+    if (!enabled) {
+      setData([])
+      setError(null)
+      setLoading(false)
+      return
+    }
+
     try {
       setLoading(true)
       setError(null)
@@ -187,7 +200,7 @@ export function useClinicData<T extends DataType>(
     } finally {
       setLoading(false)
     }
-  }, [getFetcher])
+  }, [enabled, getFetcher])
 
   useEffect(() => {
     fetchData()

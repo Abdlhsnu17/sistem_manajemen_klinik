@@ -87,6 +87,30 @@ export function requireRole(...roles: User["role"][]) {
   }
 }
 
+export function requireOwnershipOrRole(...roles: User["role"][]) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const user = req.user;
+    const idFromParams = req.params.id;
+
+    if (!user) {
+      // This should not happen if requireAuth is used before this middleware
+      return res.status(401).json({ message: "Otentikasi diperlukan" });
+    }
+
+    // Allow if user is updating their own profile
+    if (user.id === idFromParams) {
+      return next();
+    }
+
+    // Allow if user has one of the required roles (super-admin is implicitly allowed by requireRole logic)
+    if (user.role !== "super-admin" && !roles.includes(user.role)) {
+      return res.status(403).json({ message: "Anda tidak memiliki akses untuk aksi ini" });
+    }
+    
+    next();
+  };
+}
+
 /**
  * Middleware untuk membersihkan parameter request.
  * Ini adalah langkah pertahanan untuk membersihkan parameter route yang mungkin
