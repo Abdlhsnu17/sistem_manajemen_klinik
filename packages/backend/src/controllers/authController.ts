@@ -1,10 +1,10 @@
 import bcrypt from "bcryptjs"
 import type { Request, Response } from "express"
-import { AuthService } from "../services/authService"
-import { generateId, now, sanitizeUser } from "../utils"
-import { clearAuthCookie, setAuthCookie, signAuthToken } from "../middlewares/auth"
 import { NODE_ENV } from "../config/appConfig"
+import { clearAuthCookie, setAuthCookie, signAuthToken } from "../middlewares/auth"
+import { AuthService } from "../services/authService"
 import type { User } from "../types"
+import { generateId, now, sanitizeUser } from "../utils"
 
 const BROKEN_ADMIN_SEED_HASH = "$2a$10$8.O3..p5.jP9P/Vn2AfA5.gY.xIS2iWJSLASGk5O02Yk5dI/fXGgG"
 const DEFAULT_ADMIN_PASSWORD = "admin123"
@@ -98,6 +98,37 @@ export class AuthController {
       return res.json({ success: true })
     } catch (error) {
       console.error("/auth/reset-password error", error)
+      return res.status(500).json({ message: "Internal server error" })
+    }
+  }
+
+  static async changePassword(req: Request, res: Response) {
+    const { currentPassword, newPassword } = req.body as { currentPassword: string; newPassword: string }
+
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Token akses diperlukan" })
+      }
+
+      const found = await AuthService.findUserById(req.user.id)
+      if (!found) {
+        return res.status(404).json({ message: "Pengguna tidak ditemukan" })
+      }
+
+      const passwordMatch = isBcryptHash(found.password)
+        ? await bcrypt.compare(currentPassword, found.password)
+        : currentPassword === found.password
+
+      if (!passwordMatch) {
+        return res.status(400).json({ message: "Password saat ini tidak sesuai" })
+      }
+
+      const hashedPassword = await bcrypt.hash(newPassword, 10)
+      await AuthService.updateUserPassword(found.id, hashedPassword)
+      clearAuthCookie(res)
+      return res.json({ message: "Password berhasil diubah" })
+    } catch (error) {
+      console.error("/auth/change-password error", error)
       return res.status(500).json({ message: "Internal server error" })
     }
   }

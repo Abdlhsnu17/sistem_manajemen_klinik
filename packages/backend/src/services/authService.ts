@@ -3,7 +3,7 @@ import type { PasswordResetRequest, User } from "../types";
 import { generateId, now } from "../utils";
 
 type CreateUserPayload = Pick<User, "username" | "password" | "name" | "email" | "role">
-type UpdateUserPayload = Partial<CreateUserPayload>
+type UserProfileUpdatePayload = Partial<Pick<User, "name" | "email" | "role" | "password" | "avatarUrl">>
 
 function toMysqlDatetime(value?: string) {
   return value
@@ -63,31 +63,26 @@ export class AuthService {
     return user
   }
 
-  static async updateUser(userId: string, payload: UpdateUserPayload): Promise<User | null> {
+  static async updateUser(userId: string, payload: UserProfileUpdatePayload): Promise<User | null> {
     const user = await this.findUserById(userId)
     if (!user) return null
 
-    const validPayload: Partial<UpdateUserPayload> = Object.fromEntries(
+    const validPayload: UserProfileUpdatePayload = Object.fromEntries(
       Object.entries(payload).filter(([, value]) => value !== undefined)
     )
 
     const fieldsToUpdate = Object.keys(validPayload)
 
     if (fieldsToUpdate.length === 0) {
-      return user // No changes, return existing user
+      return user
     }
 
     const setClauses = fieldsToUpdate.map((field) => `\`${field}\` = ?`).join(", ")
-    const values = fieldsToUpdate.map((field) => validPayload[field as keyof UpdateUserPayload])
+    const values = fieldsToUpdate.map((field) => validPayload[field as keyof UserProfileUpdatePayload])
 
-    const query = `UPDATE users SET ${setClauses} WHERE id = ?`
-    const queryParams = [...values, userId]
+    await db.query(`UPDATE users SET ${setClauses} WHERE id = ?`, [...values, userId])
 
-    await db.query(query, queryParams)
-
-    // Return the updated user object by merging the valid payload
-    const updatedUser: User = { ...user, ...validPayload }
-    return updatedUser
+    return { ...user, ...validPayload }
   }
 
   static async deleteUser(userId: string): Promise<boolean> {

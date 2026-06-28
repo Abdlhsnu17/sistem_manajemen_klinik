@@ -15,6 +15,7 @@ export interface User {
     | "resepsionis"
     | "pasien"
   password?: string
+  avatarUrl?: string
   createdAt: string
 }
 

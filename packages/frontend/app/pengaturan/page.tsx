@@ -61,7 +61,6 @@ export default function PengaturanPage() {
   const [settingsId, setSettingsId] = useState<string | null>(null)
   const [settingsError, setSettingsError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [isSaved, setIsSaved] = useState(false)
   const [currentUser, setCurrentUser] = useState<(SafeUser & { avatarUrl?: string }) | null>(null);
   const { theme, resolvedTheme, setTheme, isReady: isThemeReady } = useThemeMode()
   const { toast } = useToast();
@@ -143,8 +142,10 @@ export default function PengaturanPage() {
     try {
       const updated = await updateClinicSetting(settingsId, DEFAULT_SETTINGS)
       setSettings(toPayload(updated))
-      setIsSaved(true)
-      setTimeout(() => setIsSaved(false), 3000)
+      toast({
+        title: "Pengaturan Direset",
+        description: "Informasi profil klinik telah dikembalikan ke default.",
+      });
     } catch (error) {
       toast({
         title: "Gagal Reset",

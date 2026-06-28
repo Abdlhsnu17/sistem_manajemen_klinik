@@ -1,6 +1,7 @@
 import cors from "cors";
 import "dotenv/config";
 import express, { Router } from "express";
+import path from "path";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
@@ -17,6 +18,7 @@ import { documentsRouter } from "./routes/documents";
 import { hospitalRouter } from "./routes/hospital";
 import { insuranceRouter } from "./routes/insurance";
 import { reportsRouter } from "./routes/reports";
+import usersRouter from "./routes/users";
 
 const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false })
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false })
@@ -36,6 +38,7 @@ export function createApp() {
     })
   )
   app.use(express.json())
+  app.use("/uploads", express.static(path.resolve(__dirname, "..", "uploads")))
 
   // Middleware untuk membersihkan parameter URL dari query string yang menempel
   app.use(sanitizeRequestParams);
@@ -43,6 +46,7 @@ export function createApp() {
   const apiRouter = Router()
   apiRouter.use("/auth", authLimiter, authRouter)
   apiRouter.use(apiLimiter, requireAuth)
+  apiRouter.use("/users", usersRouter)
   registerCollectionRoutes(apiRouter)
   apiRouter.use("/reports", reportsRouter)
   apiRouter.use("/insurance", insuranceRouter)

@@ -479,6 +479,7 @@ CREATE TABLE `users` (
   `email` varchar(128) NOT NULL,
   `role` enum('super-admin','admin','admin-ruangan','dokter','bidan','perawat','apoteker','analis-lab','resepsionis','pasien') NOT NULL,
   `password` varchar(255) NOT NULL,
+  `avatarUrl` varchar(255) DEFAULT NULL,
   `createdAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

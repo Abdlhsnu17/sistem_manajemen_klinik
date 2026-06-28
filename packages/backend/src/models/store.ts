@@ -31,6 +31,12 @@ function withRequiredDefaultUsers(users: User[]) {
 
 async function ensureDefaultUsersInMysql() {
   try {
+    await db.query("ALTER TABLE users ADD COLUMN avatarUrl varchar(255) DEFAULT NULL")
+  } catch {
+    // Existing databases may already have the column or lack ALTER privileges.
+  }
+
+  try {
     await db.query(
       "ALTER TABLE users MODIFY role enum('super-admin','admin','admin-ruangan','dokter','bidan','perawat','apoteker','analis-lab','resepsionis','pasien') NOT NULL",
     )

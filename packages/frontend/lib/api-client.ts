@@ -24,8 +24,6 @@ import type {
     Service,
 } from "./auth-types"
 
-type CollectionType = "patients" | "doctors" | "services" | "appointments" | "medical-records" | "medicines" | "medical-equipments" | "lab-results" | "payments"
-
 const API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
 
 type RequestBody = Record<string, unknown> | unknown[]

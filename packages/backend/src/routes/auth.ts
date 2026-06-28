@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { body } from "express-validator";
 import { AuthController } from "../controllers/authController";
+import { requireAuth } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 
 export const authRouter = Router()
@@ -112,6 +113,13 @@ authRouter.post(
   "/reset-password",
   validate([body("token").isString().trim().notEmpty(), body("password").isString().isLength({ min: 6 })]),
   AuthController.resetPassword
+)
+
+authRouter.post(
+  "/change-password",
+  requireAuth,
+  validate([body("currentPassword").isString().notEmpty(), body("newPassword").isString().isLength({ min: 6 })]),
+  AuthController.changePassword
 )
 
 authRouter.post("/logout", AuthController.logout)
