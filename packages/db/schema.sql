@@ -3,6 +3,41 @@
 -- Database: `sistem_klinik`
 --
 
+CREATE DATABASE IF NOT EXISTS `sistem_klinik` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `sistem_klinik`;
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+DROP TABLE IF EXISTS `vital_signs`;
+DROP TABLE IF EXISTS `prescriptions`;
+DROP TABLE IF EXISTS `pharmacy_requests`;
+DROP TABLE IF EXISTS `payment_records`;
+DROP TABLE IF EXISTS `patient_notifications`;
+DROP TABLE IF EXISTS `satisfaction_surveys`;
+DROP TABLE IF EXISTS `medical_record_equipments`;
+DROP TABLE IF EXISTS `medical_records`;
+DROP TABLE IF EXISTS `lab_results`;
+DROP TABLE IF EXISTS `appointment_services`;
+DROP TABLE IF EXISTS `appointments`;
+DROP TABLE IF EXISTS `doctor_visit_notes`;
+DROP TABLE IF EXISTS `inpatient_admissions`;
+DROP TABLE IF EXISTS `beds`;
+DROP TABLE IF EXISTS `insurance_bridge_members`;
+DROP TABLE IF EXISTS `insurance_profiles`;
+DROP TABLE IF EXISTS `doctor_schedules`;
+DROP TABLE IF EXISTS `doctors`;
+DROP TABLE IF EXISTS `medical_equipments`;
+DROP TABLE IF EXISTS `medicines`;
+DROP TABLE IF EXISTS `services`;
+DROP TABLE IF EXISTS `communications`;
+DROP TABLE IF EXISTS `password_reset_requests`;
+DROP TABLE IF EXISTS `users`;
+DROP TABLE IF EXISTS `documents`;
+DROP TABLE IF EXISTS `clinic_settings`;
+DROP TABLE IF EXISTS `collections`;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
 -- --------------------------------------------------------
 
 --
@@ -284,6 +319,9 @@ CREATE TABLE `medical_records` (
   `prescription` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`prescription`)),
   `equipmentsUsed` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`equipmentsUsed`)),
   `vitalSigns` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`vitalSigns`)),
+  `clinicalDecision` varchar(64) DEFAULT NULL,
+  `referralDestination` varchar(256) DEFAULT NULL,
+  `observationNotes` text DEFAULT NULL,
   `createdAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -311,17 +349,31 @@ CREATE TABLE `medicines` (
   `id` varchar(64) NOT NULL,
   `code` varchar(32) NOT NULL,
   `name` varchar(128) NOT NULL,
-  `genericName` varchar(128) NOT NULL,
-  `category` enum('Obat Bebas','Obat Bebas Terbatas','Obat Keras','Obat Narkotika') NOT NULL,
-  `form` enum('Tablet','Kapsul','Sirup','Injeksi','Salep','Tetes','Inhaler') NOT NULL,
+  `genericName` varchar(128) DEFAULT NULL,
+  `brandName` varchar(128) DEFAULT NULL,
+  `category` varchar(128) NOT NULL,
+  `form` varchar(64) NOT NULL DEFAULT 'Tablet',
+  `strength` varchar(64) DEFAULT NULL,
   `unit` varchar(32) NOT NULL,
+  `group` varchar(64) DEFAULT NULL,
   `stock` int(11) NOT NULL,
   `minStock` int(11) NOT NULL,
-  `price` decimal(14,2) NOT NULL,
-  `manufacturer` varchar(128) NOT NULL,
+  `maxStock` int(11) DEFAULT NULL,
+  `price` decimal(14,2) NOT NULL DEFAULT 0.00,
+  `buyPrice` decimal(14,2) NOT NULL DEFAULT 0.00,
+  `sellPrice` decimal(14,2) NOT NULL DEFAULT 0.00,
+  `manufacturer` varchar(128) DEFAULT NULL,
+  `supplier` varchar(128) DEFAULT NULL,
+  `batchNumber` varchar(128) DEFAULT NULL,
   `expiryDate` date NOT NULL,
+  `location` varchar(128) DEFAULT NULL,
+  `barcode` varchar(128) DEFAULT NULL,
   `description` text DEFAULT NULL,
-  `status` enum('Tersedia','Stok Rendah','Habis') NOT NULL,
+  `status` enum('Tersedia','Stok Rendah','Habis') NOT NULL DEFAULT 'Tersedia',
+  `isActive` tinyint(1) NOT NULL DEFAULT 1,
+  `requiresPrescription` tinyint(1) NOT NULL DEFAULT 0,
+  `lastStockOpname` varchar(64) DEFAULT NULL,
+  `stockOpnameNotes` text DEFAULT NULL,
   `createdAt` datetime NOT NULL DEFAULT current_timestamp(),
   `updatedAt` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -408,13 +460,20 @@ CREATE TABLE `payment_records` (
 CREATE TABLE `pharmacy_requests` (
   `id` varchar(64) NOT NULL,
   `patientId` varchar(64) DEFAULT NULL,
+  `patientName` varchar(128) DEFAULT NULL,
   `medicalRecordId` varchar(64) DEFAULT NULL,
   `requestedBy` varchar(64) DEFAULT NULL,
+  `doctorId` varchar(64) DEFAULT NULL,
+  `doctorName` varchar(128) DEFAULT NULL,
   `items` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`items`)),
-  `status` enum('requested','processing','fulfilled','cancelled') NOT NULL DEFAULT 'requested',
+  `prescription` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`prescription`)),
+  `status` enum('requested','processing','fulfilled','cancelled','pending','verified','dispensed') NOT NULL DEFAULT 'requested',
+  `verificationNotes` text DEFAULT NULL,
+  `dispensingNotes` text DEFAULT NULL,
   `requestedAt` datetime NOT NULL DEFAULT current_timestamp(),
   `fulfilledAt` datetime DEFAULT NULL,
-  `notes` text DEFAULT NULL
+  `notes` text DEFAULT NULL,
+  `updatedAt` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
@@ -477,7 +536,7 @@ CREATE TABLE `users` (
   `username` varchar(64) NOT NULL,
   `name` varchar(128) NOT NULL,
   `email` varchar(128) NOT NULL,
-  `role` enum('super-admin','admin','admin-ruangan','dokter','bidan','perawat','apoteker','analis-lab','resepsionis','pasien') NOT NULL,
+  `role` enum('super-admin','admin','admin-ruangan','dokter','bidan','perawat','apoteker','analis-lab','resepsionis','kasir','manajemen','pasien') NOT NULL,
   `password` varchar(255) NOT NULL,
   `avatarUrl` varchar(255) DEFAULT NULL,
   `createdAt` datetime NOT NULL DEFAULT current_timestamp()

@@ -1,5 +1,6 @@
 import { buildApiBaseUrl } from "./api-base";
 import type { SafeUser, User } from "./auth-types";
+import { getApiPayloadMessage, getApiRequestId, logClientError } from "./client-error";
 
 const CURRENT_USER_KEY = "clinic_current_user"
 const API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
@@ -30,6 +31,7 @@ function sanitizeUser(user: User): SafeUser {
 }
 
 async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+  const method = init.method ?? "GET"
   const headers = new Headers(init.headers);
 
   if (!headers.has("Content-Type")) {
@@ -51,16 +53,41 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
       credentials: "include",
     })
   } catch (error) {
-    throw new Error("Tidak dapat terhubung ke server. Periksa kembali koneksi backend.")
+    logClientError(error, { module: "auth", action: "network request", method, path })
+    throw new Error(`${method} ${path} gagal: tidak dapat terhubung ke server backend.`)
   }
 
   const contentType = response.headers.get("content-type") ?? ""
   const isJson = contentType.includes("application/json")
-  const payload = isJson ? await response.json() : null
+  let payload: unknown = null
+
+  if (isJson) {
+    try {
+      payload = await response.json()
+    } catch (error) {
+      logClientError(error, {
+        module: "auth",
+        action: "parse response",
+        method,
+        path,
+        status: response.status,
+      })
+      throw new Error(`${method} ${path} gagal: respons server tidak dapat dibaca sebagai JSON.`)
+    }
+  }
 
   if (!response.ok) {
     if (response.status === 401) clearLocalSession()
-    const message = payload?.message || "Permintaan gagal. Coba lagi."
+    const payloadMessage = getApiPayloadMessage(payload)
+    const requestId = getApiRequestId(payload)
+    const message = `${method} ${path} gagal (HTTP ${response.status})${requestId ? ` [Request ID: ${requestId}]` : ""}: ${payloadMessage ?? "Permintaan autentikasi ditolak server."}`
+    logClientError(new Error(message), {
+      module: "auth",
+      action: "backend response",
+      method,
+      path,
+      status: response.status,
+    })
     throw new Error(message)
   }
 

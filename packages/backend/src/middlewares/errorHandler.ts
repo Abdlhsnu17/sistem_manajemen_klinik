@@ -12,8 +12,16 @@ export function notFoundHandler(req: Request, res: Response) {
 export function errorHandler(err: AppError, req: Request, res: Response, _next: NextFunction) {
   const statusCode = err.statusCode || 500;
   const message = err.message || "Terjadi kesalahan internal pada server.";
+  const requestId = req.headers["x-request-id"] ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
-  logError(`[${req.method}] ${req.path} >> StatusCode: ${statusCode}, Message: ${message}`, err.stack);
+  logError("Request gagal diproses", err, {
+    requestId,
+    method: req.method,
+    path: req.originalUrl || req.path,
+    statusCode,
+    userId: req.user?.id ?? null,
+    role: req.user?.role ?? null,
+  });
 
-  res.status(statusCode).json({ message });
+  res.status(statusCode).json({ message, requestId });
 }

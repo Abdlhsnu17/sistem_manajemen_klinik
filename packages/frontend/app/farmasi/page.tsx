@@ -17,6 +17,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import type { Medicine, PharmacyRequest } from "@/lib/auth-types";
+import { createErrorDescription, logClientError } from "@/lib/client-error";
 import {
     deletePharmacyRequest,
     fulfillPharmacyRequest,
@@ -63,6 +64,16 @@ export default function FarmasiPage() {
         ])
         setRequests(requestsData)
         setMedicines(medicinesData)
+      } catch (error) {
+        logClientError(error, { module: "farmasi", action: "memuat permintaan dan stok obat" })
+        toast({
+          title: "Gagal Memuat Data Farmasi",
+          description: createErrorDescription(error, {
+            module: "farmasi",
+            action: "memuat permintaan dan stok obat",
+          }),
+          variant: "destructive",
+        })
       } finally {
         setLoading(false)
       }
@@ -107,6 +118,21 @@ export default function FarmasiPage() {
       setRequests((prev) =>
         prev.map((entry) => (entry.id === updated.id ? updated : entry))
       )
+    } catch (error) {
+      logClientError(error, {
+        module: "farmasi",
+        action: `mengubah status permintaan menjadi ${status}`,
+        entityId: request.id,
+      })
+      toast({
+        title: "Gagal Mengubah Status Permintaan",
+        description: createErrorDescription(error, {
+          module: "farmasi",
+          action: `mengubah status permintaan menjadi ${status}`,
+          entityId: request.id,
+        }),
+        variant: "destructive",
+      })
     } finally {
       setActionLoading(null)
     }
@@ -134,6 +160,21 @@ export default function FarmasiPage() {
       const updated = await updatePharmacyRequest(editingRequestId, editForm as Partial<PharmacyRequest>)
       setRequests((prev) => prev.map((entry) => (entry.id === updated.id ? updated : entry)))
       resetEditForm()
+    } catch (error) {
+      logClientError(error, {
+        module: "farmasi",
+        action: "menyimpan edit permintaan",
+        entityId: editingRequestId,
+      })
+      toast({
+        title: "Gagal Menyimpan Permintaan",
+        description: createErrorDescription(error, {
+          module: "farmasi",
+          action: "menyimpan edit permintaan",
+          entityId: editingRequestId,
+        }),
+        variant: "destructive",
+      })
     } finally {
       setActionLoading(null)
     }
@@ -148,6 +189,21 @@ export default function FarmasiPage() {
       if (editingRequestId === requestId) {
         resetEditForm()
       }
+    } catch (error) {
+      logClientError(error, {
+        module: "farmasi",
+        action: "menghapus permintaan",
+        entityId: requestId,
+      })
+      toast({
+        title: "Gagal Menghapus Permintaan",
+        description: createErrorDescription(error, {
+          module: "farmasi",
+          action: "menghapus permintaan",
+          entityId: requestId,
+        }),
+        variant: "destructive",
+      })
     } finally {
       setActionLoading(null)
     }
@@ -162,6 +218,21 @@ export default function FarmasiPage() {
         prev.map((entry) => (entry.id === updated.id ? updated : entry))
       );
       setMedicines(await getMedicines());
+    } catch (error) {
+      logClientError(error, {
+        module: "farmasi",
+        action: "retur permintaan obat",
+        entityId: request.id,
+      });
+      toast({
+        title: "Gagal Retur Obat",
+        description: createErrorDescription(error, {
+          module: "farmasi",
+          action: "retur permintaan obat",
+          entityId: request.id,
+        }),
+        variant: "destructive",
+      });
     } finally {
       setActionLoading(null);
     }

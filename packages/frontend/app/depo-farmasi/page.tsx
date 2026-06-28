@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import type { Medicine } from "@/lib/auth-types";
+import { createErrorDescription, logClientError } from "@/lib/client-error";
 import { createMedicine, deleteMedicine, getMedicines, updateMedicine, updateMedicineStatus } from "@/lib/clinic-utils";
 import { allFormulariumMedicines, medicineToCategoryMap } from "@/lib/formularium-data";
 import { AlertTriangle, Loader2, Pencil, PlusCircle, Trash2 } from "lucide-react";
@@ -73,9 +74,10 @@ export default function ObatPage() {
       const data = await getMedicines();
       setMedicines(data as MedicineWithLegacyFields[]);
     } catch (error) {
+      logClientError(error, { module: "depo-farmasi", action: "memuat data obat" });
       toast({
         title: "Gagal Memuat Data",
-        description: "Tidak dapat mengambil data obat dari server.",
+        description: createErrorDescription(error, { module: "depo-farmasi", action: "memuat data obat" }),
         variant: "destructive",
       });
     } finally {
@@ -140,9 +142,14 @@ export default function ObatPage() {
       setIsAddCardOpen(false);
       await fetchData();
     } catch (error) {
+      logClientError(error, { module: "depo-farmasi", action: "menambahkan obat", entityId: newMedicineForm.name });
       toast({
         title: "Gagal Menambahkan Obat",
-        description: error instanceof Error ? error.message : "Terjadi kesalahan pada server.",
+        description: createErrorDescription(error, {
+          module: "depo-farmasi",
+          action: "menambahkan obat",
+          entityId: newMedicineForm.name,
+        }),
         variant: "destructive",
       });
     } finally {
@@ -191,9 +198,18 @@ export default function ObatPage() {
       setEditingMedicine(null);
       await fetchData();
     } catch (error) {
+      logClientError(error, {
+        module: "depo-farmasi",
+        action: "memperbarui obat",
+        entityId: editingMedicine.id,
+      });
       toast({
         title: "Gagal Memperbarui Obat",
-        description: error instanceof Error ? error.message : "Terjadi kesalahan pada server.",
+        description: createErrorDescription(error, {
+          module: "depo-farmasi",
+          action: "memperbarui obat",
+          entityId: editingMedicine.id,
+        }),
         variant: "destructive",
       });
     } finally {
@@ -220,9 +236,18 @@ export default function ObatPage() {
       setDeletingMedicineId(null);
       await fetchData();
     } catch (error) {
+      logClientError(error, {
+        module: "depo-farmasi",
+        action: "menghapus obat",
+        entityId: deletingMedicineId,
+      });
       toast({
         title: "Gagal Menghapus Obat",
-        description: error instanceof Error ? error.message : "Terjadi kesalahan pada server.",
+        description: createErrorDescription(error, {
+          module: "depo-farmasi",
+          action: "menghapus obat",
+          entityId: deletingMedicineId,
+        }),
         variant: "destructive",
       });
     } finally {

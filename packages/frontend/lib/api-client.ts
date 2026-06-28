@@ -1,6 +1,7 @@
 // API Client untuk komunikasi dengan backend
 import { buildApiBaseUrl } from "./api-base"
 import { getAuthToken, logout } from "./auth-utils"
+import { getApiPayloadMessage, getApiRequestId, logClientError } from "./client-error"
 import type {
     Appointment,
     Bed,
@@ -44,6 +45,7 @@ function shouldSerializeBody(body: RequestOptions["body"]): body is RequestBody 
 
 class ApiClient {
   private async request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+    const method = init.method ?? "GET"
     const token = getAuthToken()
     const headers = {
       "Content-Type": "application/json",
@@ -62,7 +64,8 @@ class ApiClient {
         credentials: "include",
       })
     } catch (error) {
-      throw new Error("Tidak dapat terhubung ke server. Periksa kembali koneksi backend.")
+      logClientError(error, { module: "api", action: "network request", method, path })
+      throw new Error(`${method} ${path} gagal: tidak dapat terhubung ke server backend.`)
     }
 
     // Handle 204 No Content response
@@ -72,14 +75,38 @@ class ApiClient {
 
     const contentType = response.headers.get("content-type") ?? ""
     const isJson = contentType.includes("application/json")
-    const payload = isJson ? await response.json() : null
+    let payload: unknown = null
+
+    if (isJson) {
+      try {
+        payload = await response.json()
+      } catch (error) {
+        logClientError(error, {
+          module: "api",
+          action: "parse response",
+          method,
+          path,
+          status: response.status,
+        })
+        throw new Error(`${method} ${path} gagal: respons server tidak dapat dibaca sebagai JSON.`)
+      }
+    }
 
     if (!response.ok) {
       if (response.status === 401) {
         logout()
         if (typeof window !== "undefined") window.location.href = "/login"
       }
-      const message = payload?.message || "Permintaan gagal. Coba lagi."
+      const payloadMessage = getApiPayloadMessage(payload)
+      const requestId = getApiRequestId(payload)
+      const message = `${method} ${path} gagal (HTTP ${response.status})${requestId ? ` [Request ID: ${requestId}]` : ""}: ${payloadMessage ?? "Permintaan ditolak server."}`
+      logClientError(new Error(message), {
+        module: "api",
+        action: "backend response",
+        method,
+        path,
+        status: response.status,
+      })
       throw new Error(message)
     }
 
@@ -257,15 +284,40 @@ class ApiClient {
         credentials: "include",
       })
     } catch (error) {
-      throw new Error("Tidak dapat terhubung ke server. Periksa kembali koneksi backend.")
+      logClientError(error, { module: "api", action: "upload document", method: "POST", path: "/documents" })
+      throw new Error("POST /documents gagal: tidak dapat terhubung ke server backend.")
     }
 
     const contentType = response.headers.get("content-type") ?? ""
     const isJson = contentType.includes("application/json")
-    const payload = isJson ? await response.json() : null
+    let payload: unknown = null
+
+    if (isJson) {
+      try {
+        payload = await response.json()
+      } catch (error) {
+        logClientError(error, {
+          module: "api",
+          action: "parse upload response",
+          method: "POST",
+          path: "/documents",
+          status: response.status,
+        })
+        throw new Error("POST /documents gagal: respons server tidak dapat dibaca sebagai JSON.")
+      }
+    }
 
     if (!response.ok) {
-      const message = payload?.message || "Unggahan gagal. Coba lagi."
+      const payloadMessage = getApiPayloadMessage(payload)
+      const requestId = getApiRequestId(payload)
+      const message = `POST /documents gagal (HTTP ${response.status})${requestId ? ` [Request ID: ${requestId}]` : ""}: ${payloadMessage ?? "Unggahan ditolak server."}`
+      logClientError(new Error(message), {
+        module: "api",
+        action: "upload response",
+        method: "POST",
+        path: "/documents",
+        status: response.status,
+      })
       throw new Error(message)
     }
 
