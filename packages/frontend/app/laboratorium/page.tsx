@@ -120,12 +120,12 @@ export default function LaboratoriumPage() {
     const notes = labNotes.trim() || undefined;
 
     try {
-      const creationPromises = entries.map(entry => 
+      const creationPromises = entries.map((entry, index) => 
         createLabResult({
           patientId: selectedPatientId,
           testName: entry.test,
           resultValue: entry.value,
-          notes: notes,
+          notes: index === 0 ? notes : undefined, // Attach notes only to the first entry
           performedAt: timestamp,
         })
       );

@@ -30,7 +30,6 @@ export class PharmacyService {
       doctorId: doctor?.id,
       doctorName: doctor?.name,
       items: record.prescription,
-      prescription: record.prescription,
       status: "requested",
       requestedAt: now(),
       updatedAt: now(),
@@ -48,7 +47,6 @@ export class PharmacyService {
         // Update resep pada permintaan yang sudah ada
         const payload: Partial<PharmacyRequest> = {
           items: record.prescription,
-          prescription: record.prescription,
           updatedAt: now(),
         }
         return CollectionService.updateItem("pharmacyRequests", existingRequest.id, payload)

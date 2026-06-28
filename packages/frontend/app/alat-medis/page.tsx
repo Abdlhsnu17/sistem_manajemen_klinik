@@ -100,7 +100,7 @@ export default function AlatMedisPage() {
       router.push("/login")
       return
     }
-    if (!hasRole(["admin"])) {
+    if (!hasRole(["admin", "super-admin", "admin-ruangan"])) {
       router.push("/dashboard")
     }
   }, [router])
@@ -169,10 +169,7 @@ export default function AlatMedisPage() {
     try {
       let savedEquipment: MedicalEquipment
       if (editingEquipment) {
-        savedEquipment = await updateMedicalEquipment(editingEquipment.id, {
-          ...formData,
-          updatedAt: new Date().toISOString(),
-        })
+        savedEquipment = await updateMedicalEquipment(editingEquipment.id, formData)
       } else {
         savedEquipment = await createMedicalEquipment(formData)
       }

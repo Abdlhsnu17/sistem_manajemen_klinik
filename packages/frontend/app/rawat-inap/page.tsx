@@ -17,7 +17,6 @@ import type {
     Patient
 } from "@/lib/auth-types";
 import {
-    createAdmission,
     createVisitNote,
     deleteAdmission,
     deleteVisitNote,
@@ -153,27 +152,21 @@ export default function RawatInapPage() {
   }
 
   const handleSaveAdmission = async () => {
-    if (!editingAdmissionId) {
-      // Creating new admissions should be done from Ruang Pemeriksaan by recommending inpatient care.
-      // This form is now primarily for processing pending admissions.
-      // For now, we can keep the creation logic for admin flexibility, but clarify its purpose.
-      if (!admissionForm.patientId) {
-        window.alert("Pilih pasien terlebih dahulu.");
-        return;
-      }
-      await createAdmission(admissionForm);
-      resetAdmissionForm();
-      await refresh();
+    if (!editingAdmissionId) return;
+
+    if (!admissionForm.bedId) {
+      window.alert("Pilih bed untuk pasien terlebih dahulu.");
       return;
     }
 
     const bed = beds.find((item) => item.id === admissionForm.bedId);
 
+    // patientNoRM is a form-only field, exclude it from the payload
     const { patientNoRM: _, ...restForm } = admissionForm
     const payload: Partial<InpatientAdmission> = {
       ...restForm,
       bedId: bed?.id ?? "",
-      bedNumber: bed?.bedNumber ?? "",
+      // bedNumber should be set by the backend based on bedId to ensure data consistency
     };
     await updateAdmission(editingAdmissionId, payload);
     resetAdmissionForm()
@@ -403,11 +396,11 @@ export default function RawatInapPage() {
         <TabsContent value="penerimaan" className="space-y-6">
       <Card id="admission-form">
         <CardHeader>
-          <CardTitle>{editingAdmissionId ? "Form Penerimaan/Update Rawat Inap" : "Form Registrasi Manual"}</CardTitle>
+          <CardTitle>Form Penerimaan Rawat Inap</CardTitle>
           <p className="text-sm text-muted-foreground">
             {editingAdmissionId
               ? `Proses penerimaan untuk pasien ${admissionForm.patientName || ''}. Pilih bed untuk melanjutkan.`
-              : "Gunakan form ini untuk registrasi manual. Idealnya, pasien masuk dari daftar 'Menunggu Penerimaan'."}
+              : "Pilih pasien dari daftar 'Menunggu Penerimaan' di bawah untuk memulai proses admisi."}
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -473,7 +466,7 @@ export default function RawatInapPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={handleSaveAdmission} disabled={!editingAdmissionId}>
-              {editingAdmissionId ? "Selesaikan Penerimaan & Simpan" : "Simpan (Manual)"}
+              Selesaikan Penerimaan & Simpan
             </Button>
             {editingAdmissionId && (
               <Button variant="outline" onClick={resetAdmissionForm}>
