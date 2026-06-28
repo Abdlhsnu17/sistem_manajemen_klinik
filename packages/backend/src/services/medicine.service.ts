@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import { db } from '../config/db'; // Asumsi koneksi DB ada di sini
+import db from '../config/mysqlClient';
 import { writeCollection } from '../models/store';
 import type { Medicine, NewMedicinePayload } from '../types/medicine.types';
 
@@ -24,6 +24,7 @@ const syncToCollectionStore = async () => {
  */
 const create = async (payload: NewMedicinePayload): Promise<Medicine> => {
   const { name, category, stock, minStock, sellPrice, unit, expiryDate } = payload;
+  const resolvedUnit = unit || 'Tablet';
 
   // Logika sederhana untuk menentukan apakah obat memerlukan resep berdasarkan kategori
   const requiresPrescription = [
@@ -31,20 +32,20 @@ const create = async (payload: NewMedicinePayload): Promise<Medicine> => {
     'Injeksi', 'Emergency', 'Antikoagulan & Antiplatelet'
   ].includes(category);
 
-  const newMedicine: Omit<Medicine, 'createdAt' | 'updatedAt'> = {
+  const newMedicine = {
     id: uuidv4(),
     code: `OBT-${Date.now()}`, // Kode unik sederhana
     name: name,
     brandName: name, // Default nama dagang = nama generik
-    form: unit,
+    form: resolvedUnit as Medicine['form'],
     strength: '', // Tidak ada di form, default kosong
-    unit: unit,
+    unit: resolvedUnit,
     group: 'Umum', // Default
-    category: category,
+    category: category as Medicine['category'],
     manufacturer: '', // Tidak ada di form
     supplier: '', // Tidak ada di form
     buyPrice: 0, // Tidak ada di form, perlu diisi saat modul pembelian dibuat
-    sellPrice: sellPrice,
+    sellPrice: sellPrice ?? payload.price ?? 0,
     stock: stock,
     minStock: minStock,
     maxStock: stock * 2, // Default stok maks = 2x stok awal

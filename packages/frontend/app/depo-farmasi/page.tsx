@@ -15,6 +15,12 @@ import { allFormulariumMedicines, medicineToCategoryMap } from "@/lib/formulariu
 import { AlertTriangle, Loader2, Pencil, PlusCircle, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+type MedicineWithLegacyFields = Omit<Medicine, "category"> & {
+  category: string;
+  brandName?: string;
+  sellPrice?: number;
+};
+
 // This should match the payload for creating a medicine
 const initialNewMedicineForm = {
   name: "",
@@ -27,10 +33,23 @@ const initialNewMedicineForm = {
 };
 
 // This will be used for the edit form
-type EditMedicineFormState = Partial<Omit<Medicine, 'id' | 'createdAt' | 'updatedAt' | 'price'>> & { sellPrice?: number };
+type EditMedicineFormState = Partial<Omit<MedicineWithLegacyFields, 'id' | 'createdAt' | 'updatedAt'>>;
+
+const buildMedicineCode = () => `OBT-${Date.now()}`;
+
+const toMedicineStatus = (stock: number, minStock: number): Medicine["status"] => {
+  if (stock === 0) return "Habis";
+  if (stock <= minStock) return "Stok Rendah";
+  return "Tersedia";
+};
+
+const toMedicineForm = (unit: string): Medicine["form"] => {
+  const allowedForms: Medicine["form"][] = ["Tablet", "Kapsul", "Sirup", "Injeksi", "Salep", "Tetes", "Inhaler"];
+  return allowedForms.includes(unit as Medicine["form"]) ? (unit as Medicine["form"]) : "Tablet";
+};
 
 export default function ObatPage() {
-  const [medicines, setMedicines] = useState<Medicine[]>([]);
+  const [medicines, setMedicines] = useState<MedicineWithLegacyFields[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -41,7 +60,7 @@ export default function ObatPage() {
 
   // State for editing medicine
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [editingMedicine, setEditingMedicine] = useState<Medicine | null>(null);
+  const [editingMedicine, setEditingMedicine] = useState<MedicineWithLegacyFields | null>(null);
   const [editForm, setEditForm] = useState<EditMedicineFormState>({});
 
   // State for deleting medicine
@@ -52,7 +71,7 @@ export default function ObatPage() {
     setLoading(true);
     try {
       const data = await getMedicines();
-      setMedicines(data);
+      setMedicines(data as MedicineWithLegacyFields[]);
     } catch (error) {
       toast({
         title: "Gagal Memuat Data",
@@ -89,7 +108,30 @@ export default function ObatPage() {
     }
     setIsSubmitting(true);
     try {
-      await createMedicine(newMedicineForm);
+      const stock = Number(newMedicineForm.stock) || 0;
+      const minStock = Number(newMedicineForm.minStock) || 0;
+      const sellPrice = Number(newMedicineForm.sellPrice) || 0;
+      const now = new Date().toISOString();
+      const medicinePayload = {
+        code: buildMedicineCode(),
+        name: newMedicineForm.name,
+        genericName: newMedicineForm.name,
+        brandName: newMedicineForm.name,
+        category: newMedicineForm.category || "Obat Bebas",
+        form: toMedicineForm(newMedicineForm.unit),
+        unit: newMedicineForm.unit || "Tablet",
+        stock,
+        minStock,
+        price: sellPrice,
+        sellPrice,
+        manufacturer: "",
+        expiryDate: newMedicineForm.expiryDate,
+        description: "",
+        status: toMedicineStatus(stock, minStock),
+        lastStockOpname: now,
+      } satisfies Omit<MedicineWithLegacyFields, "id" | "createdAt" | "updatedAt">;
+
+      await createMedicine(medicinePayload as Omit<Medicine, "id" | "createdAt" | "updatedAt">);
       toast({
         title: "Obat Baru Ditambahkan",
         description: `${newMedicineForm.name} telah berhasil ditambahkan ke master data.`,
@@ -109,15 +151,17 @@ export default function ObatPage() {
   };
 
   // --- Edit Medicine Logic ---
-  const openEditDialog = (medicine: Medicine) => {
+  const openEditDialog = (medicine: MedicineWithLegacyFields) => {
     setEditingMedicine(medicine);
     setEditForm({
       name: medicine.name,
       brandName: medicine.brandName,
       category: medicine.category,
+      form: medicine.form,
       stock: medicine.stock,
       minStock: medicine.minStock,
-      sellPrice: medicine.sellPrice ?? medicine.price, // Handle both for backward compatibility
+      price: medicine.sellPrice ?? medicine.price,
+      sellPrice: medicine.sellPrice ?? medicine.price,
       unit: medicine.unit,
       expiryDate: medicine.expiryDate.split('T')[0], // Format to YYYY-MM-DD for input type date
     });
@@ -128,7 +172,17 @@ export default function ObatPage() {
     if (!editingMedicine || !editForm.name) return;
     setIsSubmitting(true);
     try {
-      await updateMedicine(editingMedicine.id, editForm);
+      const stock = Number(editForm.stock ?? editingMedicine.stock) || 0;
+      const minStock = Number(editForm.minStock ?? editingMedicine.minStock) || 0;
+      const sellPrice = Number(editForm.sellPrice ?? editForm.price ?? editingMedicine.price) || 0;
+      const payload = {
+        ...editForm,
+        price: sellPrice,
+        sellPrice,
+        status: toMedicineStatus(stock, minStock),
+      };
+
+      await updateMedicine(editingMedicine.id, payload as Partial<Medicine>);
       toast({
         title: "Data Obat Diperbarui",
         description: `Data untuk ${editForm.name} telah berhasil diperbarui.`,
@@ -176,7 +230,7 @@ export default function ObatPage() {
     }
   };
 
-  const getStatusBadge = (medicine: Medicine) => {
+  const getStatusBadge = (medicine: MedicineWithLegacyFields) => {
     const status = updateMedicineStatus(medicine);
     let className = "";
     switch (status) {
@@ -205,7 +259,7 @@ export default function ObatPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Master Data Obat</h1>
+          <h1 className="text-2xl font-bold">Data Obat</h1>
           <p className="text-muted-foreground">
             Kelola semua data obat, stok, harga, dan kategori di klinik Anda.
           </p>

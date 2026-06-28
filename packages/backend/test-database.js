@@ -26,7 +26,7 @@ const appConfig = {
   port: parseInt(process.env.DB_PORT || '3306', 10),
   database: process.env.DB_NAME || 'sistem_klinik',
   user: process.env.DB_USER || 'sistem_klinik',   // User aplikasi
-  password: process.env.DB_PASSWORD || 'sistem_klinik_pass', // Password aplikasi
+  password: process.env.DB_PASSWORD ?? '', // Password aplikasi dikosongkan untuk dev lokal
 };
 
 // --- FUNGSI 1: SETUP DATABASE (Admin) ---

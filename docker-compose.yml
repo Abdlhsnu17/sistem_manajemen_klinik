@@ -3,16 +3,14 @@ services:
     image: mysql:8.0
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_this_root_password}
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
       MYSQL_DATABASE: ${MYSQL_DATABASE:-sistem_klinik}
-      MYSQL_USER: ${MYSQL_USER:-clinic}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_this_db_password}
     volumes:
       - ./packages/db/schema.sql:/docker-entrypoint-initdb.d/00-schema.sql:ro
       - ./packages/db/01-seed.sql:/docker-entrypoint-initdb.d/01-seed.sql:ro
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root --silent"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -54,8 +52,8 @@ services:
       DB_HOST: mysql
       DB_PORT: 3306
       DB_NAME: ${MYSQL_DATABASE:-sistem_klinik}
-      DB_USER: ${MYSQL_USER:-clinic}
-      DB_PASSWORD: ${MYSQL_PASSWORD:-change_this_db_password}
+      DB_USER: root
+      DB_PASSWORD: ""
       REDIS_URL: redis://redis:6379
       JWT_SECRET: test_jwt_secret_key
     ports:

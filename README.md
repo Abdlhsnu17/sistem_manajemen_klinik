@@ -250,8 +250,8 @@ FRONTEND_URL=http://localhost:3000
 DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_NAME=sistem_klinik
-DB_USER=sistem_klinik
-DB_PASSWORD=sistem_klinik_pass
+DB_USER=root
+DB_PASSWORD=
 JWT_SECRET=your_jwt_secret_here
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
@@ -262,12 +262,7 @@ REDIS_PORT=6379
 NEXT_PUBLIC_API_URL=http://localhost:4004
 ```
 
-Jika menggunakan MySQL dari Docker Compose bawaan, sesuaikan backend menjadi:
-
-```env
-DB_USER=root
-DB_PASSWORD=root
-```
+Jika menggunakan MySQL dari Docker Compose bawaan, backend memakai user `root` tanpa password.
 
 ### 4. Menjalankan Backend
 
@@ -324,7 +319,7 @@ Jika ingin menjalankan MySQL lokal sementara beserta phpMyAdmin, gunakan file `p
 3. Login ke phpMyAdmin menggunakan:
 
    - Username: `root`
-   - Password: `root`
+   - Password: kosongkan
 
 4. Pastikan database `sistem_klinik` tersedia, lalu import file:
 
@@ -336,7 +331,7 @@ Jika ingin menjalankan MySQL lokal sementara beserta phpMyAdmin, gunakan file `p
 
    ```env
    DB_USER=root
-   DB_PASSWORD=root
+   DB_PASSWORD=
    DB_HOST=127.0.0.1
    DB_PORT=3306
    DB_NAME=sistem_klinik

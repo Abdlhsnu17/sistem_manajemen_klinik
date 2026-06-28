@@ -2,7 +2,7 @@ services:
   mysql:
     image: mysql:8.0
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
       MYSQL_DATABASE: sistem_klinik
     ports:
       - "3306:3306"
@@ -33,7 +33,7 @@ services:
       DB_PORT: 3306
       DB_NAME: sistem_klinik
       DB_USER: root
-      DB_PASSWORD: root
+      DB_PASSWORD: ""
       JWT_SECRET: change_this_to_a_long_random_secret
     ports:
       - "4004:4004"

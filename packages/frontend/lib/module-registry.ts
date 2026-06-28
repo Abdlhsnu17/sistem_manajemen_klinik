@@ -18,6 +18,7 @@ import {
     UploadCloud,
     UserCog,
     Users,
+    Warehouse,
     Wrench,
 } from "lucide-react";
 
@@ -135,11 +136,11 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-chart-2/10 text-chart-2",
       },
       {
-        title: "Obat-obatan",
-        shortTitle: "Obat",
+        title: "Depo Farmasi",
+        shortTitle: "Depo Farmasi",
         description: "Pantau stok, kategori, dan ketersediaan obat.",
-        href: "/obat",
-        icon: Pill,
+        href: "/depo-farmasi",
+        icon: Warehouse,
         roles: ["admin", "admin-ruangan", "apoteker"],
         toneClassName: "bg-chart-5/10 text-chart-5",
       },

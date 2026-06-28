@@ -6,10 +6,8 @@ services:
     container_name: simklab-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
       MYSQL_DATABASE: sistem_klinik
-      MYSQL_USER: sistem_klinik
-      MYSQL_PASSWORD: sistem_klinik_pass
     ports:
       - "3306:3306"
     volumes:
@@ -20,7 +18,7 @@ services:
       # Persists database data across container restarts.
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
+      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost", "-u", "root"]
       interval: 10s
       timeout: 5s
       retries: 5
