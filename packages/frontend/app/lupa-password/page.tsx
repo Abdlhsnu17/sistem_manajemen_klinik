@@ -68,9 +68,13 @@ export default function LupaPasswordPage() {
 
   if (step === "success") {
     return (
-      <AuthShell>
-        <div className="w-full max-w-130 space-y-6">
-          <GlassCard className="space-y-6 px-8 py-10 text-center">
+      <div
+        className="min-h-screen w-full bg-cover bg-center"
+        style={{ backgroundImage: "url(/background.png)" }}
+      >
+        <AuthShell>
+          <div className="w-full max-w-md space-y-4 px-4 sm:px-0">
+            <GlassCard className="space-y-6 bg-white/10 backdrop-blur-sm px-6 py-6 sm:px-8 text-center">
             <div className="flex justify-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent/20">
                 <CheckCircle className="h-8 w-8 text-accent" />
@@ -82,21 +86,26 @@ export default function LupaPasswordPage() {
             </p>
             <Button
               asChild
-              className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+              className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-2.5 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
             >
               <Link href="/login">Kembali ke Halaman Login</Link>
             </Button>
           </GlassCard>
           <p className="text-center text-xs text-muted-foreground">{BRAND_COPYRIGHT}</p>
-        </div>
-      </AuthShell>
+          </div>
+        </AuthShell>
+      </div>
     )
   }
 
   return (
-    <AuthShell>
-      <div className="w-full max-w-130 space-y-6">
-        <GlassCard className="space-y-6 px-8 py-10">
+    <div
+      className="min-h-screen w-full bg-cover bg-center"
+      style={{ backgroundImage: "url(/background.png)" }}
+    >
+      <AuthShell>
+        <div className="w-full max-w-md space-y-4 px-4 sm:px-0">
+          <GlassCard className="space-y-4 bg-white/10 backdrop-blur-sm px-6 py-6 sm:px-8">
           <div className="flex flex-col items-center gap-1 text-center">
             <BrandLogo className="gap-2" />
             <p className="text-lg font-semibold text-foreground">
@@ -110,7 +119,7 @@ export default function LupaPasswordPage() {
           </div>
 
           {step === "request" ? (
-            <form onSubmit={handleRequestReset} className="space-y-4">
+            <form onSubmit={handleRequestReset} className="space-y-3">
               {error && (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
@@ -131,14 +140,14 @@ export default function LupaPasswordPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     required
                     disabled={isLoading}
-                    className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                    className="rounded-[14px] border border-border bg-white/80 px-4 py-2 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                   />
                 </div>
               </div>
 
               <Button
                 type="submit"
-                className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+                className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-2.5 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
                 disabled={isLoading}
               >
                 {isLoading ? (
@@ -158,7 +167,7 @@ export default function LupaPasswordPage() {
               </div>
             </form>
           ) : (
-            <form onSubmit={handleResetPassword} className="space-y-4">
+            <form onSubmit={handleResetPassword} className="space-y-3">
               {error && (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
@@ -195,7 +204,7 @@ export default function LupaPasswordPage() {
                     onChange={(e) => setToken(e.target.value)}
                     required
                     disabled={isLoading}
-                    className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                    className="rounded-[14px] border border-border bg-white/80 px-4 py-2 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                   />
                 </div>
               </div>
@@ -214,7 +223,7 @@ export default function LupaPasswordPage() {
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
                     disabled={isLoading}
-                    className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                    className="rounded-[14px] border border-border bg-white/80 px-4 py-2 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                   />
                   <Button
                     type="button"
@@ -247,7 +256,7 @@ export default function LupaPasswordPage() {
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
                     disabled={isLoading}
-                    className="rounded-[14px] border border-border bg-white/80 px-4 py-3 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                    className="rounded-[14px] border border-border bg-white/80 px-4 py-2 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                   />
                   <Button
                     type="button"
@@ -268,7 +277,7 @@ export default function LupaPasswordPage() {
 
               <Button
                 type="submit"
-                className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-3 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+                className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-2.5 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
                 disabled={isLoading}
               >
                 {isLoading ? (
@@ -292,7 +301,7 @@ export default function LupaPasswordPage() {
                   setNewPassword("")
                   setConfirmPassword("")
                 }}
-                className="w-full rounded-[18px] border border-border bg-transparent py-3 text-base font-semibold text-foreground"
+                className="w-full rounded-[18px] border border-border bg-transparent py-2.5 text-base font-semibold text-foreground"
               >
                 Kembali
               </Button>
@@ -304,10 +313,10 @@ export default function LupaPasswordPage() {
               </div>
             </form>
           )}
-        </GlassCard>
-        <p className="text-center text-xs text-muted-foreground">{BRAND_COPYRIGHT}</p>
-      </div>
-
-    </AuthShell>
+          </GlassCard>
+          <p className="text-center text-xs text-muted-foreground">{BRAND_COPYRIGHT}</p>
+        </div>
+      </AuthShell>
+    </div>
   )
 }
