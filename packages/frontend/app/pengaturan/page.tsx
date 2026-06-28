@@ -142,10 +142,6 @@ export default function PengaturanPage() {
     try {
       const updated = await updateClinicSetting(settingsId, DEFAULT_SETTINGS)
       setSettings(toPayload(updated))
-      toast({
-        title: "Pengaturan Direset",
-        description: "Informasi profil klinik telah dikembalikan ke default.",
-      });
     } catch (error) {
       toast({
         title: "Gagal Reset",

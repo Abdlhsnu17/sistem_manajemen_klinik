@@ -158,6 +158,7 @@ export default function PembayaranPage() {
         amount: selectedSummary.total,
         method: selectedMethod,
         notes: paymentNotes.trim() || undefined,
+        paidAt: new Date().toISOString(),
       }
       
       await addPayment(newPaymentData)

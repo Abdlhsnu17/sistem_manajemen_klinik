@@ -1,380 +1,328 @@
-"use client"
+"use client";
 
-import React, { useState, useEffect, useCallback } from "react"
-import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Textarea } from "@/components/ui/textarea"
-import {
-  Pill,
-  Plus,
-  Search,
-  MoreHorizontal,
-  Pencil,
-  Trash2,
-  AlertTriangle,
-  Package,
-  TrendingDown,
-  XCircle,
-} from "lucide-react"
-import { isAuthenticated, hasRole } from "@/lib/auth-utils"
-import { getMedicines, createMedicine, updateMedicine, deleteMedicine, generateMedicineCode, formatCurrency, updateMedicineStatus } from "@/lib/clinic-utils"
-import type { Medicine } from "@/lib/auth-types"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
+import type { Medicine } from "@/lib/auth-types";
+import { createMedicine, deleteMedicine, getMedicines, updateMedicine, updateMedicineStatus } from "@/lib/clinic-utils";
+import { allFormulariumMedicines, medicineToCategoryMap } from "@/lib/formularium-data";
+import { AlertTriangle, Loader2, Pencil, PlusCircle, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 
-const initialFormData: Omit<Medicine, "id" | "createdAt" | "updatedAt" | "status"> = {
-  code: "",
+// This should match the payload for creating a medicine
+const initialNewMedicineForm = {
   name: "",
-  genericName: "",
-  category: "Obat Bebas",
-  form: "Tablet",
-  unit: "",
+  category: "",
   stock: 0,
   minStock: 10,
-  price: 0,
-  manufacturer: "",
+  sellPrice: 0,
+  unit: "Tablet",
   expiryDate: "",
-  description: "",
-}
+};
+
+// This will be used for the edit form
+type EditMedicineFormState = Partial<Omit<Medicine, 'id' | 'createdAt' | 'updatedAt' | 'price'>> & { sellPrice?: number };
 
 export default function ObatPage() {
-  const router = useRouter()
-  const [medicines, setMedicines] = useState<Medicine[]>([])
-  const [searchTerm, setSearchTerm] = useState("")
-  const [categoryFilter, setCategoryFilter] = useState<string>("all")
-  const [statusFilter, setStatusFilter] = useState<string>("all")
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-  const [editingMedicine, setEditingMedicine] = useState<Medicine | null>(null)
-  const [deletingMedicine, setDeletingMedicine] = useState<Medicine | null>(null)
-  const [formData, setFormData] = useState(initialFormData)
+  const [medicines, setMedicines] = useState<Medicine[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { toast } = useToast();
 
-  const loadMedicines = useCallback(async () => {
+  // State for adding new medicine
+  const [isAddCardOpen, setIsAddCardOpen] = useState(false);
+  const [newMedicineForm, setNewMedicineForm] = useState(initialNewMedicineForm);
+
+  // State for editing medicine
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [editingMedicine, setEditingMedicine] = useState<Medicine | null>(null);
+  const [editForm, setEditForm] = useState<EditMedicineFormState>({});
+
+  // State for deleting medicine
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deletingMedicineId, setDeletingMedicineId] = useState<string | null>(null);
+
+  const fetchData = async () => {
+    setLoading(true);
     try {
-      const data = await getMedicines()
-      setMedicines(data)
+      const data = await getMedicines();
+      setMedicines(data);
     } catch (error) {
-      console.error("Failed to load medicines", error)
+      toast({
+        title: "Gagal Memuat Data",
+        description: "Tidak dapat mengambil data obat dari server.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
     }
-  }, [])
+  };
 
   useEffect(() => {
-    if (!isAuthenticated()) {
-      router.push("/login")
-      return
+    void fetchData();
+  }, []);
+
+  // --- Add Medicine Logic ---
+  const handleSelectFormulariumMedicine = (medicineName: string) => {
+    if (!medicineName) {
+      setNewMedicineForm(initialNewMedicineForm);
+      return;
     }
-    if (!hasRole(["admin", "apoteker"])) {
-      router.push("/dashboard")
-      return
+    const category = medicineToCategoryMap.get(medicineName) || "Lainnya";
+    setNewMedicineForm(prev => ({ ...prev, name: medicineName, category }));
+  };
+
+  const handleAddMedicine = async () => {
+    if (!newMedicineForm.name || newMedicineForm.stock <= 0 || !newMedicineForm.expiryDate) {
+      toast({
+        title: "Data Tidak Lengkap",
+        description: "Nama obat, stok awal, dan tanggal kedaluwarsa wajib diisi.",
+        variant: "destructive",
+      });
+      return;
     }
-    void loadMedicines()
-  }, [router, loadMedicines])
-
-  const filteredMedicines = medicines.filter((medicine) => {
-    const matchesSearch =
-      medicine.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      medicine.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      medicine.genericName.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesCategory = categoryFilter === "all" || medicine.category === categoryFilter
-    const matchesStatus = statusFilter === "all" || medicine.status === statusFilter
-    return matchesSearch && matchesCategory && matchesStatus
-  })
-
-  const stats = {
-    total: medicines.length,
-    available: medicines.filter((m) => m.status === "Tersedia").length,
-    lowStock: medicines.filter((m) => m.status === "Stok Rendah").length,
-    outOfStock: medicines.filter((m) => m.status === "Habis").length,
-  }
-
-  const handleOpenDialog = async (medicine?: Medicine) => {
-    if (medicine) {
-      setEditingMedicine(medicine)
-      setFormData({
-        code: medicine.code,
-        name: medicine.name,
-        genericName: medicine.genericName,
-        category: medicine.category,
-        form: medicine.form,
-        unit: medicine.unit,
-        stock: medicine.stock,
-        minStock: medicine.minStock,
-        price: medicine.price,
-        manufacturer: medicine.manufacturer,
-        expiryDate: medicine.expiryDate,
-        description: medicine.description || "",
-      })
-    } else {
-      setEditingMedicine(null)
-      setFormData({
-        ...initialFormData,
-        code: await generateMedicineCode(),
-      })
+    setIsSubmitting(true);
+    try {
+      await createMedicine(newMedicineForm);
+      toast({
+        title: "Obat Baru Ditambahkan",
+        description: `${newMedicineForm.name} telah berhasil ditambahkan ke master data.`,
+      });
+      setNewMedicineForm(initialNewMedicineForm);
+      setIsAddCardOpen(false);
+      await fetchData();
+    } catch (error) {
+      toast({
+        title: "Gagal Menambahkan Obat",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan pada server.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsDialogOpen(true)
-  }
+  };
 
-  const handleSave = async () => {
-    if (editingMedicine) {
-      const status = updateMedicineStatus({
-        ...editingMedicine,
-        ...formData,
-      } as Medicine)
-      const updated = await updateMedicine(editingMedicine.id, {
-        ...formData,
-        status,
-      })
-      setMedicines((prev) =>
-        prev.map((m) => (m.id === updated.id ? updated : m))
-      )
-    } else {
-      const status = updateMedicineStatus(formData as Medicine)
-      const created = await createMedicine({
-        ...formData,
-        status,
-      })
-      setMedicines((prev) => [...prev, created])
+  // --- Edit Medicine Logic ---
+  const openEditDialog = (medicine: Medicine) => {
+    setEditingMedicine(medicine);
+    setEditForm({
+      name: medicine.name,
+      brandName: medicine.brandName,
+      category: medicine.category,
+      stock: medicine.stock,
+      minStock: medicine.minStock,
+      sellPrice: medicine.sellPrice ?? medicine.price, // Handle both for backward compatibility
+      unit: medicine.unit,
+      expiryDate: medicine.expiryDate.split('T')[0], // Format to YYYY-MM-DD for input type date
+    });
+    setIsEditDialogOpen(true);
+  };
+
+  const handleUpdateMedicine = async () => {
+    if (!editingMedicine || !editForm.name) return;
+    setIsSubmitting(true);
+    try {
+      await updateMedicine(editingMedicine.id, editForm);
+      toast({
+        title: "Data Obat Diperbarui",
+        description: `Data untuk ${editForm.name} telah berhasil diperbarui.`,
+      });
+      setIsEditDialogOpen(false);
+      setEditingMedicine(null);
+      await fetchData();
+    } catch (error) {
+      toast({
+        title: "Gagal Memperbarui Obat",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan pada server.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
     }
+  };
 
-    setIsDialogOpen(false)
-    setFormData(initialFormData)
-  }
+  // --- Delete Medicine Logic ---
+  const openDeleteDialog = (medicineId: string) => {
+    setDeletingMedicineId(medicineId);
+    setIsDeleteDialogOpen(true);
+  };
 
-  const handleDelete = async () => {
-    if (!deletingMedicine) return
-    await deleteMedicine(deletingMedicine.id)
-    setMedicines((prev) => prev.filter((m) => m.id !== deletingMedicine.id))
-    setIsDeleteDialogOpen(false)
-    setDeletingMedicine(null)
-  }
+  const handleDeleteMedicine = async () => {
+    if (!deletingMedicineId) return;
+    setIsSubmitting(true);
+    try {
+      await deleteMedicine(deletingMedicineId);
+      toast({
+        title: "Obat Dihapus",
+        description: "Obat telah berhasil dihapus dari master data.",
+      });
+      setIsDeleteDialogOpen(false);
+      setDeletingMedicineId(null);
+      await fetchData();
+    } catch (error) {
+      toast({
+        title: "Gagal Menghapus Obat",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan pada server.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
-  const getStatusBadge = (status: Medicine["status"]) => {
+  const getStatusBadge = (medicine: Medicine) => {
+    const status = updateMedicineStatus(medicine);
+    let className = "";
     switch (status) {
       case "Tersedia":
-        return <Badge className="bg-accent/20 text-accent border-accent/30">Tersedia</Badge>
+        className = "bg-emerald-500/10 text-emerald-700";
+        break;
       case "Stok Rendah":
-        return <Badge className="bg-yellow-500/20 text-yellow-600 border-yellow-500/30">Stok Rendah</Badge>
+        className = "bg-yellow-500/10 text-yellow-700";
+        break;
       case "Habis":
-        return <Badge variant="destructive">Habis</Badge>
-      default:
-        return null
+        className = "bg-red-500/10 text-red-700";
+        break;
     }
+    return <Badge variant="outline" className={className}>{status}</Badge>;
+  };
+
+  if (loading) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin" />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Obat-obatan</h1>
-          <p className="text-muted-foreground">Kelola data obat dan stok farmasi</p>
+          <h1 className="text-2xl font-bold">Master Data Obat</h1>
+          <p className="text-muted-foreground">
+            Kelola semua data obat, stok, harga, dan kategori di klinik Anda.
+          </p>
         </div>
-        <Button onClick={() => void handleOpenDialog()}>
-          <Plus className="h-4 w-4 mr-2" />
-          Tambah Obat
+        <Button onClick={() => setIsAddCardOpen(true)}>
+          <PlusCircle className="mr-2 h-4 w-4" />
+          Tambah Obat Baru
         </Button>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      {isAddCardOpen && (
         <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                <Pill className="h-5 w-5 text-primary" />
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <PlusCircle className="h-5 w-5" />
+              Tambah Obat Baru dari Formularium
+            </CardTitle>
+            <CardDescription>
+              Percepat penambahan master data obat dengan memilih dari daftar formularium. Kategori akan terisi otomatis.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-1 md:col-span-2">
+                <Label>Pilih Nama Obat (Generik)</Label>
+                <Select value={newMedicineForm.name} onValueChange={handleSelectFormulariumMedicine}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Cari atau pilih obat dari formularium..." />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-72">
+                    {allFormulariumMedicines.map((med, index) => (
+                      <SelectItem key={`${med.value}-${index}`} value={med.value}>
+                        {med.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.total}</p>
-                <p className="text-xs text-muted-foreground">Total Obat</p>
+              <div className="space-y-1">
+                <Label>Kategori Obat</Label>
+                <Input value={newMedicineForm.category} placeholder="Terisi otomatis" disabled />
               </div>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="stock">Stok Awal</Label>
+                <Input id="stock" type="number" value={newMedicineForm.stock} onChange={e => setNewMedicineForm(p => ({...p, stock: Number(e.target.value)}))} placeholder="0" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="unit">Satuan</Label>
+                <Input id="unit" value={newMedicineForm.unit} onChange={e => setNewMedicineForm(p => ({...p, unit: e.target.value}))} placeholder="Tablet" />
+              </div>
+               <div className="space-y-1">
+                <Label htmlFor="price">Harga Jual</Label>
+                <Input id="price" type="number" value={newMedicineForm.sellPrice} onChange={e => setNewMedicineForm(p => ({...p, sellPrice: Number(e.target.value)}))} placeholder="Rp 0" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="expiryDate">Tgl. Kedaluwarsa</Label>
+                <Input id="expiryDate" type="date" value={newMedicineForm.expiryDate} onChange={e => setNewMedicineForm(p => ({...p, expiryDate: e.target.value}))} />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={handleAddMedicine} disabled={isSubmitting || !newMedicineForm.name}>
+                {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Menambahkan...</> : "Tambah ke Master Obat"}
+              </Button>
+              <Button variant="outline" onClick={() => setIsAddCardOpen(false)}>
+                Tutup
+              </Button>
             </div>
           </CardContent>
         </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10">
-                <Package className="h-5 w-5 text-accent" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.available}</p>
-                <p className="text-xs text-muted-foreground">Tersedia</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-yellow-500/10">
-                <TrendingDown className="h-5 w-5 text-yellow-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.lowStock}</p>
-                <p className="text-xs text-muted-foreground">Stok Rendah</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-destructive/10">
-                <XCircle className="h-5 w-5 text-destructive" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.outOfStock}</p>
-                <p className="text-xs text-muted-foreground">Habis</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      )}
 
-      {/* Filters */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Cari obat..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-full md:w-45">
-                <SelectValue placeholder="Kategori" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Semua Kategori</SelectItem>
-                <SelectItem value="Obat Bebas">Obat Bebas</SelectItem>
-                <SelectItem value="Obat Bebas Terbatas">Obat Bebas Terbatas</SelectItem>
-                <SelectItem value="Obat Keras">Obat Keras</SelectItem>
-                <SelectItem value="Obat Narkotika">Obat Narkotika</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-full md:w-37.5">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Semua Status</SelectItem>
-                <SelectItem value="Tersedia">Tersedia</SelectItem>
-                <SelectItem value="Stok Rendah">Stok Rendah</SelectItem>
-                <SelectItem value="Habis">Habis</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Table */}
       <Card>
         <CardHeader>
           <CardTitle>Daftar Obat</CardTitle>
-          <CardDescription>
-            Menampilkan {filteredMedicines.length} dari {medicines.length} obat
-          </CardDescription>
+          <CardDescription>Total {medicines.length} jenis obat terdaftar.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Kode</TableHead>
                   <TableHead>Nama Obat</TableHead>
                   <TableHead>Kategori</TableHead>
-                  <TableHead>Bentuk</TableHead>
-                  <TableHead className="text-right">Stok</TableHead>
-                  <TableHead className="text-right">Harga</TableHead>
+                  <TableHead>Stok</TableHead>
+                  <TableHead>Harga Jual</TableHead>
+                  <TableHead>Tgl. Kedaluwarsa</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredMedicines.length === 0 ? (
+                {medicines.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                      Tidak ada data obat
+                    <TableCell colSpan={7} className="text-center py-8">
+                      Belum ada data obat.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredMedicines.map((medicine) => (
+                  medicines.map((medicine) => (
                     <TableRow key={medicine.id}>
-                      <TableCell className="font-medium">{medicine.code}</TableCell>
-                      <TableCell>
-                        <div>
-                          <p className="font-medium">{medicine.name}</p>
-                          <p className="text-xs text-muted-foreground">{medicine.genericName}</p>
-                        </div>
-                      </TableCell>
+                      <TableCell className="font-medium">{medicine.name}</TableCell>
                       <TableCell>{medicine.category}</TableCell>
-                      <TableCell>{medicine.form}</TableCell>
+                      <TableCell>{medicine.stock} {medicine.unit}</TableCell>
+                      <TableCell>Rp {medicine.sellPrice?.toLocaleString('id-ID') ?? medicine.price?.toLocaleString('id-ID') ?? 0}</TableCell>
+                      <TableCell>{new Date(medicine.expiryDate).toLocaleDateString('id-ID')}</TableCell>
+                      <TableCell>{getStatusBadge(medicine)}</TableCell>
                       <TableCell className="text-right">
-                        <span className={medicine.stock <= medicine.minStock ? "text-destructive font-medium" : ""}>
-                          {medicine.stock} {medicine.unit}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right">{formatCurrency(medicine.price)}</TableCell>
-                      <TableCell>{getStatusBadge(medicine.status)}</TableCell>
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => void handleOpenDialog(medicine)}>
-                              <Pencil className="h-4 w-4 mr-2" />
-                              Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="text-destructive"
-                              onClick={() => {
-                                setDeletingMedicine(medicine)
-                                setIsDeleteDialogOpen(true)
-                              }}
-                            >
-                              <Trash2 className="h-4 w-4 mr-2" />
-                              Hapus
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <div className="flex items-center justify-end gap-2">
+                          <Button size="sm" variant="outline" onClick={() => openEditDialog(medicine)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button size="sm" variant="destructive" onClick={() => openDeleteDialog(medicine.id)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))
@@ -385,158 +333,47 @@ export default function ObatPage() {
         </CardContent>
       </Card>
 
-      {/* Add/Edit Dialog */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      {/* Edit Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingMedicine ? "Edit Obat" : "Tambah Obat Baru"}</DialogTitle>
+            <DialogTitle>Edit Data Obat</DialogTitle>
             <DialogDescription>
-              {editingMedicine ? "Ubah data obat" : "Masukkan data obat baru"}
+              Perbarui informasi untuk obat: {editingMedicine?.name}.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="code">Kode Obat</Label>
-                <Input
-                  id="code"
-                  value={formData.code}
-                  onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                  disabled
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="name">Nama Obat</Label>
-                <Input
-                  id="name"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="Contoh: Paracetamol 500mg"
-                />
-              </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-name" className="text-right">Nama Obat</Label>
+              <Input id="edit-name" value={editForm.name ?? ''} onChange={(e) => setEditForm(p => ({...p, name: e.target.value}))} className="col-span-3" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="genericName">Nama Generik</Label>
-                <Input
-                  id="genericName"
-                  value={formData.genericName}
-                  onChange={(e) => setFormData({ ...formData, genericName: e.target.value })}
-                  placeholder="Contoh: Paracetamol"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="manufacturer">Produsen</Label>
-                <Input
-                  id="manufacturer"
-                  value={formData.manufacturer}
-                  onChange={(e) => setFormData({ ...formData, manufacturer: e.target.value })}
-                  placeholder="Contoh: Kimia Farma"
-                />
-              </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-category" className="text-right">Kategori</Label>
+              <Input id="edit-category" value={editForm.category ?? ''} onChange={(e) => setEditForm(p => ({...p, category: e.target.value}))} className="col-span-3" />
             </div>
-            <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="category">Kategori</Label>
-                <Select
-                  value={formData.category}
-                  onValueChange={(value) => setFormData({ ...formData, category: value as Medicine["category"] })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Obat Bebas">Obat Bebas</SelectItem>
-                    <SelectItem value="Obat Bebas Terbatas">Obat Bebas Terbatas</SelectItem>
-                    <SelectItem value="Obat Keras">Obat Keras</SelectItem>
-                    <SelectItem value="Obat Narkotika">Obat Narkotika</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="form">Bentuk Sediaan</Label>
-                <Select
-                  value={formData.form}
-                  onValueChange={(value) => setFormData({ ...formData, form: value as Medicine["form"] })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Tablet">Tablet</SelectItem>
-                    <SelectItem value="Kapsul">Kapsul</SelectItem>
-                    <SelectItem value="Sirup">Sirup</SelectItem>
-                    <SelectItem value="Injeksi">Injeksi</SelectItem>
-                    <SelectItem value="Salep">Salep</SelectItem>
-                    <SelectItem value="Tetes">Tetes</SelectItem>
-                    <SelectItem value="Inhaler">Inhaler</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="unit">Satuan</Label>
-                <Input
-                  id="unit"
-                  value={formData.unit}
-                  onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-                  placeholder="Contoh: Strip (10 tablet)"
-                />
-              </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-stock" className="text-right">Stok</Label>
+              <Input id="edit-stock" type="number" value={editForm.stock ?? 0} onChange={(e) => setEditForm(p => ({...p, stock: Number(e.target.value)}))} className="col-span-3" />
             </div>
-            <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="stock">Stok</Label>
-                <Input
-                  id="stock"
-                  type="number"
-                  value={formData.stock}
-                  onChange={(e) => setFormData({ ...formData, stock: parseInt(e.target.value) || 0 })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="minStock">Stok Minimum</Label>
-                <Input
-                  id="minStock"
-                  type="number"
-                  value={formData.minStock}
-                  onChange={(e) => setFormData({ ...formData, minStock: parseInt(e.target.value) || 0 })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="price">Harga (Rp)</Label>
-                <Input
-                  id="price"
-                  type="number"
-                  value={formData.price}
-                  onChange={(e) => setFormData({ ...formData, price: parseInt(e.target.value) || 0 })}
-                />
-              </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-minStock" className="text-right">Stok Min.</Label>
+              <Input id="edit-minStock" type="number" value={editForm.minStock ?? 0} onChange={(e) => setEditForm(p => ({...p, minStock: Number(e.target.value)}))} className="col-span-3" />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="expiryDate">Tanggal Kadaluarsa</Label>
-              <Input
-                id="expiryDate"
-                type="date"
-                value={formData.expiryDate}
-                onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
-              />
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-price" className="text-right">Harga Jual</Label>
+              <Input id="edit-price" type="number" value={editForm.sellPrice ?? 0} onChange={(e) => setEditForm(p => ({...p, sellPrice: Number(e.target.value)}))} className="col-span-3" />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="description">Deskripsi</Label>
-              <Textarea
-                id="description"
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="Keterangan obat..."
-                rows={3}
-              />
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-expiry" className="text-right">Tgl. Kedaluwarsa</Label>
+              <Input id="edit-expiry" type="date" value={editForm.expiryDate ?? ''} onChange={(e) => setEditForm(p => ({...p, expiryDate: e.target.value}))} className="col-span-3" />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
-              Batal
+            <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>Batal</Button>
+            <Button onClick={handleUpdateMedicine} disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Simpan Perubahan
             </Button>
-            <Button onClick={handleSave}>Simpan</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -550,20 +387,18 @@ export default function ObatPage() {
               Hapus Obat
             </DialogTitle>
             <DialogDescription>
-              Apakah Anda yakin ingin menghapus obat <strong>{deletingMedicine?.name}</strong>?
-              Tindakan ini tidak dapat dibatalkan.
+              Apakah Anda yakin ingin menghapus obat ini dari master data? Tindakan ini tidak dapat dibatalkan.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
-              Batal
-            </Button>
-            <Button variant="destructive" onClick={handleDelete}>
-              Hapus
+            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>Batal</Button>
+            <Button variant="destructive" onClick={handleDeleteMedicine} disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Ya, Hapus
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
-  )
+  );
 }

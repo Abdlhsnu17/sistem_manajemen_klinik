@@ -49,7 +49,10 @@ export default function Sidebar({
     if (!user) return [];
     return SIDEBAR_NAV_ITEMS.map(group => ({
       ...group,
-      items: group.items.filter(item => item.roles.includes(user.role))
+      items:
+        user.role === "super-admin"
+          ? group.items
+          : group.items.filter(item => item.roles.includes(user.role))
     })).filter(group => group.items.length > 0);
   }, [user]);
 
@@ -129,9 +132,9 @@ export default function Sidebar({
               )}
             >
               <nav className={cn("flex flex-1 flex-col", collapsed ? "md:gap-1" : "gap-4")}>
-                {visibleNavGroups.map((group) => (
+                {visibleNavGroups.map((group, groupIndex) => (
                   <div
-                    key={group.title}
+                    key={group.title ?? group.items[0]?.href ?? `nav-group-${groupIndex}`}
                     className={cn(collapsed ? "md:space-y-0" : "space-y-1")}
                   >
                     {!collapsed && group.title && (

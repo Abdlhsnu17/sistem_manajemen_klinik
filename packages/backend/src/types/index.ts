@@ -8,6 +8,8 @@ export const USER_ROLES = [
   "apoteker",
   "analis-lab",
   "resepsionis",
+  "kasir",
+  "manajemen",
   "pasien",
 ] as const
 
@@ -62,7 +64,7 @@ export interface DoctorSchedule {
 export interface Service {
   id: string
   name: string
-  category: "Konsultasi" | "Pemeriksaan" | "Tindakan" | "Laboratorium"
+  category: "Konsultasi" | "Pemeriksaan" | "Tindakan" | "Laboratorium" | "Radiologi"
   price: number
   duration: number
   description: string
@@ -96,6 +98,7 @@ export interface Appointment {
   status: "Menunggu" | "Dipanggil" | "Diperiksa" | "Selesai" | "Batal"
   queueNumber: number
   notes?: string
+  triage?: NursingTriage
   createdAt: string
 }
 
@@ -197,6 +200,14 @@ export interface VitalSigns {
   weight?: string
   height?: string
   respiratoryRate?: string
+}
+
+export interface NursingTriage {
+  vitalSigns: VitalSigns
+  complaints?: string
+  notes?: string
+  nurseName?: string
+  recordedAt: string
 }
 
 export interface QueueStats {

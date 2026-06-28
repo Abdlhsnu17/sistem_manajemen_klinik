@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest"
 import { cleanup, render, screen } from "@testing-library/react"
 import Sidebar from "./sidebar"
+import { SIDEBAR_NAV_ITEMS } from "@/lib/sidebar-nav"
 
 afterEach(() => {
   cleanup()
@@ -32,6 +33,29 @@ describe("Sidebar", () => {
     expect(screen.getByText("Dashboard")).toBeInTheDocument()
     expect(screen.getByText("Dokter")).toBeInTheDocument()
     expect(screen.getByText("Pengguna")).toBeInTheDocument()
+  })
+
+  it("menampilkan semua menu untuk role super-admin", () => {
+    mockGetCurrentUser.mockReturnValue({ name: "Super Admin", role: "super-admin" })
+    render(<Sidebar />)
+    expect(screen.getByText("Dashboard")).toBeInTheDocument()
+    expect(screen.getByText("Pengguna")).toBeInTheDocument()
+    expect(screen.getByText("Pengaturan")).toBeInTheDocument()
+    expect(screen.queryByText("Audit Log")).not.toBeInTheDocument()
+  })
+
+  it("tidak memuat route modul yang belum punya halaman", () => {
+    const staleRoutes = new Set([
+      "/audit",
+      "/audit-log",
+      "/roles",
+      "/jadwal-dokter",
+      "/rawat-inap/master",
+      "/pemeriksaan",
+    ])
+    const routes = SIDEBAR_NAV_ITEMS.flatMap((group) => group.items.map((item) => item.href))
+
+    expect(routes.some((route) => staleRoutes.has(route))).toBe(false)
   })
 
   it("menyembunyikan menu yang tidak diizinkan untuk role apoteker", () => {

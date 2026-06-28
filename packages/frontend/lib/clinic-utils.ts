@@ -610,6 +610,17 @@ export async function updatePharmacyRequest(id: string, payload: Partial<Pharmac
   return updated
 }
 
+export async function fulfillPharmacyRequest(id: string): Promise<PharmacyRequest> {
+  return updatePharmacyRequest(id, { status: "fulfilled" })
+}
+
+export async function returnPharmacyRequest(id: string): Promise<PharmacyRequest> {
+  return updatePharmacyRequest(id, {
+    status: "cancelled",
+    dispensingNotes: "Retur obat ditandai dari modul farmasi.",
+  })
+}
+
 export async function deletePharmacyRequest(id: string): Promise<void> {
   await apiClient.deletePharmacyRequest(id)
   cache.clear("pharmacyRequests")

@@ -46,6 +46,7 @@ import type {
     PaymentRecord,
     Prescription,
     Service,
+    InpatientAdmission,
     VitalSigns,
 } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
@@ -63,13 +64,14 @@ import {
     Eye,
     FileText,
     Heart,
+    Hospital,
     Pencil,
     Pill,
     Plus,
-    Search,
     Stethoscope,
     Thermometer,
     Trash,
+    Wallet,
     Wrench,
     X,
 } from "lucide-react";
@@ -95,7 +97,9 @@ export default function RekamMedisPage() {
   const { data: payments = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments");
   const { data: equipments = [], loading: equipmentsLoading, error: equipmentsError, refetch: refetchEquipments } = useClinicData<MedicalEquipment>("medical-equipments");
   const { data: labResults = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results");
-  const [searchTerm, setSearchTerm] = useState("")
+  const { data: admissions = [], loading: admissionsLoading, error: admissionsError, refetch: refetchAdmissions } = useClinicData<InpatientAdmission>("inpatient-admissions");
+
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
   const [viewingRecord, setViewingRecord] = useState<MedicalRecord | null>(null)
@@ -136,6 +140,7 @@ export default function RekamMedisPage() {
       refetchPayments(),
       refetchEquipments(),
       refetchLabResults(),
+      refetchAdmissions(),
     ]);
   }, [refetchRecords, refetchPatients, refetchAppointments, refetchMedicines, refetchServices, refetchPayments, refetchEquipments, refetchLabResults]);
 
@@ -298,7 +303,21 @@ export default function RekamMedisPage() {
   const handleAppointmentSelect = (appointmentId: string) => {
     const appt = appointments.find((a) => a.id === appointmentId)
     setSelectedAppointment(appt || null)
-    setFormData({ ...formData, appointmentId })
+    setFormData({
+      ...formData,
+      appointmentId,
+      symptoms: appt?.triage?.complaints ?? formData.symptoms,
+    })
+    if (appt?.triage?.vitalSigns) {
+      setVitalSigns({
+        bloodPressure: appt.triage.vitalSigns.bloodPressure ?? "",
+        heartRate: appt.triage.vitalSigns.heartRate ?? "",
+        temperature: appt.triage.vitalSigns.temperature ?? "",
+        weight: appt.triage.vitalSigns.weight ?? "",
+        height: appt.triage.vitalSigns.height ?? "",
+        respiratoryRate: appt.triage.vitalSigns.respiratoryRate ?? "",
+      })
+    }
   }
 
   const handleView = (record: MedicalRecord) => {
@@ -430,14 +449,47 @@ export default function RekamMedisPage() {
 
   const getPatientById = (id: string) => patients.find((p) => p.id === id)
 
-  const filteredRecords = records.filter((r) => {
-    const patient = getPatientById(r.patientId)
-    return (
-      patient?.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      patient?.noRM.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      r.diagnosis.toLowerCase().includes(searchTerm.toLowerCase())
-    )
-  })
+  const timelineEvents = useCallback(() => {
+    if (!selectedPatientId) return [];
+
+    const patientAppointments = appointments.filter(a => a.patientId === selectedPatientId);
+    const patientRecords = records.filter(r => r.patientId === selectedPatientId);
+    const patientLabs = labResults.filter(l => l.patientId === selectedPatientId);
+    const patientPayments = payments.filter(p => p.patientId === selectedPatientId);
+    const patientAdmissions = admissions.filter(a => a.patientId === selectedPatientId);
+
+    const events = [
+      ...patientAppointments.map(item => ({ type: 'Kunjungan', date: item.date, data: item, icon: Stethoscope })),
+      ...patientRecords.map(item => ({ type: 'Pemeriksaan', date: item.date, data: item, icon: FileText })),
+      ...patientLabs.map(item => ({ type: 'Laboratorium', date: item.performedAt, data: item, icon: Thermometer })),
+      ...patientPayments.map(item => ({ type: 'Pembayaran', date: item.paidAt, data: item, icon: Wallet })),
+      ...patientAdmissions.map(item => ({ type: 'Rawat Inap', date: item.admittedAt, data: item, icon: Hospital })),
+    ];
+
+    return events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [selectedPatientId, appointments, records, labResults, payments, admissions]);
+
+  const renderTimelineEvent = (event: ReturnType<typeof timelineEvents>[number]) => {
+    switch (event.type) {
+      case 'Kunjungan':
+        const appt = event.data as Appointment;
+        return `Kunjungan ke ${appt.doctorName} untuk ${getAppointmentServiceLabel(appt)}. Status: ${appt.status}.`;
+      case 'Pemeriksaan':
+        const record = event.data as MedicalRecord;
+        return `Diagnosis: ${record.diagnosis}. Keputusan: ${clinicalDecisionLabels[record.clinicalDecision ?? 'prescription']}.`;
+      case 'Laboratorium':
+        const lab = event.data as LabResult;
+        return `Hasil tes ${lab.testName}: ${lab.resultValue}.`;
+      case 'Pembayaran':
+        const payment = event.data as PaymentRecord;
+        return `Pembayaran sebesar ${formatCurrency(payment.amount)} via ${payment.method}.`;
+      case 'Rawat Inap':
+        const admission = event.data as InpatientAdmission;
+        return `Masuk rawat inap di ${admission.ward || 'ruang'}. Status: ${admission.status}.`;
+      default:
+        return 'Aktivitas tidak diketahui.';
+    }
+  };
 
   const availableMedicines = medicines.filter((m) => m.stock > 0 && m.status !== "Habis")
   const availableEquipments = equipments.filter((e) => e.status === "Tersedia" && e.condition === "Baik")
@@ -447,8 +499,8 @@ export default function RekamMedisPage() {
         .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())
     : []
 
-  const isLoading = recordsLoading || patientsLoading || appointmentsLoading || medicinesLoading || servicesLoading || paymentsLoading || equipmentsLoading || labResultsLoading;
-  const combinedError = recordsError || patientsError || appointmentsError || medicinesError || servicesError || paymentsError || equipmentsError || labResultsError;
+  const isLoading = recordsLoading || patientsLoading || appointmentsLoading || medicinesLoading || servicesLoading || paymentsLoading || equipmentsLoading || labResultsLoading || admissionsLoading;
+  const combinedError = recordsError || patientsError || appointmentsError || medicinesError || servicesError || paymentsError || equipmentsError || labResultsError || admissionsError;
 
   const handleRetry = () => {
     if (recordsError) refetchRecords();
@@ -459,6 +511,7 @@ export default function RekamMedisPage() {
     if (paymentsError) refetchPayments();
     if (equipmentsError) refetchEquipments();
     if (labResultsError) refetchLabResults();
+    if (admissionsError) refetchAdmissions();
   };
 
   if (isLoading) return <DataLoading />;
@@ -562,6 +615,27 @@ export default function RekamMedisPage() {
                         </div>
                       );
                     })()}
+                    {selectedAppointment.triage ? (
+                      <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm">
+                        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                          <p className="font-medium text-emerald-700 dark:text-emerald-300">Triase Perawat Tersedia</p>
+                          <p className="text-xs text-muted-foreground">
+                            {selectedAppointment.triage.nurseName ? `Oleh ${selectedAppointment.triage.nurseName} | ` : ""}
+                            {formatDate(selectedAppointment.triage.recordedAt)}
+                          </p>
+                        </div>
+                        {selectedAppointment.triage.complaints && (
+                          <p className="mt-2 text-muted-foreground">Keluhan awal: {selectedAppointment.triage.complaints}</p>
+                        )}
+                        {selectedAppointment.triage.notes && (
+                          <p className="mt-1 text-muted-foreground">Catatan perawat: {selectedAppointment.triage.notes}</p>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="rounded-lg border border-dashed border-border/70 p-3 text-xs text-muted-foreground">
+                        Belum ada triase perawat untuk kunjungan ini. Dokter tetap dapat mengisi keluhan dan tanda vital secara manual.
+                      </div>
+                    )}
                     <div className="space-y-2">
                       <Label htmlFor="symptoms">Keluhan / Gejala *</Label>
                       <Textarea
@@ -1018,123 +1092,68 @@ export default function RekamMedisPage() {
       {/* Search and Table */}
       <Card>
         <CardHeader>
-          <div className="flex flex-col md:flex-row md:items-center gap-4">
-            <div className="flex-1">
-              <CardTitle className="text-base">Daftar Hasil Pemeriksaan</CardTitle>
-              <CardDescription>
-                Cari berdasarkan nama pasien, No. RM, diagnosis, atau keputusan dokter
-              </CardDescription>
-            </div>
-            <div className="relative w-full md:w-72">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Cari hasil pemeriksaan..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-          </div>
+          <CardTitle className="text-base">Linimasa Rekam Medis Pasien</CardTitle>
+          <CardDescription>
+            Pilih pasien untuk melihat riwayat lengkap aktivitas medis mereka secara kronologis.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Tanggal</TableHead>
-                  <TableHead>Pasien</TableHead>
-                  <TableHead className="hidden md:table-cell">Dokter</TableHead>
-                  <TableHead className="hidden lg:table-cell">Diagnosis</TableHead>
-                  <TableHead className="hidden lg:table-cell">Keputusan</TableHead>
-                  <TableHead className="hidden md:table-cell">Resep</TableHead>
-                  <TableHead className="hidden lg:table-cell">Alat</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredRecords.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                      {searchTerm
-                        ? "Tidak ada hasil pemeriksaan yang sesuai dengan pencarian"
-                        : "Belum ada data pemeriksaan"}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredRecords
-                    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-                    .map((record) => {
-                      const patient = getPatientById(record.patientId)
-                      return (
-                        <TableRow key={record.id}>
-                          <TableCell>{formatDate(record.date)}</TableCell>
-                          <TableCell>
-                            <div>
-                              <p className="font-medium">{patient?.name || "-"}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {patient?.noRM}
-                              </p>
-                            </div>
-                          </TableCell>
-                          <TableCell className="hidden md:table-cell">
-                            {record.doctorName}
-                          </TableCell>
-                          <TableCell className="hidden lg:table-cell">
-                            <p className="line-clamp-1">{record.diagnosis}</p>
-                          </TableCell>
-                          <TableCell className="hidden lg:table-cell">
-                            <Badge variant="secondary">
-                              {record.clinicalDecision
-                                ? clinicalDecisionLabels[record.clinicalDecision]
-                                : "-"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="hidden md:table-cell">
-                            {record.prescription && record.prescription.length > 0 ? (
-                              <Badge>{record.prescription.length} obat</Badge>
-                            ) : (
-                              <Badge variant="outline">Tidak ada</Badge>
-                            )}
-                          </TableCell>
-                          <TableCell className="hidden lg:table-cell">
-                            {record.equipmentsUsed && record.equipmentsUsed.length > 0 ? (
-                              <Badge variant="secondary">{record.equipmentsUsed.length} alat</Badge>
-                            ) : (
-                              <Badge variant="outline">-</Badge>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="inline-flex justify-end gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleView(record)}
-                              >
-                                <Eye className="w-4 h-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleEdit(record)}
-                              >
-                                <Pencil className="w-4 h-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => openDeleteDialog(record)}
-                              >
-                                <Trash className="w-4 h-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })
-                )}
-              </TableBody>
-            </Table>
+          <div className="space-y-6">
+            <div className="max-w-sm">
+              <Label>Pilih Pasien</Label>
+              <Select onValueChange={setSelectedPatientId} value={selectedPatientId ?? ""}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Cari nama atau No. RM pasien..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {patients.map(p => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name} ({p.noRM})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {selectedPatientId ? (
+              timelineEvents().length > 0 ? (
+                <div className="space-y-4">
+                  {timelineEvents().map((event, index) => {
+                    const Icon = event.icon;
+                    return (
+                      <div key={index} className="flex items-start gap-4">
+                        <div className="flex flex-col items-center">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-full border bg-transparent">
+                            <Icon className="h-5 w-5 text-muted-foreground" />
+                          </div>
+                          {index < timelineEvents().length - 1 && (
+                            <div className="w-px flex-grow bg-border" />
+                          )}
+                        </div>
+                        <div className="flex-1 pt-1.5">
+                          <p className="font-semibold">{event.type}</p>
+                          <p className="text-xs text-muted-foreground">{formatDate(event.date)}</p>
+                          <p className="mt-1 text-sm">{renderTimelineEvent(event)}</p>
+                          {(event.type === 'Pemeriksaan') && (
+                             <div className="mt-2">
+                               <Button variant="outline" size="sm" onClick={() => handleView(event.data as MedicalRecord)}>Lihat Detail</Button>
+                             </div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="text-center py-10">
+                  <p className="text-muted-foreground">Tidak ada aktivitas medis yang tercatat untuk pasien ini.</p>
+                </div>
+              )
+            ) : (
+              <div className="text-center py-10">
+                <p className="text-muted-foreground">Silakan pilih pasien untuk menampilkan linimasa rekam medis.</p>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

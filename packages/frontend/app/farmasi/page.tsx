@@ -15,12 +15,14 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
 import type { Medicine, PharmacyRequest } from "@/lib/auth-types";
 import {
     deletePharmacyRequest,
-    fulfillPharmacyRequest, // Asumsikan ada fungsi ini untuk memanggil endpoint backend
+    fulfillPharmacyRequest,
     getMedicines,
     getPharmacyRequests,
+    returnPharmacyRequest,
     updatePharmacyRequest
 } from "@/lib/clinic-utils";
 import { Loader2, Package, RotateCw } from "lucide-react";
@@ -49,6 +51,7 @@ export default function FarmasiPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [editingRequestId, setEditingRequestId] = useState<string | null>(null)
   const [editForm, setEditForm] = useState(createEmptyEditForm)
+  const { toast } = useToast();
 
   useEffect(() => {
     const fetchData = async () => {
@@ -149,6 +152,20 @@ export default function FarmasiPage() {
       setActionLoading(null)
     }
   }
+
+  const handleReturnRequest = async (request: PharmacyRequest) => {
+    if (!window.confirm("Tandai permintaan obat ini sebagai retur/dibatalkan?")) return;
+    setActionLoading(request.id);
+    try {
+      const updated = await returnPharmacyRequest(request.id);
+      setRequests((prev) =>
+        prev.map((entry) => (entry.id === updated.id ? updated : entry))
+      );
+      setMedicines(await getMedicines());
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -256,6 +273,14 @@ export default function FarmasiPage() {
                           >
                             <Package className="mr-1 h-4 w-4" />
                             Serahkan
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={request.status !== "fulfilled" || actionLoading === request.id}
+                            onClick={() => void handleReturnRequest(request)}
+                          >
+                            Retur Obat
                           </Button>
                         </div>
                         <div className="flex items-center justify-end gap-2">

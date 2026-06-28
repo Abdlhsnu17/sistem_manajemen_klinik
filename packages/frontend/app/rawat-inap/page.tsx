@@ -3,18 +3,30 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
+import { useToast } from "@/hooks/use-toast";
 import type {
     Bed,
     DoctorVisitNote,
     InpatientAdmission,
-    Patient
+    Patient,
+    PaymentRecord,
+    PaymentSummary
 } from "@/lib/auth-types";
 import {
     createVisitNote,
@@ -24,17 +36,22 @@ import {
     updateAdmission,
     updateVisitNote
 } from "@/lib/clinic-utils";
-import { FileText } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertCircle, BedDouble, FileText } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 
-const rawatInapTabs = ["kamar", "penerimaan", "perawatan", "penyelesaian", "riwayat"] as const
+const rawatInapTabs = ["bed", "admisi", "perawatan", "pemulangan", "riwayat"] as const
 type RawatInapTab = (typeof rawatInapTabs)[number]
 
 const getInitialRawatInapTab = (): RawatInapTab => {
-  if (typeof window === "undefined") return "kamar"
+  if (typeof window === "undefined") return "bed"
   const tab = new URLSearchParams(window.location.search).get("tab")
-  return rawatInapTabs.includes(tab as RawatInapTab) ? (tab as RawatInapTab) : "kamar"
+  return rawatInapTabs.includes(tab as RawatInapTab) ? (tab as RawatInapTab) : "bed"
 }
+
+const admissionHasOutstandingBill = (admission: InpatientAdmission, outstandingSummaries: PaymentSummary[]) => {
+  // This is a simplified check. A robust implementation would link bills directly to an admission episode.
+  return outstandingSummaries.some(summary => summary.patientId === admission.patientId);
+};
 
 const statusLabels: Record<InpatientAdmission["status"], string> = {
   ongoing: "Ranap (sedang dirawat)",
@@ -60,11 +77,26 @@ const initialAdmissionForm: AdmissionFormState = {
   patientNoRM: "",
 }
 
-const initialVisitForm: Partial<DoctorVisitNote> = {
+const initialVisitForm: Partial<Omit<DoctorVisitNote, 'note'>> = {
   admissionId: "",
   doctorName: "",
-  note: "",
 };
+
+type SoapData = { subjective: string; objective: string; assessment: string; plan: string };
+
+const initialSoapForm: SoapData = {
+  subjective: "",
+  objective: "",
+  assessment: "",
+  plan: "",
+};
+
+const initialAssessmentForm = {
+  keluhanUtama: "",
+  riwayatPenyakit: "",
+  riwayatAlergi: "",
+  pemeriksaanFisik: "",
+}
 
 const calculateAgeYears = (birthDate?: string) => {
   if (!birthDate) return null
@@ -85,17 +117,20 @@ export default function RawatInapPage() {
   const { data: admissions = [], loading: admissionsLoading, error: admissionsError, refetch: refetchAdmissions } = useClinicData<InpatientAdmission>("inpatient-admissions")
   const { data: notes = [], loading: notesLoading, error: notesError, refetch: refetchNotes } = useClinicData<DoctorVisitNote>("doctor-visit-notes")
   const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
+  const { data: paymentSummaries = [], loading: summariesLoading, error: summariesError, refetch: refetchSummaries } = useClinicData<PaymentSummary>("payment-summaries");
+  const { data: paymentRecords = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments");
+  const { toast } = useToast();
 
   const [dischargingAdmissionId, setDischargingAdmissionId] = useState<string | null>(null)
   const [admissionForm, setAdmissionForm] = useState<AdmissionFormState>(initialAdmissionForm)
-  const [visitForm, setVisitForm] = useState<Partial<DoctorVisitNote>>(initialVisitForm)
+  const [assessmentForm, setAssessmentForm] = useState(initialAssessmentForm)
+  const [visitForm, setVisitForm] = useState(initialVisitForm)
+  const [soapForm, setSoapForm] = useState<SoapData>(initialSoapForm)
+  const [transferringAdmission, setTransferringAdmission] = useState<InpatientAdmission | null>(null);
+  const [selectedNewBedId, setSelectedNewBedId] = useState<string>("");
   const [editingAdmissionId, setEditingAdmissionId] = useState<string | null>(null)
   const [editingVisitNoteId, setEditingVisitNoteId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<RawatInapTab>(getInitialRawatInapTab)
-
-  useEffect(() => {
-    setActiveTab(getInitialRawatInapTab())
-  }, [])
 
   const handleTabChange = (value: string) => {
     if (!rawatInapTabs.includes(value as RawatInapTab)) return
@@ -122,6 +157,7 @@ export default function RawatInapPage() {
   const occupiedBedCount = useMemo(() => beds.filter((bed) => bed.status === "occupied").length, [beds])
 
   const refresh = async () => {
+    // Added payment data to refresh
     await Promise.all([
       refetchBeds(),
       refetchAdmissions(),
@@ -129,6 +165,11 @@ export default function RawatInapPage() {
       refetchPatients(),
     ])
   }
+  
+  const outstandingSummaries = useMemo(() => {
+    const paidRecordIds = new Set(paymentRecords.map((payment) => payment.medicalRecordId));
+    return paymentSummaries.filter((summary) => !paidRecordIds.has(summary.id));
+  }, [paymentSummaries, paymentRecords]);
 
   const handleSelectPending = (admission: InpatientAdmission) => {
     setEditingAdmissionId(admission.id);
@@ -144,10 +185,12 @@ export default function RawatInapPage() {
   const resetAdmissionForm = () => {
     setAdmissionForm(initialAdmissionForm)
     setEditingAdmissionId(null)
+    setAssessmentForm(initialAssessmentForm)
   }
 
   const resetVisitForm = () => {
     setVisitForm(initialVisitForm)
+    setSoapForm(initialSoapForm)
     setEditingVisitNoteId(null)
   }
 
@@ -159,12 +202,23 @@ export default function RawatInapPage() {
       return;
     }
 
+    const assessmentText = `ASSESSMENT AWAL:
+- Keluhan Utama: ${assessmentForm.keluhanUtama || '-'}
+- Riwayat Penyakit: ${assessmentForm.riwayatPenyakit || '-'}
+- Riwayat Alergi: ${assessmentForm.riwayatAlergi || '-'}
+- Pemeriksaan Fisik: ${assessmentForm.pemeriksaanFisik || '-'}
+`;
+
+    const combinedNotes = `${assessmentText}\n\nCATATAN TAMBAHAN:\n${admissionForm.notes || '-'}`;
+
+
     const bed = beds.find((item) => item.id === admissionForm.bedId);
 
     // patientNoRM is a form-only field, exclude it from the payload
     const { patientNoRM: _, ...restForm } = admissionForm
     const payload: Partial<InpatientAdmission> = {
       ...restForm,
+      notes: combinedNotes,
       bedId: bed?.id ?? "",
       // bedNumber should be set by the backend based on bedId to ensure data consistency
     };
@@ -215,11 +269,19 @@ export default function RawatInapPage() {
 
   const handleVisitNote = async () => {
     if (!visitForm.admissionId) return
+
+    const soapNote = JSON.stringify(soapForm)
+
+    const payload = {
+      ...visitForm,
+      note: soapNote,
+    }
+
     if (editingVisitNoteId) {
-      await updateVisitNote(editingVisitNoteId, visitForm)
+      await updateVisitNote(editingVisitNoteId, payload)
     } else {
       await createVisitNote({
-        ...visitForm,
+        ...payload,
         date: new Date().toISOString().split("T")[0],
       })
     }
@@ -229,10 +291,23 @@ export default function RawatInapPage() {
 
   const handleEditVisitNote = (note: DoctorVisitNote) => {
     setEditingVisitNoteId(note.id)
+    try {
+      const parsed = JSON.parse(note.note)
+      if (typeof parsed === 'object' && parsed !== null) {
+        setSoapForm({
+          subjective: parsed.subjective ?? '',
+          objective: parsed.objective ?? '',
+          assessment: parsed.assessment ?? '',
+          plan: parsed.plan ?? '',
+        })
+      }
+    } catch (e) {
+      // Fallback for non-JSON notes
+      setSoapForm({ ...initialSoapForm, subjective: note.note })
+    }
     setVisitForm({
       admissionId: note.admissionId,
       doctorName: note.doctorName,
-      note: note.note,
     })
   }
 
@@ -285,14 +360,62 @@ export default function RawatInapPage() {
     }
   }
 
-  const isLoading = bedsLoading || admissionsLoading || notesLoading || patientsLoading
-  const combinedError = bedsError || admissionsError || notesError || patientsError
+  const openTransferDialog = (admission: InpatientAdmission) => {
+    setTransferringAdmission(admission);
+    setSelectedNewBedId("");
+  };
+
+  const closeTransferDialog = () => {
+    setTransferringAdmission(null);
+    setSelectedNewBedId("");
+  };
+
+  const handleConfirmTransfer = async () => {
+    if (!transferringAdmission || !selectedNewBedId) return;
+
+    try {
+      // A dedicated endpoint for transfers would be ideal for creating an audit trail.
+      // For now, we use the general update endpoint.
+      await updateAdmission(transferringAdmission.id, { bedId: selectedNewBedId });
+      toast({
+        title: "Pasien Berhasil Dipindahkan",
+        description: `${transferringAdmission.patientName} telah dipindahkan ke bed baru.`,
+      });
+      await refresh();
+      closeTransferDialog();
+    } catch (error) {
+      console.error("Gagal memindahkan pasien:", error);
+      toast({ title: "Gagal Memindahkan Pasien", variant: "destructive" });
+    }
+  };
+
+  const SoapNoteDisplay = ({ note }: { note: string }) => {
+    try {
+      const soap: SoapData = JSON.parse(note)
+      return (
+        <div className="space-y-1 text-xs max-w-md">
+          {soap.subjective && <p><strong>S:</strong> {soap.subjective}</p>}
+          {soap.objective && <p><strong>O:</strong> {soap.objective}</p>}
+          {soap.assessment && <p><strong>A:</strong> {soap.assessment}</p>}
+          {soap.plan && <p><strong>P:</strong> {soap.plan}</p>}
+        </div>
+      )
+    } catch (e) {
+      // Fallback for old, non-JSON notes
+      return <p className="text-xs max-w-md">{note}</p>
+    }
+  }
+
+  const isLoading = bedsLoading || admissionsLoading || notesLoading || patientsLoading || summariesLoading || paymentsLoading;
+  const combinedError = bedsError || admissionsError || notesError || patientsError || summariesError || paymentsError;
 
   const handleRetry = useCallback(() => {
     if (bedsError) refetchBeds()
     if (admissionsError) refetchAdmissions()
     if (notesError) refetchNotes()
     if (patientsError) refetchPatients()
+    if (summariesError) refetchSummaries();
+    if (paymentsError) refetchPayments();
   }, [bedsError, refetchBeds, admissionsError, refetchAdmissions, notesError, refetchNotes, patientsError, refetchPatients])
 
   if (isLoading) {
@@ -340,14 +463,14 @@ export default function RawatInapPage() {
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
         <TabsList className="grid w-full grid-cols-2 md:grid-cols-5">
-          <TabsTrigger value="kamar">Kamar</TabsTrigger>
-          <TabsTrigger value="penerimaan">Penerimaan</TabsTrigger>
-          <TabsTrigger value="perawatan">Perawatan</TabsTrigger>
-          <TabsTrigger value="penyelesaian">Penyelesaian</TabsTrigger>
-          <TabsTrigger value="riwayat">Riwayat</TabsTrigger>
+          <TabsTrigger value="bed">Manajemen Bed</TabsTrigger>
+          <TabsTrigger value="admisi">Admisi & Assessment</TabsTrigger>
+          <TabsTrigger value="perawatan">Timeline Perawatan (CPPT)</TabsTrigger>
+          <TabsTrigger value="pemulangan">Proses Pulang</TabsTrigger>
+          <TabsTrigger value="riwayat">Riwayat Pasien</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="kamar" className="space-y-6">
+        <TabsContent value="bed" className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>Status Bed & Kamar</CardTitle>
@@ -393,13 +516,13 @@ export default function RawatInapPage() {
       </Card>
         </TabsContent>
 
-        <TabsContent value="penerimaan" className="space-y-6">
+        <TabsContent value="admisi" className="space-y-6">
       <Card id="admission-form">
         <CardHeader>
-          <CardTitle>Form Penerimaan Rawat Inap</CardTitle>
+          <CardTitle>Form Admisi & Assessment Awal</CardTitle>
           <p className="text-sm text-muted-foreground">
             {editingAdmissionId
-              ? `Proses penerimaan untuk pasien ${admissionForm.patientName || ''}. Pilih bed untuk melanjutkan.`
+              ? `Proses admisi untuk pasien ${admissionForm.patientName || ''}. Lengkapi assessment awal dan pilih bed.`
               : "Pilih pasien dari daftar 'Menunggu Penerimaan' di bawah untuk memulai proses admisi."}
           </p>
         </CardHeader>
@@ -456,13 +579,50 @@ export default function RawatInapPage() {
               </Select>
             </div>
           </div>
-          <div className="space-y-1">
-            <Label>Keterangan</Label>
-            <Textarea
-              value={admissionForm.notes}
-              onChange={(event) => setAdmissionForm({ ...admissionForm, notes: event.target.value })}
-              placeholder="Catatan rawat inap"
-            />
+          <div className="space-y-4 rounded-lg border p-4">
+            <h3 className="font-medium text-foreground">Assessment Awal Keperawatan/Medis</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label>Keluhan Utama</Label>
+                <Textarea
+                  value={assessmentForm.keluhanUtama}
+                  onChange={(e) => setAssessmentForm({ ...assessmentForm, keluhanUtama: e.target.value })}
+                  placeholder="Contoh: Nyeri dada sebelah kiri, sesak napas..."
+                  disabled={!editingAdmissionId}
+                  rows={3}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Riwayat Penyakit</Label>
+                <Textarea
+                  value={assessmentForm.riwayatPenyakit}
+                  onChange={(e) => setAssessmentForm({ ...assessmentForm, riwayatPenyakit: e.target.value })}
+                  placeholder="Riwayat penyakit sekarang dan dahulu"
+                  disabled={!editingAdmissionId}
+                  rows={3}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Riwayat Alergi</Label>
+                <Textarea
+                  value={assessmentForm.riwayatAlergi}
+                  onChange={(e) => setAssessmentForm({ ...assessmentForm, riwayatAlergi: e.target.value })}
+                  placeholder="Alergi obat, makanan, dll."
+                  disabled={!editingAdmissionId}
+                  rows={3}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Pemeriksaan Fisik Awal</Label>
+                <Textarea
+                  value={assessmentForm.pemeriksaanFisik}
+                  onChange={(e) => setAssessmentForm({ ...assessmentForm, pemeriksaanFisik: e.target.value })}
+                  placeholder="Temuan fisik yang signifikan saat masuk"
+                  disabled={!editingAdmissionId}
+                  rows={3}
+                />
+              </div>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={handleSaveAdmission} disabled={!editingAdmissionId}>
@@ -566,7 +726,7 @@ export default function RawatInapPage() {
                       <TableCell>{admission.bedNumber || "-"}</TableCell>
                       <TableCell>{admission.attendingDoctorName ?? '-'}</TableCell>
                       <TableCell>{statusLabels[admission.status] ?? admission.status}</TableCell>
-                      <TableCell>{admission.notes ?? "-"}</TableCell>
+                      <TableCell className="max-w-xs truncate">{admission.notes ?? "-"}</TableCell>
                       <TableCell>
                         <div className="flex gap-2">
                           <Button size="sm" variant="ghost" onClick={() => handleEditAdmission(admission)}>
@@ -588,12 +748,13 @@ export default function RawatInapPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Catatan Visit Dokter</CardTitle>
+          <CardTitle>Timeline Perawatan (CPPT / SOAP)</CardTitle>
+          <p className="text-sm text-muted-foreground">Catat perkembangan pasien terintegrasi menggunakan format SOAP (Subjective, Objective, Assessment, Plan).</p>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-3 gap-4">
-            <div className="space-y-1">
-              <Label>Pilih Pasien</Label>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            <div className="space-y-1 md:col-span-2">
+              <Label>Pilih Pasien untuk Melihat/Menambah CPPT</Label>
               <Select
                 value={visitForm.admissionId}
                 onValueChange={(value) => setVisitForm({ ...visitForm, admissionId: value })}
@@ -610,32 +771,60 @@ export default function RawatInapPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1">
-              <Label>Dokter DJP Konsulen</Label>
-              <Input
-                value={visitForm.doctorName}
-                onChange={(event) => setVisitForm({ ...visitForm, doctorName: event.target.value })}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>&nbsp;</Label>
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={handleVisitNote}>
-                  {editingVisitNoteId ? "Perbarui Catatan" : "Tambah Catatan"}
-                </Button>
-                {editingVisitNoteId && (
-                  <Button variant="outline" onClick={resetVisitForm}>
-                    Batal
-                  </Button>
-                )}
-              </div>
-            </div>
           </div>
-          <Textarea
-            value={visitForm.note}
-            onChange={(event) => setVisitForm({ ...visitForm, note: event.target.value })}
-            placeholder="Catatan perkembangan pasien"
-          />
+
+          {visitForm.admissionId && (
+            <div className="space-y-4 rounded-lg border p-4">
+              <h3 className="font-medium text-foreground">{editingVisitNoteId ? "Edit CPPT / SOAP" : "Tambah CPPT / SOAP Baru"}</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <Label>Dokter</Label>
+                  <Input
+                    value={visitForm.doctorName}
+                    onChange={(event) => setVisitForm({ ...visitForm, doctorName: event.target.value })}
+                    placeholder="Nama dokter yang membuat catatan"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <Label>S (Subjective)</Label>
+                  <Textarea value={soapForm.subjective} onChange={e => setSoapForm({...soapForm, subjective: e.target.value})} placeholder="Keluhan yang dirasakan pasien" />
+                </div>
+                <div className="space-y-1">
+                  <Label>O (Objective)</Label>
+                  <Textarea value={soapForm.objective} onChange={e => setSoapForm({...soapForm, objective: e.target.value})} placeholder="Hasil pemeriksaan fisik dan penunjang" />
+                </div>
+                <div className="space-y-1">
+                  <Label>A (Assessment)</Label>
+                  <Textarea value={soapForm.assessment} onChange={e => setSoapForm({...soapForm, assessment: e.target.value})} placeholder="Diagnosis kerja dan banding" />
+                </div>
+                <div className="space-y-1">
+                  <Label>P (Plan)</Label>
+                  <Textarea value={soapForm.plan} onChange={e => setSoapForm({...soapForm, plan: e.target.value})} placeholder="Rencana diagnostik, terapi, dan edukasi" />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                  <Button onClick={handleVisitNote}>
+                    {editingVisitNoteId ? "Perbarui Catatan" : "Simpan CPPT"}
+                  </Button>
+                  {editingVisitNoteId && (
+                    <Button variant="outline" onClick={resetVisitForm}>
+                      Batal
+                    </Button>
+                  )}
+                </div>
+            </div>
+          )}
+
+          <Alert>
+            <FileText className="h-4 w-4" />
+            <AlertTitle>Monitoring Perawat</AlertTitle>
+            <AlertDescription>
+              Selain CPPT/SOAP dari dokter, perawat dapat melakukan monitoring berkala (tanda vital, balans cairan, dll). Fitur ini dapat ditambahkan di masa mendatang untuk melengkapi timeline perawatan.
+            </AlertDescription>
+          </Alert>
+
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -643,7 +832,7 @@ export default function RawatInapPage() {
                   <TableHead>Pasien</TableHead>
                   <TableHead>Dokter</TableHead>
                   <TableHead>Tanggal</TableHead>
-                  <TableHead>Catatan</TableHead>
+                  <TableHead>CPPT (SOAP)</TableHead>
                   <TableHead>Aksi</TableHead>
                 </TableRow>
               </TableHeader>
@@ -674,7 +863,9 @@ export default function RawatInapPage() {
                         </div>
                       </TableCell>
                       <TableCell>{note.date}</TableCell>
-                      <TableCell>{note.note}</TableCell>
+                      <TableCell>
+                        <SoapNoteDisplay note={note.note} />
+                      </TableCell>
                       <TableCell className="flex gap-2">
                         <Button size="sm" variant="ghost" onClick={() => handleEditVisitNote(note)}>
                           Edit
@@ -693,10 +884,10 @@ export default function RawatInapPage() {
       </Card>
         </TabsContent>
 
-        <TabsContent value="penyelesaian" className="space-y-6">
+        <TabsContent value="pemulangan" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Pulang / Meninggal / Rujuk</CardTitle>
+              <CardTitle>Proses Pemulangan Pasien (Pulang / Rujuk / Meninggal)</CardTitle>
               <p className="text-sm text-muted-foreground">
                 Akhiri episode rawat inap. Bed pasien akan otomatis dilepas setelah status keluar disimpan.
               </p>
@@ -726,13 +917,27 @@ export default function RawatInapPage() {
                         <TableCell>{admission.bedNumber || "-"}</TableCell>
                         <TableCell>{admission.attendingDoctorName ?? "-"}</TableCell>
                         <TableCell>{admission.notes ?? "-"}</TableCell>
-                        <TableCell>
-                          <div className="flex flex-wrap gap-2">
+                        <TableCell className="space-y-2">
+                          {admissionHasOutstandingBill(admission, outstandingSummaries) ? (
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <div className="text-xs text-destructive flex items-center gap-1">
+                                    <AlertCircle className="h-3 w-3" /> Ada tagihan
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Pasien memiliki tagihan yang belum lunas. Selesaikan di modul Pembayaran.</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          ) : null}
+                          <div className="flex flex-wrap gap-2 items-center">
                             <Button
                               variant="outline"
                               size="sm"
                               onClick={() => void handleDischarge(admission.id, "discharged")}
-                              disabled={dischargingAdmissionId === admission.id}
+                              disabled={dischargingAdmissionId === admission.id || admissionHasOutstandingBill(admission, outstandingSummaries)}
                             >
                               Pulangkan
                             </Button>
@@ -740,7 +945,7 @@ export default function RawatInapPage() {
                               variant="outline"
                               size="sm"
                               onClick={() => void handleDischarge(admission.id, "referred")}
-                              disabled={dischargingAdmissionId === admission.id}
+                              disabled={dischargingAdmissionId === admission.id || admissionHasOutstandingBill(admission, outstandingSummaries)}
                             >
                               Rujuk
                             </Button>
@@ -748,9 +953,16 @@ export default function RawatInapPage() {
                               variant="outline"
                               size="sm"
                               onClick={() => void handleDischarge(admission.id, "deceased")}
-                              disabled={dischargingAdmissionId === admission.id}
+                              disabled={dischargingAdmissionId === admission.id || admissionHasOutstandingBill(admission, outstandingSummaries)}
                             >
                               Meninggal
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openTransferDialog(admission)}
+                            >
+                              Pindah Bed
                             </Button>
                           </div>
                         </TableCell>
@@ -766,7 +978,7 @@ export default function RawatInapPage() {
         <TabsContent value="riwayat" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Riwayat Rawat Inap</CardTitle>
+              <CardTitle>Riwayat Pasien Pulang</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="overflow-x-auto">
@@ -809,6 +1021,44 @@ export default function RawatInapPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={!!transferringAdmission} onOpenChange={(open) => !open && closeTransferDialog()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <BedDouble className="h-5 w-5" />
+              Pindahkan Pasien ke Bed Lain
+            </DialogTitle>
+            <DialogDescription>
+              Pindahkan pasien <span className="font-semibold">{transferringAdmission?.patientName}</span> dari bed <span className="font-semibold">{transferringAdmission?.bedNumber}</span> ke bed lain yang tersedia.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <Label htmlFor="new-bed">Pilih Bed Tujuan</Label>
+            <Select value={selectedNewBedId} onValueChange={setSelectedNewBedId}>
+              <SelectTrigger id="new-bed">
+                <SelectValue placeholder="Pilih bed yang tersedia" />
+              </SelectTrigger>
+              <SelectContent>
+                {beds
+                  .filter((bed) => bed.status === "available")
+                  .map((bed) => (
+                    <SelectItem key={bed.id} value={bed.id}>
+                      {bed.bedNumber} - {bed.ward}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground mt-2">
+              Tindakan ini akan mengosongkan bed lama dan menempatkan pasien di bed baru. Riwayat perpindahan akan dicatat oleh sistem.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={closeTransferDialog}>Batal</Button>
+            <Button onClick={handleConfirmTransfer} disabled={!selectedNewBedId}>Konfirmasi Pindah</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

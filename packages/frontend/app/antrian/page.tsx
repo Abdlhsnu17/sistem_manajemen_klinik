@@ -36,13 +36,14 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
-import type { Appointment, Doctor, Patient, Service } from "@/lib/auth-types";
+import type { Appointment, Doctor, Patient, Service, VitalSigns } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import { createAppointment, deleteAppointment, formatDate, getNextQueueNumber, updateAppointment } from "@/lib/clinic-utils";
 import {
     CalendarDays,
     CheckCircle2,
     ChevronDown,
+    ClipboardPlus,
     Clock,
     Edit,
     Play,
@@ -72,12 +73,28 @@ type AppointmentForm = {
   notes: string
 }
 
+type TriageForm = VitalSigns & {
+  complaints: string
+  notes: string
+}
+
 const createEmptyForm = (): AppointmentForm => ({
   patientId: "",
   doctorId: "",
   serviceIds: [],
   date: new Date().toISOString().split("T")[0],
   time: "08:00",
+  notes: "",
+})
+
+const createEmptyTriageForm = (): TriageForm => ({
+  bloodPressure: "",
+  heartRate: "",
+  temperature: "",
+  weight: "",
+  height: "",
+  respiratoryRate: "",
+  complaints: "",
   notes: "",
 })
 
@@ -91,6 +108,8 @@ export default function AntrianPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [formData, setFormData] = useState<AppointmentForm>(createEmptyForm())
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null)
+  const [triageAppointment, setTriageAppointment] = useState<Appointment | null>(null)
+  const [triageForm, setTriageForm] = useState<TriageForm>(createEmptyTriageForm())
 
   useEffect(() => {
     const user = getCurrentUser()
@@ -235,6 +254,50 @@ export default function AntrianPage() {
   const updateStatus = async (id: string, status: Appointment["status"]) => {
     await updateAppointment(id, { status })
     await loadData()
+  }
+
+  const openTriageDialog = (appointment: Appointment) => {
+    setTriageAppointment(appointment)
+    setTriageForm({
+      bloodPressure: appointment.triage?.vitalSigns.bloodPressure ?? "",
+      heartRate: appointment.triage?.vitalSigns.heartRate ?? "",
+      temperature: appointment.triage?.vitalSigns.temperature ?? "",
+      weight: appointment.triage?.vitalSigns.weight ?? "",
+      height: appointment.triage?.vitalSigns.height ?? "",
+      respiratoryRate: appointment.triage?.vitalSigns.respiratoryRate ?? "",
+      complaints: appointment.triage?.complaints ?? "",
+      notes: appointment.triage?.notes ?? "",
+    })
+  }
+
+  const closeTriageDialog = () => {
+    setTriageAppointment(null)
+    setTriageForm(createEmptyTriageForm())
+  }
+
+  const handleTriageSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!triageAppointment) return
+
+    const currentUser = getCurrentUser()
+    await updateAppointment(triageAppointment.id, {
+      triage: {
+        vitalSigns: {
+          bloodPressure: triageForm.bloodPressure || undefined,
+          heartRate: triageForm.heartRate || undefined,
+          temperature: triageForm.temperature || undefined,
+          weight: triageForm.weight || undefined,
+          height: triageForm.height || undefined,
+          respiratoryRate: triageForm.respiratoryRate || undefined,
+        },
+        complaints: triageForm.complaints || undefined,
+        notes: triageForm.notes || undefined,
+        nurseName: currentUser?.name,
+        recordedAt: new Date().toISOString(),
+      },
+    })
+    await loadData()
+    closeTriageDialog()
   }
 
   const handleDeleteAppointment = async (id: string) => {
@@ -551,46 +614,117 @@ export default function AntrianPage() {
             </TabsList>
 
             <TabsContent value="all">
-            <QueueTable
-              appointments={todayAppointments}
-              onUpdateStatus={updateStatus}
-              getNextStatus={getNextStatus}
-              onEdit={openEditDialog}
-              onDelete={handleDeleteAppointment}
-            />
+              <QueueTable
+                appointments={todayAppointments}
+                onUpdateStatus={updateStatus}
+                getNextStatus={getNextStatus}
+                onOpenTriage={openTriageDialog}
+                onEdit={openEditDialog}
+                onDelete={handleDeleteAppointment}
+              />
             </TabsContent>
             <TabsContent value="waiting">
-            <QueueTable
-              appointments={todayAppointments.filter((a) => a.status === "Menunggu")}
-              onUpdateStatus={updateStatus}
-              getNextStatus={getNextStatus}
-              onEdit={openEditDialog}
-              onDelete={handleDeleteAppointment}
-            />
+              <QueueTable
+                appointments={todayAppointments.filter((a) => a.status === "Menunggu")}
+                onUpdateStatus={updateStatus}
+                getNextStatus={getNextStatus}
+                onOpenTriage={openTriageDialog}
+                onEdit={openEditDialog}
+                onDelete={handleDeleteAppointment}
+              />
             </TabsContent>
             <TabsContent value="progress">
-            <QueueTable
-              appointments={todayAppointments.filter(
-                (a) => a.status === "Dipanggil" || a.status === "Diperiksa"
-              )}
-              onUpdateStatus={updateStatus}
-              getNextStatus={getNextStatus}
-              onEdit={openEditDialog}
-              onDelete={handleDeleteAppointment}
-            />
+              <QueueTable
+                appointments={todayAppointments.filter(
+                  (a) => a.status === "Dipanggil" || a.status === "Diperiksa"
+                )}
+                onUpdateStatus={updateStatus}
+                getNextStatus={getNextStatus}
+                onOpenTriage={openTriageDialog}
+                onEdit={openEditDialog}
+                onDelete={handleDeleteAppointment}
+              />
             </TabsContent>
             <TabsContent value="done">
-            <QueueTable
-              appointments={todayAppointments.filter((a) => a.status === "Selesai")}
-              onUpdateStatus={updateStatus}
-              getNextStatus={getNextStatus}
-              onEdit={openEditDialog}
-              onDelete={handleDeleteAppointment}
-            />
+              <QueueTable
+                appointments={todayAppointments.filter((a) => a.status === "Selesai")}
+                onUpdateStatus={updateStatus}
+                getNextStatus={getNextStatus}
+                onOpenTriage={openTriageDialog}
+                onEdit={openEditDialog}
+                onDelete={handleDeleteAppointment}
+              />
             </TabsContent>
           </Tabs>
         </CardContent>
       </Card>
+
+      <Dialog open={Boolean(triageAppointment)} onOpenChange={(open) => {
+        if (!open) closeTriageDialog()
+      }}>
+        <DialogContent className="w-full max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Triase Perawat</DialogTitle>
+            <DialogDescription>
+              Catat keluhan awal dan tanda vital agar dokter dapat melanjutkan pemeriksaan dari data yang sama.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleTriageSubmit} className="space-y-5">
+            {triageAppointment && (
+              <div className="rounded-lg border border-border/60 p-3 text-sm">
+                <p className="font-medium">{triageAppointment.patientName}</p>
+                <p className="text-muted-foreground">Dokter: {triageAppointment.doctorName} | No. antrian {triageAppointment.queueNumber}</p>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label>Keluhan Awal</Label>
+              <Textarea
+                value={triageForm.complaints}
+                onChange={(event) => setTriageForm({ ...triageForm, complaints: event.target.value })}
+                placeholder="Keluhan yang disampaikan pasien sebelum pemeriksaan"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label>Tekanan Darah</Label>
+                <Input value={triageForm.bloodPressure} onChange={(event) => setTriageForm({ ...triageForm, bloodPressure: event.target.value })} placeholder="120/80 mmHg" />
+              </div>
+              <div className="space-y-2">
+                <Label>Detak Jantung</Label>
+                <Input value={triageForm.heartRate} onChange={(event) => setTriageForm({ ...triageForm, heartRate: event.target.value })} placeholder="72 bpm" />
+              </div>
+              <div className="space-y-2">
+                <Label>Suhu Tubuh</Label>
+                <Input value={triageForm.temperature} onChange={(event) => setTriageForm({ ...triageForm, temperature: event.target.value })} placeholder="36.5 C" />
+              </div>
+              <div className="space-y-2">
+                <Label>Berat Badan</Label>
+                <Input value={triageForm.weight} onChange={(event) => setTriageForm({ ...triageForm, weight: event.target.value })} placeholder="70 kg" />
+              </div>
+              <div className="space-y-2">
+                <Label>Tinggi Badan</Label>
+                <Input value={triageForm.height} onChange={(event) => setTriageForm({ ...triageForm, height: event.target.value })} placeholder="170 cm" />
+              </div>
+              <div className="space-y-2">
+                <Label>Laju Pernapasan</Label>
+                <Input value={triageForm.respiratoryRate} onChange={(event) => setTriageForm({ ...triageForm, respiratoryRate: event.target.value })} placeholder="16/menit" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Catatan Perawat</Label>
+              <Textarea
+                value={triageForm.notes}
+                onChange={(event) => setTriageForm({ ...triageForm, notes: event.target.value })}
+                placeholder="Catatan observasi awal, alergi yang disampaikan, atau instruksi prioritas"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={closeTriageDialog}>Batal</Button>
+              <Button type="submit">Simpan Triase</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -599,12 +733,14 @@ function QueueTable({
   appointments,
   onUpdateStatus,
   getNextStatus,
+  onOpenTriage,
   onEdit,
   onDelete,
 }: {
   appointments: Appointment[]
   onUpdateStatus: (id: string, status: Appointment["status"]) => void
   getNextStatus: (current: Appointment["status"]) => Appointment["status"] | null
+  onOpenTriage: (appointment: Appointment) => void
   onEdit: (appointment: Appointment) => void
   onDelete: (id: string) => void
 }) {
@@ -618,6 +754,7 @@ function QueueTable({
             <TableHead className="hidden md:table-cell">Dokter</TableHead>
             <TableHead className="hidden lg:table-cell">Layanan</TableHead>
             <TableHead className="hidden md:table-cell">Jam</TableHead>
+            <TableHead>Triase</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Aksi</TableHead>
           </TableRow>
@@ -625,7 +762,7 @@ function QueueTable({
         <TableBody>
           {appointments.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+              <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                 Tidak ada data antrian
               </TableCell>
             </TableRow>
@@ -656,6 +793,16 @@ function QueueTable({
                     <Clock className="w-3 h-3" />
                     {appt.time}
                   </div>
+                </TableCell>
+                <TableCell>
+                  <Button
+                    size="sm"
+                    variant={appt.triage ? "secondary" : "outline"}
+                    onClick={() => onOpenTriage(appt)}
+                  >
+                    <ClipboardPlus className="w-3 h-3 mr-1" />
+                    {appt.triage ? "Tercatat" : "Isi"}
+                  </Button>
                 </TableCell>
                 <TableCell>
                   <Badge className={statusColors[appt.status]}>{appt.status}</Badge>

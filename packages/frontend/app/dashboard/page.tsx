@@ -4,17 +4,33 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
-import type { Appointment, Doctor, Patient, User } from "@/lib/auth-types";
+import type {
+  Appointment,
+  Bed,
+  Doctor,
+  InpatientAdmission,
+  LabResult,
+  Patient,
+  PatientNotification,
+  PaymentRecord,
+  PharmacyRequest,
+  User,
+} from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import { getAllowedModuleSections } from "@/lib/module-registry";
 import {
     Activity,
     ArrowRight,
+    BedDouble,
+    Bell,
     CalendarDays,
     ClipboardList,
     CreditCard,
     Download,
+    FlaskConical,
+    PackageCheck,
     QrCode,
+    ReceiptText,
     Shield,
     ShieldCheck,
     Stethoscope,
@@ -43,6 +59,16 @@ type ReportRow = {
   description: string
   value: string
   detail?: string
+}
+
+type OperationalStage = {
+  title: string
+  description: string
+  href: string
+  value: number | string
+  detail: string
+  icon: typeof Activity
+  toneClassName: string
 }
 
 function buildReportRows(args: {
@@ -75,6 +101,30 @@ function buildReportRows(args: {
       description: "Total Janji",
       value: appointments.length.toLocaleString("id-ID"),
       detail: `Hari ini: ${stats.todayAppointments} (Menunggu: ${stats.waitingQueue})`,
+    },
+    {
+      section: "Keuangan",
+      description: "Pendapatan Hari Ini",
+      value: `Rp ${stats.todayRevenue.toLocaleString("id-ID")}`,
+      detail: `${stats.todayPayments} transaksi`,
+    },
+    {
+      section: "Rawat Inap",
+      description: "Pasien Aktif",
+      value: stats.activeAdmissions.toLocaleString("id-ID"),
+      detail: `${stats.waitingAdmissions} waiting admission, ${stats.availableBeds} bed tersedia`,
+    },
+    {
+      section: "Laboratorium",
+      description: "Hasil Hari Ini",
+      value: stats.todayLabResults.toLocaleString("id-ID"),
+      detail: `${stats.pendingLabResults} perlu hasil`,
+    },
+    {
+      section: "Farmasi",
+      description: "Resep Aktif",
+      value: stats.activePharmacyRequests.toLocaleString("id-ID"),
+      detail: `${stats.completedPharmacyRequests} selesai`,
     },
   ]
 
@@ -195,6 +245,17 @@ function triggerDownload(content: string, filename: string, mimeType: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+function isSameLocalDate(dateValue?: string) {
+  if (!dateValue) return false
+  const date = new Date(dateValue)
+  const today = new Date()
+  return (
+    date.getFullYear() === today.getFullYear() &&
+    date.getMonth() === today.getMonth() &&
+    date.getDate() === today.getDate()
+  )
+}
+
 const paymentOptions = [
   {
     title: "Tunai",
@@ -269,6 +330,12 @@ export default function DashboardPage() {
   const { data: doctorsList = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors")
   const { data: appointmentsList = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments")
   const { data: todayAppointmentsList = [], loading: todayAppointmentsLoading, error: todayAppointmentsError, refetch: refetchTodayAppointments } = useClinicData<Appointment>("appointments/today")
+  const { data: admissionsList = [], loading: admissionsLoading, error: admissionsError, refetch: refetchAdmissions } = useClinicData<InpatientAdmission>("inpatient-admissions")
+  const { data: bedsList = [], loading: bedsLoading, error: bedsError, refetch: refetchBeds } = useClinicData<Bed>("beds")
+  const { data: labResultsList = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results")
+  const { data: pharmacyRequestsList = [], loading: pharmacyRequestsLoading, error: pharmacyRequestsError, refetch: refetchPharmacyRequests } = useClinicData<PharmacyRequest>("pharmacy-requests")
+  const { data: paymentsList = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments")
+  const { data: notificationsList = [], loading: notificationsLoading, error: notificationsError, refetch: refetchNotifications } = useClinicData<PatientNotification>("patient-notifications")
 
   const allowedModuleSections = useMemo(
     () => getAllowedModuleSections(currentUser?.role),
@@ -294,7 +361,7 @@ export default function DashboardPage() {
     return allowedModules.slice(0, 6)
   }, [allowedModuleSections, currentUser?.role])
 
-  const { stats, weeklyData, queueData } = useMemo(() => {
+  const { stats, weeklyData, queueData, operationalStages } = useMemo(() => {
     const thisMonth = new Date()
     thisMonth.setDate(1)
     const newPatientsThisMonth = patientsList.filter(
@@ -306,6 +373,21 @@ export default function DashboardPage() {
       (a) => a.status === "Dipanggil" || a.status === "Diperiksa"
     ).length
     const completed = todayAppointmentsList.filter((a) => a.status === "Selesai").length
+    const todayPayments = paymentsList.filter((payment) => isSameLocalDate(payment.paidAt || payment.createdAt))
+    const todayRevenue = todayPayments.reduce((total, payment) => total + payment.amount, 0)
+    const activeAdmissions = admissionsList.filter((admission) => admission.status === "ongoing").length
+    const waitingAdmissions = admissionsList.filter((admission) => admission.status === "pending").length
+    const occupiedBeds = bedsList.filter((bed) => bed.status === "occupied").length
+    const availableBeds = bedsList.filter((bed) => bed.status === "available").length
+    const todayLabResults = labResultsList.filter((result) => isSameLocalDate(result.performedAt || result.createdAt)).length
+    const pendingLabResults = labResultsList.filter((result) => !result.resultValue?.trim()).length
+    const activePharmacyRequests = pharmacyRequestsList.filter((request) =>
+      ["requested", "pending", "verified", "processing"].includes(request.status)
+    ).length
+    const completedPharmacyRequests = pharmacyRequestsList.filter((request) =>
+      ["fulfilled", "dispensed"].includes(request.status)
+    ).length
+    const pendingNotifications = notificationsList.filter((notification) => notification.status === "pending").length
 
     const days = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
     const weekData = days.map((day, index) => {
@@ -318,8 +400,7 @@ export default function DashboardPage() {
       return { name: day, kunjungan: count }
     })
 
-    return {
-      stats: {
+    const nextStats = {
         totalPatients: patientsList.length,
         newPatientsThisMonth,
         totalDoctors: doctorsList.length,
@@ -328,15 +409,98 @@ export default function DashboardPage() {
         waitingQueue: waiting,
         inProgress,
         completed,
+        todayRevenue,
+        todayPayments: todayPayments.length,
+        activeAdmissions,
+        waitingAdmissions,
+        occupiedBeds,
+        availableBeds,
+        todayLabResults,
+        pendingLabResults,
+        activePharmacyRequests,
+        completedPharmacyRequests,
+        pendingNotifications,
+      }
+
+    const stages: OperationalStage[] = [
+      {
+        title: "Pendaftaran",
+        description: "Registrasi baru/lama dan check in pasien.",
+        href: "/antrian",
+        value: nextStats.todayAppointments,
+        detail: `${nextStats.waitingQueue} menunggu`,
+        icon: CalendarDays,
+        toneClassName: "text-chart-4",
       },
+      {
+        title: "Pemeriksaan",
+        description: "Pasien dipanggil, diperiksa, lalu diputuskan pulang/kontrol/rujuk/lab/resep/rawat inap.",
+        href: "/rekam-medis",
+        value: nextStats.inProgress,
+        detail: `${nextStats.completed} selesai hari ini`,
+        icon: Stethoscope,
+        toneClassName: "text-chart-5",
+      },
+      {
+        title: "Laboratorium",
+        description: "Permintaan, input hasil, validasi, dan riwayat hasil lab.",
+        href: "/laboratorium",
+        value: nextStats.todayLabResults,
+        detail: `${nextStats.pendingLabResults} perlu hasil`,
+        icon: FlaskConical,
+        toneClassName: "text-chart-3",
+      },
+      {
+        title: "Farmasi",
+        description: "Resep masuk, verifikasi, racikan, penyerahan, retur, dan riwayat.",
+        href: "/farmasi",
+        value: nextStats.activePharmacyRequests,
+        detail: `${nextStats.completedPharmacyRequests} selesai`,
+        icon: PackageCheck,
+        toneClassName: "text-chart-2",
+      },
+      {
+        title: "Rawat Inap",
+        description: "Waiting admission, pilih kamar/bed, admisi, monitoring, dan pulang.",
+        href: "/rawat-inap",
+        value: nextStats.activeAdmissions,
+        detail: `${nextStats.availableBeds} bed tersedia`,
+        icon: BedDouble,
+        toneClassName: "text-chart-2",
+      },
+      {
+        title: "Pembayaran",
+        description: "Kasir, tagihan, pembayaran, piutang, refund, dan riwayat.",
+        href: "/pembayaran",
+        value: nextStats.todayPayments,
+        detail: `Rp ${nextStats.todayRevenue.toLocaleString("id-ID")}`,
+        icon: ReceiptText,
+        toneClassName: "text-primary",
+      },
+    ]
+
+    return {
+      stats: nextStats,
       weeklyData: weekData,
       queueData: [
         { name: "Menunggu", value: waiting, color: "hsl(var(--chart-4))" },
         { name: "Diperiksa", value: inProgress, color: "hsl(var(--chart-1))" },
         { name: "Selesai", value: completed, color: "hsl(var(--chart-2))" },
       ],
+      operationalStages: stages,
     }
-  }, [patientsList, doctorsList, appointmentsList, todayAppointmentsList])
+  }, [
+    patientsList,
+    doctorsList,
+    appointmentsList,
+    todayAppointmentsList,
+    paymentsList,
+    admissionsList,
+    bedsList,
+    labResultsList,
+    pharmacyRequestsList,
+    notificationsList,
+  ])
 
   const reportRows = useMemo(
     () =>
@@ -377,20 +541,63 @@ export default function DashboardPage() {
       void refetchDoctors()
       void refetchAppointments()
       void refetchTodayAppointments()
+      void refetchAdmissions()
+      void refetchBeds()
+      void refetchLabResults()
+      void refetchPharmacyRequests()
+      void refetchPayments()
+      void refetchNotifications()
     }
     const interval = setInterval(() => {
       refetchAll()
     }, 30000)
     return () => clearInterval(interval)
-  }, [refetchPatients, refetchDoctors, refetchAppointments, refetchTodayAppointments])
+  }, [
+    refetchPatients,
+    refetchDoctors,
+    refetchAppointments,
+    refetchTodayAppointments,
+    refetchAdmissions,
+    refetchBeds,
+    refetchLabResults,
+    refetchPharmacyRequests,
+    refetchPayments,
+    refetchNotifications,
+  ])
 
-  const isLoading = patientsLoading || doctorsLoading || appointmentsLoading || todayAppointmentsLoading
-  const combinedError = patientsError || doctorsError || appointmentsError || todayAppointmentsError
+  const isLoading =
+    patientsLoading ||
+    doctorsLoading ||
+    appointmentsLoading ||
+    todayAppointmentsLoading ||
+    admissionsLoading ||
+    bedsLoading ||
+    labResultsLoading ||
+    pharmacyRequestsLoading ||
+    paymentsLoading ||
+    notificationsLoading
+  const combinedError =
+    patientsError ||
+    doctorsError ||
+    appointmentsError ||
+    todayAppointmentsError ||
+    admissionsError ||
+    bedsError ||
+    labResultsError ||
+    pharmacyRequestsError ||
+    paymentsError ||
+    notificationsError
   const handleRetry = () => {
     if (patientsError) refetchPatients()
     if (doctorsError) refetchDoctors()
     if (appointmentsError) refetchAppointments()
     if (todayAppointmentsError) refetchTodayAppointments()
+    if (admissionsError) refetchAdmissions()
+    if (bedsError) refetchBeds()
+    if (labResultsError) refetchLabResults()
+    if (pharmacyRequestsError) refetchPharmacyRequests()
+    if (paymentsError) refetchPayments()
+    if (notificationsError) refetchNotifications()
   }
 
   if (!currentUser) return null
@@ -418,18 +625,18 @@ export default function DashboardPage() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Pasien
+              Pasien Hari Ini
             </CardTitle>
             <Users className="w-4 h-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{stats.totalPatients}</div>
+            <div className="text-2xl font-bold text-foreground">{stats.todayAppointments}</div>
             <p className="text-xs text-muted-foreground">
-              +{stats.newPatientsThisMonth} bulan ini
+              Total terdaftar: {stats.totalPatients}
             </p>
           </CardContent>
         </Card>
@@ -437,14 +644,16 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Dokter Aktif
+              Pendapatan
             </CardTitle>
-            <Stethoscope className="w-4 h-4 text-accent" />
+            <ReceiptText className="w-4 h-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{stats.activeDoctors}</div>
+            <div className="text-2xl font-bold text-foreground">
+              Rp {stats.todayRevenue.toLocaleString("id-ID")}
+            </div>
             <p className="text-xs text-muted-foreground">
-              dari {stats.totalDoctors} dokter
+              {stats.todayPayments} transaksi hari ini
             </p>
           </CardContent>
         </Card>
@@ -452,7 +661,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Kunjungan Hari Ini
+              Antrian Aktif
             </CardTitle>
             <CalendarDays className="w-4 h-4 text-chart-4" />
           </CardHeader>
@@ -469,16 +678,90 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Sedang Dilayani
+              Rawat Inap
             </CardTitle>
-            <Activity className="w-4 h-4 text-chart-5" />
+            <BedDouble className="w-4 h-4 text-chart-2" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{stats.inProgress}</div>
-            <p className="text-xs text-muted-foreground">{stats.completed} selesai</p>
+            <div className="text-2xl font-bold text-foreground">{stats.activeAdmissions}</div>
+            <p className="text-xs text-muted-foreground">
+              {stats.waitingAdmissions} waiting admission, {stats.availableBeds} bed tersedia
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Laboratorium
+            </CardTitle>
+            <FlaskConical className="w-4 h-4 text-chart-3" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-foreground">{stats.todayLabResults}</div>
+            <p className="text-xs text-muted-foreground">
+              {stats.pendingLabResults} permintaan perlu hasil
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Farmasi
+            </CardTitle>
+            <PackageCheck className="w-4 h-4 text-chart-2" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-foreground">{stats.activePharmacyRequests}</div>
+            <p className="text-xs text-muted-foreground">
+              {stats.completedPharmacyRequests} resep selesai
+            </p>
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Alur Operasional Klinik</CardTitle>
+          <CardDescription>
+            Pasien bergerak dari registrasi, antrian, pemeriksaan, penunjang/resep/rawat inap, pembayaran, hingga pulang.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {operationalStages.map((stage) => {
+              const Icon = stage.icon
+              return (
+                <Link
+                  key={stage.title}
+                  href={stage.href}
+                  className="group rounded-lg border border-border/60 p-4 transition hover:border-primary/40 hover:bg-muted/30"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+                        <Icon className={`h-5 w-5 ${stage.toneClassName}`} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-foreground">{stage.title}</span>
+                        <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                          {stage.description}
+                        </span>
+                      </span>
+                    </div>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
+                  </div>
+                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/60 pt-3">
+                    <span className="text-2xl font-bold text-foreground">{stage.value}</span>
+                    <Badge variant="secondary" className="text-xs">{stage.detail}</Badge>
+                  </div>
+                </Link>
+              )
+            })}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Module Actions */}
       <Card>
@@ -680,25 +963,44 @@ export default function DashboardPage() {
       {/* Recent Activity */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Ringkasan Status</CardTitle>
+          <CardTitle className="text-base">Ringkasan Hari Ini</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
-              <span className="text-sm text-foreground">Total Pasien Terdaftar</span>
-              <Badge>{stats.totalPatients}</Badge>
+              <span className="text-sm text-foreground">Dokter Aktif</span>
+              <Badge variant="secondary">{stats.activeDoctors}</Badge>
             </div>
             <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
-              <span className="text-sm text-foreground">Dokter Tersedia</span>
-              <Badge variant="secondary">{stats.activeDoctors}</Badge>
+              <span className="text-sm text-foreground">Bed Terpakai</span>
+              <Badge>{stats.occupiedBeds}</Badge>
+            </div>
+            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
+              <span className="text-sm text-foreground">Pasien Baru Bulan Ini</span>
+              <Badge>{stats.newPatientsThisMonth}</Badge>
+            </div>
+            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
+              <span className="flex items-center gap-2 text-sm text-foreground">
+                <Bell className="h-4 w-4 text-muted-foreground" />
+                Notifikasi Pending
+              </span>
+              <Badge variant="secondary">{stats.pendingNotifications}</Badge>
             </div>
             <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
               <span className="text-sm text-foreground">Antrian Menunggu</span>
               <Badge className="bg-chart-4 text-foreground">{stats.waitingQueue}</Badge>
             </div>
             <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
+              <span className="text-sm text-foreground">Sedang Diperiksa</span>
+              <Badge className="bg-chart-1 text-foreground">{stats.inProgress}</Badge>
+            </div>
+            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
               <span className="text-sm text-foreground">Selesai Hari Ini</span>
               <Badge className="bg-chart-2 text-foreground">{stats.completed}</Badge>
+            </div>
+            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
+              <span className="text-sm text-foreground">Total Pasien Terdaftar</span>
+              <Badge>{stats.totalPatients}</Badge>
             </div>
           </div>
         </CardContent>
