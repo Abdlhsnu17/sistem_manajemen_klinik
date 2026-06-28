@@ -112,12 +112,12 @@ export default function ClientLayout({
                 onToggleDesktop={toggleDesktopSidebar}
               />
               {/* Kontainer konten utama dengan padding yang konsisten */}
-              <div className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto p-4 sm:p-6">
+              <div className="flex min-w-0 flex-1 flex-col gap-6">
                 <Header
                   onToggleMobileSidebar={toggleMobileSidebar}
                   isMobileSidebarOpen={isMobileSidebarOpen}
                 />
-                <main className="flex-1">
+                <main className="flex-1 overflow-y-auto px-4 sm:px-6 pb-4 sm:pb-6">
                   <div className="flex h-full w-full max-w-full flex-col gap-6">
                     {children}
                   </div>
