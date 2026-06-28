@@ -48,6 +48,7 @@ const allStaffRoles: User["role"][] = [
 const adminRoles: User["role"][] = ["admin", "super-admin"];
 const receptionRoles: User["role"][] = ["resepsionis", ...adminRoles, "admin-ruangan"];
 const clinicalRoles: User["role"][] = ["dokter", "perawat", "bidan", ...adminRoles];
+const patientVisibleRoles: User["role"][] = ["admin", "admin-ruangan", "pasien"];
 
 export const SIDEBAR_NAV_ITEMS: NavItemGroup[] = [
   {
@@ -57,7 +58,7 @@ export const SIDEBAR_NAV_ITEMS: NavItemGroup[] = [
         title: "Dashboard",
         href: "/dashboard",
         icon: LayoutDashboard,
-        roles: allStaffRoles,
+        roles: [...allStaffRoles, "pasien"],
       },
       {
         title: "Pasien",
@@ -92,13 +93,13 @@ export const SIDEBAR_NAV_ITEMS: NavItemGroup[] = [
         title: "Dokter",
         href: "/dokter",
         icon: Stethoscope,
-        roles: adminRoles,
+        roles: patientVisibleRoles,
       },
       {
-        title: "Katalog Layanan",
+        title: "Layanan",
         href: "/layanan",
         icon: ClipboardList,
-        roles: adminRoles,
+        roles: patientVisibleRoles,
       },
       {
         title: "Laboratorium",
