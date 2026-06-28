@@ -177,10 +177,6 @@ hospitalRouter.put("/admissions/:id/discharge", requireHospitalAccess, async (re
  */
 hospitalRouter.delete("/admissions/:id", requireHospitalAccess, async (req, res, next) => {
   try {
-    if (!req.params.id) {
-      return res.status(400).json({ message: "ID rawat inap tidak diberikan" })
-    }
-
     const success = await HospitalService.deleteAdmission(req.params.id)
     if (!success) {
       return res.status(404).json({ message: "Data rawat inap tidak ditemukan" })
@@ -226,7 +222,7 @@ hospitalRouter.post(
   validate([
     body("admissionId").isString().trim().notEmpty(),
     body("doctorName").isString().trim().notEmpty(),
-    body("doctorName").isString().trim().notEmpty(),
+    body("notes").isString().trim().notEmpty(),
   ]),
   async (req, res, next) => {
     try {

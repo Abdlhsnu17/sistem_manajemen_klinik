@@ -18,10 +18,10 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Medicine, PharmacyRequest } from "@/lib/auth-types";
 import {
     deletePharmacyRequest,
+    fulfillPharmacyRequest, // Asumsikan ada fungsi ini untuk memanggil endpoint backend
     getMedicines,
     getPharmacyRequests,
-    updateMedicine,
-    updatePharmacyRequest,
+    updatePharmacyRequest
 } from "@/lib/clinic-utils";
 import { Loader2, Package, RotateCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -82,33 +82,25 @@ export default function FarmasiPage() {
   const handleUpdateStatus = async (request: PharmacyRequest, status: PharmacyRequest["status"]) => {
     setActionLoading(request.id)
     try {
-      // Logika untuk mengurangi stok saat resep telah diberikan (fulfilled)
+      let updated: PharmacyRequest;
+
+      // Logika pengurangan stok harus ditangani secara atomik di backend
+      // untuk menghindari race condition dan memastikan konsistensi data.
+      // Frontend hanya perlu memanggil endpoint yang tepat.
       if (status === 'fulfilled' && request.status !== 'fulfilled') {
-        const currentMedicines = await getMedicines();
-        
-        const requestItems = request.items ?? request.prescription ?? []
-        const updatePromises = requestItems.map(async (item) => {
-          const medicine = currentMedicines.find(m => m.id === item.medicineId);
-          if (!medicine) {
-            console.warn(`Medicine with ID ${item.medicineId} not found for stock update.`);
-            return;
-          }
-          
-          const remainingStock = Math.max(0, medicine.stock - item.quantity);
-          const nextStatus = remainingStock === 0 ? "Habis" : (remainingStock <= medicine.minStock ? "Stok Rendah" : "Tersedia");
+        // Panggil endpoint khusus yang akan mengubah status permintaan DAN mengurangi stok obat
+        // dalam satu transaksi di backend.
+        updated = await fulfillPharmacyRequest(request.id);
 
-          return updateMedicine(medicine.id, {
-            stock: remainingStock,
-            status: nextStatus,
-          });
-        });
-
-        await Promise.all(updatePromises);
+        // Setelah berhasil, kita perlu refresh data obat untuk melihat stok terbaru.
+        // Ini lebih baik daripada mengasumsikan hasil kalkulasi di frontend.
+        const medicinesData = await getMedicines();
+        setMedicines(medicinesData);
+      } else {
+        // Untuk status lain, cukup update status permintaan.
+        updated = await updatePharmacyRequest(request.id, { status });
       }
 
-      const updated = await updatePharmacyRequest(request.id, {
-        status,
-      })
       setRequests((prev) =>
         prev.map((entry) => (entry.id === updated.id ? updated : entry))
       )

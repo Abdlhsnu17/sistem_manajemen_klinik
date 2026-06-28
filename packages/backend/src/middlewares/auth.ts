@@ -1,13 +1,13 @@
-import type { NextFunction, Request, Response } from "express"
-import jwt from "jsonwebtoken"
+import type { NextFunction, Request, Response } from "express";
+import jwt from "jsonwebtoken";
 import {
-  AUTH_COOKIE_MAX_AGE_MS,
-  AUTH_COOKIE_NAME,
-  JWT_EXPIRES_IN,
-  JWT_SECRET,
-  NODE_ENV,
-} from "../config/appConfig"
-import type { User } from "../types"
+    AUTH_COOKIE_MAX_AGE_MS,
+    AUTH_COOKIE_NAME,
+    JWT_EXPIRES_IN,
+    JWT_SECRET,
+    NODE_ENV,
+} from "../config/appConfig";
+import type { User } from "../types";
 
 export interface AuthTokenPayload {
   id: string
@@ -66,8 +66,15 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   try {
     req.user = jwt.verify(token, JWT_SECRET) as AuthTokenPayload
     next()
-  } catch {
-    return res.status(401).json({ message: "Token akses tidak valid atau sudah kedaluwarsa" })
+  } catch (error) {
+    if (error instanceof jwt.TokenExpiredError) {
+      return res.status(401).json({ message: "Sesi Anda telah berakhir, silakan login kembali." })
+    }
+    if (error instanceof jwt.JsonWebTokenError) {
+      return res.status(401).json({ message: "Token akses tidak valid." })
+    }
+    // Menangani error tak terduga lainnya
+    return res.status(401).json({ message: "Otentikasi gagal karena error server." })
   }
 }
 

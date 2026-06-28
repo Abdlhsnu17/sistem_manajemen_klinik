@@ -1,8 +1,8 @@
-import { Router } from "express"
-import { body } from "express-validator"
-import { InsuranceService } from "../services/insuranceService"
-import { validate } from "../middlewares/validate"
-import { requireRole } from "../middlewares/auth"
+import { Router } from "express";
+import { body } from "express-validator";
+import { requireRole } from "../middlewares/auth";
+import { validate } from "../middlewares/validate";
+import { InsuranceService } from "../services/insuranceService";
 
 export const insuranceRouter = Router()
 const requireInsuranceAccess = requireRole("admin", "admin-ruangan", "resepsionis")
@@ -43,7 +43,7 @@ insuranceRouter.post(
     body("provider").isIn(["bpjs", "asuransi-swasta"]),
     body("policyNumber").isString().trim().notEmpty(),
     body("planName").isString().trim().notEmpty(),
-    body("validUntil").isString().notEmpty(),
+    body("validUntil").isISO8601().toDate(),
   ]),
   async (req, res, next) => {
     try {

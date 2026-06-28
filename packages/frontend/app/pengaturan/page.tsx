@@ -180,9 +180,10 @@ export default function PengaturanPage() {
       // dan tidak lagi menggabungkan dengan data lama yang mungkin sudah usang.
       localStorage.setItem('clinic_current_user', JSON.stringify(updatedUser));
       setCurrentUser(updatedUser as SafeUser & { avatarUrl?: string });
-      // TODO: Implementasikan state management global (seperti Context API atau Zustand)
-      // untuk menyebarkan perubahan user state ke seluruh komponen (misal: sidebar) tanpa perlu me-refresh halaman.
 
+      // TODO: Perubahan pada state pengguna (seperti avatar) belum reaktif secara global.
+      // Untuk memperbarui UI di komponen lain (misal, header/sidebar) secara otomatis,
+      // implementasikan state management global (Context API/Zustand) atau event bus.
       toast({ title: "Foto Profil Diperbarui", description: "Foto profil Anda berhasil diubah." });
       setAvatarFile(null);
       setAvatarPreview(null);

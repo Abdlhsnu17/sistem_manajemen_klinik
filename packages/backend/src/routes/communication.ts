@@ -1,8 +1,8 @@
-import { Router } from "express"
-import { body } from "express-validator"
-import { CommunicationService } from "../services/communicationService"
-import { validate } from "../middlewares/validate"
-import { requireRole } from "../middlewares/auth"
+import { Router } from "express";
+import { body } from "express-validator";
+import { requireRole } from "../middlewares/auth";
+import { validate } from "../middlewares/validate";
+import { CommunicationService } from "../services/communicationService";
 
 export const communicationRouter = Router()
 const requireCommunicationAccess = requireRole("admin", "resepsionis")
@@ -111,7 +111,7 @@ communicationRouter.get("/surveys", requireCommunicationAccess, async (req, res,
  */
 communicationRouter.post(
   "/surveys",
-  requireCommunicationAccess,
+  requireRole("pasien", "admin", "resepsionis"),
   validate([
     body("patientId").isString().trim().notEmpty(),
     body("rating").isInt({ min: 1, max: 5 }),

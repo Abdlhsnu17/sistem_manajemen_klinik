@@ -1,7 +1,7 @@
-import { Router } from "express"
-import { body } from "express-validator"
-import { AuthController } from "../controllers/authController"
-import { validate } from "../middlewares/validate"
+import { Router } from "express";
+import { body } from "express-validator";
+import { AuthController } from "../controllers/authController";
+import { validate } from "../middlewares/validate";
 
 export const authRouter = Router()
 
@@ -48,7 +48,6 @@ authRouter.post(
  *               password: { type: string }
  *               name: { type: string }
  *               email: { type: string }
- *               role: { type: string }
  *     responses:
  *       201: { description: Registrasi sukses }
  *       400: { description: Data tidak valid }
