@@ -29,9 +29,9 @@ import { PatientCombobox } from "./patient-combobox";
 
 export default function LaboratoriumPage() {
   const router = useRouter();
-  const { data: patients, loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients");
-  const { data: labResults, loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results");
-  const { data: labServices = [], loading: servicesLoading, error: servicesError, refetch: refetchLabServices } = useClinicData<Service>("services?category=Laboratorium");
+  const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients");
+  const { data: labResults = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results");
+  const { data: services = [], loading: servicesLoading, error: servicesError, refetch: refetchLabServices } = useClinicData<Service>("services");
 
   const [activeTests, setActiveTests] = useState<string[]>([])
   const [selectedPatientId, setSelectedPatientId] = useState("")
@@ -78,6 +78,11 @@ export default function LaboratoriumPage() {
         .filter((result) => result.patientId === selectedPatientId)
         .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())
   }, [labResults, selectedPatientId])
+
+  const labServices = useMemo(
+    () => services.filter((service) => service.category === "Laboratorium" && service.status === "Aktif"),
+    [services],
+  )
 
   const handleResultChange = (test: string, value: string) => {
     setTestValues((prev) => ({ ...prev, [test]: value }))
@@ -134,7 +139,7 @@ export default function LaboratoriumPage() {
       await refetchLabResults();
       toast({
         title: "Hasil Laboratorium Tersimpan",
-        description: `${createdResults.length} hasil tes untuk pasien ${selectedPatient?.name} telah ditambahkan ke EMR.`,
+        description: `${createdResults.length} hasil tes untuk pasien ${selectedPatient?.name ?? 'yang dipilih'} telah ditambahkan ke EMR.`,
       })
       handleResetInputs()
     } catch (error) {
@@ -190,7 +195,7 @@ export default function LaboratoriumPage() {
   if (isLoading) return <DataLoading message="Memuat data laboratorium..." />;
   if (combinedError) return <DataError error={combinedError} onRetry={handleRetry} />;
 
-  const selectedPatient = patients?.find((patient) => patient.id === selectedPatientId)
+  const selectedPatient = patients.find((patient) => patient.id === selectedPatientId)
 
   return (
     <div className="space-y-6">

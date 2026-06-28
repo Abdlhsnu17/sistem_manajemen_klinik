@@ -86,3 +86,24 @@ export function requireRole(...roles: User["role"][]) {
     next()
   }
 }
+
+/**
+ * Middleware untuk membersihkan parameter request.
+ * Ini adalah langkah pertahanan untuk membersihkan parameter route yang mungkin
+ * secara tidak sengaja digabungkan dengan query string oleh kesalahan di sisi klien.
+ *
+ * Contoh: Jika route didefinisikan sebagai `/api/data/:collection` dan klien
+ * mengirim request ke `/api/data/services?category=lab`, middleware ini memastikan
+ * `req.params.collection` akan menjadi "services", bukan "services?category=lab".
+ */
+export function sanitizeRequestParams(req: Request, res: Response, next: NextFunction) {
+  if (req.params) {
+    for (const key in req.params) {
+      const value = req.params[key];
+      if (typeof value === 'string' && value.includes('?')) {
+        req.params[key] = value.split('?')[0];
+      }
+    }
+  }
+  next();
+}

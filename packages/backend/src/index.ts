@@ -7,7 +7,7 @@ import swaggerUi from "swagger-ui-express";
 import { DEFAULT_PORT, FRONTEND_ORIGINS, FRONTEND_URL, NODE_ENV, buildBackendUrl } from "./config/appConfig";
 import { info, success } from "./config/logger";
 import { createSwaggerSpec } from "./config/swagger";
-import { requireAuth } from "./middlewares/auth";
+import { requireAuth, sanitizeRequestParams } from "./middlewares/auth";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler";
 import { initDataStore } from "./models/store";
 import { authRouter } from "./routes/auth";
@@ -36,6 +36,9 @@ export function createApp() {
     })
   )
   app.use(express.json())
+
+  // Middleware untuk membersihkan parameter URL dari query string yang menempel
+  app.use(sanitizeRequestParams);
 
   const apiRouter = Router()
   apiRouter.use("/auth", authLimiter, authRouter)
