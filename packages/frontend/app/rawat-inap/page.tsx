@@ -157,12 +157,13 @@ export default function RawatInapPage() {
   const occupiedBedCount = useMemo(() => beds.filter((bed) => bed.status === "occupied").length, [beds])
 
   const refresh = async () => {
-    // Added payment data to refresh
     await Promise.all([
       refetchBeds(),
       refetchAdmissions(),
       refetchNotes(),
       refetchPatients(),
+      refetchSummaries(),
+      refetchPayments(),
     ])
   }
   

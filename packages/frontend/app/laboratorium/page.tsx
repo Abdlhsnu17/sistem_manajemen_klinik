@@ -72,10 +72,11 @@ export default function LaboratoriumPage() {
     setActiveTests([])
   }
 
-  const displayedLabResults = useMemo(() => {
+  const selectedPatientLabResults = useMemo(() => {
+    if (!selectedPatientId) return []
     return labResults
-      .filter((result) => !selectedPatientId || result.patientId === selectedPatientId)
-      .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())
+        .filter((result) => result.patientId === selectedPatientId)
+        .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())
   }, [labResults, selectedPatientId])
 
   const labServices = useMemo(
@@ -226,7 +227,7 @@ export default function LaboratoriumPage() {
               <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Catatan EMR</p>
               <p className="text-sm text-foreground">
                 {selectedPatient
-                  ? `Pasien ${selectedPatient.name} memiliki ${displayedLabResults.length} hasil laboratorium terakhir.`
+                  ? `Pasien ${selectedPatient.name} memiliki ${selectedPatientLabResults.length} hasil laboratorium terakhir.`
                   : "Pilih pasien untuk melihat riwayat laboratorium yang sudah tersimpan ke EMR."}
               </p>
               <Badge variant="secondary" className="text-xs uppercase tracking-[0.3em]">
@@ -309,7 +310,7 @@ export default function LaboratoriumPage() {
             </p>
             {selectedPatient && (
               <p className="text-xs text-muted-foreground">
-                Pasien {selectedPatient.name} terakhir kali melakukan {displayedLabResults.length} tes.
+                Pasien {selectedPatient.name} terakhir kali melakukan {selectedPatientLabResults.length} tes.
               </p>
             )}
           </div>
@@ -327,11 +328,11 @@ export default function LaboratoriumPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {displayedLabResults.length === 0 ? (
+          {selectedPatientLabResults.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {selectedPatient
                 ? "Belum ada hasil laboratorium yang tersimpan untuk pasien ini."
-                : "Belum ada hasil laboratorium yang tersimpan."}
+                : "Pilih seorang pasien untuk melihat riwayat hasil laboratorium mereka."}
             </p>
           ) : (
             <div className="rounded-md border overflow-x-auto">
@@ -346,7 +347,7 @@ export default function LaboratoriumPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {displayedLabResults.map((result) => (
+                {selectedPatientLabResults.map((result) => (
                   <TableRow key={result.id}>
                     <TableCell>{formatDate(result.performedAt)}</TableCell>
                     <TableCell>{result.testName}</TableCell>
@@ -354,8 +355,8 @@ export default function LaboratoriumPage() {
                     <TableCell className="text-xs text-muted-foreground">
                       {result.notes ?? "-"}
                     </TableCell>
-                    <TableCell className="text-right">
-                      {(hasAdminAccess(currentUser) || currentUser?.role === "dokter") && (
+                    {(hasAdminAccess(currentUser) || currentUser?.role === "dokter") && (
+                      <TableCell className="text-right">
                         <Button
                           variant="ghost"
                           size="icon"
@@ -364,8 +365,8 @@ export default function LaboratoriumPage() {
                         >
                           <Trash2 className="w-4 h-4 text-destructive" />
                         </Button>
-                      )}
-                    </TableCell>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
