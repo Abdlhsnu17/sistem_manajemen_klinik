@@ -37,6 +37,11 @@ export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationC
     body("doctorId").isString().trim().notEmpty(),
     body("diagnosis").isString().trim().notEmpty(),
   ],
+  labOrders: [
+    body("patientId").isString().trim().notEmpty(),
+    body("medicalRecordId").isString().trim().notEmpty(),
+    body("tests").isArray({ min: 1 }),
+  ],
   medicines: [
     body("code").isString().trim().notEmpty(),
     body("name").isString().trim().notEmpty(),
@@ -47,7 +52,12 @@ export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationC
     body("medicalRecordId").isString().trim().notEmpty(),
     body("patientId").isString().trim().notEmpty(),
     body("amount").isNumeric(),
-    body("method").isIn(["Tunai", "Debit Bank", "QRIS", "Asuransi Kesehatan", "BPJS Kesehatan"]),
+    body("method").isIn(["tunai", "transfer-himbara", "qris", "asuransi-swasta", "asuransi-bumn", "asuransi-syariah", "bpjs"]),
+  ],
+  billingRecords: [
+    body("medicalRecordId").isString().trim().notEmpty(),
+    body("patientId").isString().trim().notEmpty(),
+    body("total").isNumeric(),
   ],
   beds: [
     body("bedNumber").isString().trim().notEmpty(),

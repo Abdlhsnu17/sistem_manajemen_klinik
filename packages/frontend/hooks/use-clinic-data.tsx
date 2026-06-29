@@ -26,7 +26,9 @@ import { useCallback, useEffect, useState } from "react";
 
 import type {
     Appointment,
+    AuditLog,
     Bed,
+    BillingRecord,
     Doctor,
     DoctorVisitNote,
     DocumentCategory,
@@ -34,6 +36,7 @@ import type {
     InpatientAdmission,
     InsuranceBridgeMember,
     InsuranceProfile,
+    LabOrder,
     LabResult,
     MedicalEquipment,
     MedicalRecord,
@@ -56,6 +59,9 @@ import {
     getDocuments,
     getInsuranceBridgeMembers,
     getInsuranceProfiles,
+    getAuditLogs,
+    getBillingRecords,
+    getLabOrders,
     getLabResults,
     getMedicalEquipments,
     getMedicalRecords,
@@ -81,8 +87,10 @@ type CollectionType =
   | "medical-records"
   | "medicines"
   | "medical-equipments"
+  | "lab-orders"
   | "lab-results"
   | "payments"
+  | "billing-records"
   | "payment-summaries"
   | "documents"
   | `documents?category=${DocumentCategory}`
@@ -94,6 +102,7 @@ type CollectionType =
   | "doctor-visit-notes"
   | "patient-notifications"
   | "satisfaction-surveys"
+  | "audit-logs"
 
 type DataType =
   | Patient
@@ -104,8 +113,10 @@ type DataType =
   | MedicalRecord
   | Medicine
   | MedicalEquipment
+  | LabOrder
   | LabResult
   | PaymentRecord
+  | BillingRecord
   | PaymentSummary
   | DocumentUpload
   | PharmacyRequest
@@ -116,6 +127,7 @@ type DataType =
   | DoctorVisitNote
   | PatientNotification
   | SatisfactionSurvey
+  | AuditLog
 
 interface UseClinicDataResult<T> {
   data: T[]
@@ -161,8 +173,10 @@ export function useClinicData<T extends DataType>(
       "medical-records": getMedicalRecords as () => Promise<T[]>,
       medicines: getMedicines as () => Promise<T[]>,
       "medical-equipments": getMedicalEquipments as () => Promise<T[]>,
+      "lab-orders": getLabOrders as () => Promise<T[]>,
       "lab-results": getLabResults as () => Promise<T[]>,
       payments: getPayments as () => Promise<T[]>,
+      "billing-records": getBillingRecords as () => Promise<T[]>,
       "payment-summaries": getPaymentSummaries as () => Promise<T[]>,
       documents: getDocuments as () => Promise<T[]>,
       "pharmacy-requests": getPharmacyRequests as () => Promise<T[]>,
@@ -173,6 +187,7 @@ export function useClinicData<T extends DataType>(
       "doctor-visit-notes": getVisitNotes as () => Promise<T[]>,
       "patient-notifications": getPatientNotifications as () => Promise<T[]>,
       "satisfaction-surveys": getSatisfactionSurveys as () => Promise<T[]>,
+      "audit-logs": getAuditLogs as () => Promise<T[]>,
     }
 
     const fetcher = fetchers[collection as Exclude<CollectionType, `documents?category=${DocumentCategory}`>]

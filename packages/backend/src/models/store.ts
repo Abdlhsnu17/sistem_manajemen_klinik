@@ -1,256 +1,330 @@
-import { promises as fs } from "fs";
-import path from "path";
 import db from "../config/mysqlClient";
-import { getRedisClient } from "../config/redisClient";
-import {
-  CollectionName,
-  DEFAULT_ADMIN_USER,
-  DEFAULT_SUPER_ADMIN_USER,
-  defaultData,
-  DefaultData,
-} from "./defaultData";
-import type { User } from "../types"
+import type { CollectionName, DefaultData } from "./defaultData";
+import { DEFAULT_ADMIN_USER, DEFAULT_SUPER_ADMIN_USER, defaultData } from "./defaultData";
 
-const DATA_DIR = path.resolve(__dirname, "../data")
-const SCHEMA_FILE = process.env.DB_SCHEMA_FILE || path.resolve(__dirname, "..", "..", "..", "db", "schema.sql")
+type Row = Record<string, any>
 
-const REDIS_PREFIX = "clinic:collection:"
-const getFilePath = (collection: CollectionName) => path.join(DATA_DIR, `${collection}.json`)
-const getRedisKey = (collection: CollectionName) => `${REDIS_PREFIX}${collection}`
 const REQUIRED_DEFAULT_USERS = [DEFAULT_SUPER_ADMIN_USER, DEFAULT_ADMIN_USER]
 
-function withRequiredDefaultUsers(users: User[]) {
-  const missingUsers = REQUIRED_DEFAULT_USERS.filter(
-    (requiredUser) =>
-      !users.some((user) => user.username === requiredUser.username || user.email === requiredUser.email),
-  )
-
-  if (missingUsers.length === 0) return users
-  return [...missingUsers, ...users]
+const tableMap: Record<CollectionName, string> = {
+  users: "users",
+  patients: "patients",
+  doctors: "doctors",
+  services: "services",
+  appointments: "appointments",
+  medicalRecords: "medical_records",
+  medicines: "medicines",
+  medicalEquipments: "medical_equipments",
+  labOrders: "lab_orders",
+  labResults: "lab_results",
+  payments: "payment_records",
+  billingRecords: "billing_records",
+  passwordResetRequests: "password_reset_requests",
+  pharmacyRequests: "pharmacy_requests",
+  insuranceProfiles: "insurance_profiles",
+  insuranceBridgeMembers: "insurance_bridge_members",
+  beds: "beds",
+  inpatientAdmissions: "inpatient_admissions",
+  doctorVisitNotes: "doctor_visit_notes",
+  patientNotifications: "patient_notifications",
+  satisfactionSurveys: "satisfaction_surveys",
+  documents: "documents",
+  clinicSettings: "clinic_settings",
+  auditLogs: "audit_logs",
 }
 
-async function ensureDefaultUsersInMysql() {
-  try {
-    await db.query("ALTER TABLE users ADD COLUMN avatarUrl varchar(255) DEFAULT NULL")
-  } catch {
-    // Existing databases may already have the column or lack ALTER privileges.
+const tableColumns: Record<CollectionName, string[]> = {
+  users: ["id", "username", "name", "email", "role", "password", "avatarUrl", "createdAt"],
+  patients: ["id", "noRM", "nik", "name", "birthDate", "gender", "address", "phone", "email", "bloodType", "allergies", "emergencyContact", "emergencyPhone", "createdAt", "updatedAt"],
+  doctors: ["id", "name", "specialization", "phone", "email", "status", "createdAt"],
+  services: ["id", "name", "category", "price", "duration", "description", "status"],
+  appointments: ["id", "patientId", "patientName", "doctorId", "doctorName", "serviceId", "serviceName", "date", "time", "status", "queueNumber", "notes", "createdAt"],
+  medicalRecords: ["id", "patientId", "appointmentId", "doctorId", "doctorName", "date", "diagnosis", "symptoms", "treatment", "clinicalDecision", "referralDestination", "observationNotes", "status", "lockedAt", "lockedBy", "notes", "createdAt", "updatedAt"],
+  medicines: ["id", "code", "name", "genericName", "brandName", "category", "form", "strength", "unit", "group", "stock", "minStock", "maxStock", "price", "buyPrice", "sellPrice", "manufacturer", "supplier", "batchNumber", "expiryDate", "location", "barcode", "description", "status", "isActive", "requiresPrescription", "lastStockOpname", "stockOpnameNotes", "createdAt", "updatedAt"],
+  medicalEquipments: ["id", "code", "name", "category", "brand", "model", "quantity", "condition", "location", "purchaseDate", "lastMaintenanceDate", "nextMaintenanceDate", "notes", "status", "createdAt", "updatedAt"],
+  labOrders: ["id", "patientId", "patientName", "medicalRecordId", "doctorId", "doctorName", "priority", "status", "notes", "requestedAt", "updatedAt"],
+  labResults: ["id", "patientId", "labOrderId", "testName", "resultValue", "unit", "notes", "performedAt", "createdAt"],
+  payments: ["id", "medicalRecordId", "patientId", "amount", "method", "notes", "createdAt", "paidAt"],
+  billingRecords: ["id", "medicalRecordId", "patientId", "patientName", "serviceCost", "medicineCost", "labCost", "inpatientCost", "equipmentCost", "adminCost", "discount", "insuranceCoverage", "total", "paidAmount", "status", "notes", "createdAt", "updatedAt"],
+  passwordResetRequests: ["id", "userId", "email", "token", "expiresAt", "used", "createdAt"],
+  pharmacyRequests: ["id", "patientId", "patientName", "medicalRecordId", "requestedBy", "doctorId", "doctorName", "status", "verificationNotes", "dispensingNotes", "requestedAt", "fulfilledAt", "notes", "updatedAt"],
+  insuranceProfiles: ["id", "patientId", "patientName", "provider", "policyNumber", "planName", "validUntil", "rateMultiplier", "coverageNotes", "lastVerifiedAt", "createdAt", "updatedAt"],
+  insuranceBridgeMembers: ["id", "participantNumber", "name", "facility", "status", "coverageLevel", "lastClaimDate"],
+  beds: ["id", "bedNumber", "ward", "status", "lastCleanedAt", "assignedPatientId"],
+  inpatientAdmissions: ["id", "patientId", "patientName", "bedId", "bedNumber", "ward", "admittedAt", "expectedDischarge", "status", "attendingDoctorId", "attendingDoctorName", "notes", "dischargedAt", "dischargeDisposition", "medicalRecordId", "updatedAt"],
+  doctorVisitNotes: ["id", "admissionId", "doctorId", "doctorName", "date", "note", "updatedAt"],
+  patientNotifications: ["id", "patientId", "patientName", "channel", "message", "targetAt", "status", "createdAt", "updatedAt"],
+  satisfactionSurveys: ["id", "patientId", "patientName", "rating", "comments", "submittedAt"],
+  documents: ["id", "title", "category", "description", "filename", "originalName", "mimeType", "size", "uploadedAt", "uploader", "createdAt", "updatedAt"],
+  clinicSettings: ["id", "name", "address", "phone", "email", "operationalHours", "description", "createdAt", "updatedAt"],
+  auditLogs: ["id", "collection", "itemId", "action", "userId", "username", "role", "beforeSnapshot", "afterSnapshot", "reason", "createdAt"],
+}
+
+const detailTables: Partial<Record<CollectionName, string[]>> = {
+  doctors: ["doctor_schedules"],
+  appointments: ["appointment_services", "appointment_triage"],
+  medicalRecords: ["prescriptions", "medical_record_equipments", "vital_signs"],
+  labOrders: ["lab_order_tests"],
+  pharmacyRequests: ["pharmacy_request_items"],
+}
+
+function toMysqlDatetime(value?: unknown) {
+  if (!value) return value
+  if (value instanceof Date) return value.toISOString().slice(0, 19).replace("T", " ")
+  if (typeof value === "string") return value.slice(0, 19).replace("T", " ")
+  return value
+}
+
+function normalizeValue(value: unknown) {
+  if (value instanceof Date) return value.toISOString()
+  if (typeof value === "bigint") return Number(value)
+  return value
+}
+
+function normalizeRow(row: Row) {
+  const normalized: Row = {}
+  for (const [key, value] of Object.entries(row)) {
+    normalized[key] = normalizeValue(value)
+  }
+  return normalized
+}
+
+function pickColumns(collection: CollectionName, item: Row) {
+  const picked: Row = {}
+  for (const column of tableColumns[collection]) {
+    if (column === "beforeSnapshot") {
+      picked[column] = item.before === undefined ? null : JSON.stringify(item.before)
+      continue
+    }
+    if (column === "afterSnapshot") {
+      picked[column] = item.after === undefined ? null : JSON.stringify(item.after)
+      continue
+    }
+    if (item[column] === undefined) continue
+    const value = item[column]
+    picked[column] = column.endsWith("At") || column.endsWith("Date") || column === "date" || column === "paidAt" || column === "performedAt" || column === "validUntil"
+      ? toMysqlDatetime(value)
+      : value
+  }
+  return picked
+}
+
+async function insertRow(collection: CollectionName, item: Row) {
+  const table = tableMap[collection]
+  const data = pickColumns(collection, item)
+  await db.query(`INSERT INTO \`${table}\` SET ?`, [data])
+}
+
+async function insertDetails(collection: CollectionName, item: Row) {
+  if (collection === "doctors") {
+    for (const schedule of item.schedules ?? []) {
+      await db.query("INSERT INTO doctor_schedules (id, doctorId, day, startTime, endTime) VALUES (UUID(), ?, ?, ?, ?)", [
+        item.id,
+        schedule.day,
+        schedule.startTime,
+        schedule.endTime,
+      ])
+    }
   }
 
-  try {
-    await db.query(
-      "ALTER TABLE users MODIFY role enum('super-admin','admin','admin-ruangan','dokter','bidan','perawat','apoteker','analis-lab','resepsionis','kasir','manajemen','pasien') NOT NULL",
-    )
-  } catch (error) {
-    console.warn("[store] mysql role enum update skipped:", (error as Error)?.message ?? error)
-  }
-
-  try {
-    for (const user of REQUIRED_DEFAULT_USERS) {
+  if (collection === "appointments") {
+    const serviceIds = item.serviceIds?.length ? item.serviceIds : item.serviceId ? [item.serviceId] : []
+    for (const serviceId of serviceIds) {
+      await db.query("INSERT IGNORE INTO appointment_services (appointmentId, serviceId) VALUES (?, ?)", [item.id, serviceId])
+    }
+    if (item.triage) {
       await db.query(
-        `INSERT INTO users (id, username, name, email, role, password, createdAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE
-           name = VALUES(name),
-           email = VALUES(email),
-           role = VALUES(role),
-           password = VALUES(password)`,
+        `INSERT INTO appointment_triage (
+          appointmentId, bloodPressure, heartRate, temperature, weight, height,
+          respiratoryRate, complaints, notes, nurseName, recordedAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          user.id,
-          user.username,
-          user.name,
-          user.email,
-          user.role,
-          user.password,
-          user.createdAt.slice(0, 19).replace("T", " "),
+          item.id,
+          item.triage.vitalSigns?.bloodPressure ?? null,
+          item.triage.vitalSigns?.heartRate ?? null,
+          item.triage.vitalSigns?.temperature ?? null,
+          item.triage.vitalSigns?.weight ?? null,
+          item.triage.vitalSigns?.height ?? null,
+          item.triage.vitalSigns?.respiratoryRate ?? null,
+          item.triage.complaints ?? null,
+          item.triage.notes ?? null,
+          item.triage.nurseName ?? null,
+          toMysqlDatetime(item.triage.recordedAt),
         ],
       )
     }
-  } catch (error) {
-    console.warn("[store] mysql default user seed failed:", (error as Error)?.message ?? error)
   }
-}
 
-async function ensureSchema() {
-  try {
-    const sql = await fs.readFile(SCHEMA_FILE, "utf-8")
-    const statements = sql
-      .split("\n")
-      .filter((line) => !line.trim().startsWith("--"))
-      .join("\n")
-      .split(";")
-      .map((statement) => statement.trim())
-      .filter(Boolean)
-
-    for (const statement of statements) {
-      try {
-        await db.query(statement)
-      } catch {
-        // Keep startup tolerant for existing databases where tables,
-        // indexes, or constraints may already exist.
-      }
+  if (collection === "medicalRecords") {
+    for (const prescription of item.prescription ?? []) {
+      await db.query(
+        "INSERT INTO prescriptions (id, medicalRecordId, medicineId, medicineName, dosage, frequency, duration, quantity, notes) VALUES (UUID(), ?, ?, ?, ?, ?, ?, ?, ?)",
+        [item.id, prescription.medicineId, prescription.medicineName, prescription.dosage, prescription.frequency, prescription.duration, prescription.quantity, prescription.notes ?? null],
+      )
     }
-  } catch {
-    // ignore schema init failures (e.g., when database user lacks privileges)
+    for (const equipment of item.equipmentsUsed ?? []) {
+      await db.query(
+        "INSERT INTO medical_record_equipments (id, medicalRecordId, equipmentId, equipmentName, usageNotes) VALUES (UUID(), ?, ?, ?, ?)",
+        [item.id, equipment.equipmentId, equipment.equipmentName, equipment.usageNotes ?? null],
+      )
+    }
+    if (item.vitalSigns) {
+      await db.query(
+        "INSERT INTO vital_signs (medicalRecordId, bloodPressure, heartRate, temperature, weight, height, respiratoryRate) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [item.id, item.vitalSigns.bloodPressure ?? null, item.vitalSigns.heartRate ?? null, item.vitalSigns.temperature ?? null, item.vitalSigns.weight ?? null, item.vitalSigns.height ?? null, item.vitalSigns.respiratoryRate ?? null],
+      )
+    }
+  }
+
+  if (collection === "labOrders") {
+    for (const testName of item.tests ?? []) {
+      await db.query("INSERT INTO lab_order_tests (id, labOrderId, testName) VALUES (UUID(), ?, ?)", [item.id, testName])
+    }
+  }
+
+  if (collection === "pharmacyRequests") {
+    for (const prescription of item.items ?? item.prescription ?? []) {
+      await db.query(
+        "INSERT INTO pharmacy_request_items (id, pharmacyRequestId, medicineId, medicineName, dosage, frequency, duration, quantity, notes) VALUES (UUID(), ?, ?, ?, ?, ?, ?, ?, ?)",
+        [item.id, prescription.medicineId, prescription.medicineName, prescription.dosage, prescription.frequency, prescription.duration, prescription.quantity, prescription.notes ?? null],
+      )
+    }
   }
 }
 
-async function cacheToRedis<K extends CollectionName>(collection: K, data: DefaultData[K]) {
-  const redis = await getRedisClient()
-  if (!redis) return
-  try {
-    await redis.set(getRedisKey(collection), JSON.stringify(data))
-  } catch (error) {
-    console.warn(`[store] redis set failed for ${collection}:`, (error as Error)?.message ?? error)
+async function deleteDetails(collection: CollectionName, id?: string) {
+  const detailNames = detailTables[collection] ?? []
+  for (const table of detailNames) {
+    const fk =
+      table === "doctor_schedules" ? "doctorId" :
+      table === "appointment_services" ? "appointmentId" :
+      table === "appointment_triage" ? "appointmentId" :
+      table === "lab_order_tests" ? "labOrderId" :
+      table === "pharmacy_request_items" ? "pharmacyRequestId" :
+      "medicalRecordId"
+    await db.query(id ? `DELETE FROM \`${table}\` WHERE \`${fk}\` = ?` : `DELETE FROM \`${table}\``, id ? [id] : [])
   }
+}
+
+async function hydrateDetails(collection: CollectionName, rows: Row[]) {
+  if (rows.length === 0) return rows
+  const ids = rows.map((row) => row.id)
+
+  if (collection === "doctors") {
+    const [details] = await db.query("SELECT doctorId, day, startTime, endTime FROM doctor_schedules")
+    return rows.map((row) => ({ ...row, schedules: (details as Row[]).filter((item) => item.doctorId === row.id).map(({ doctorId, ...schedule }) => schedule) }))
+  }
+
+  if (collection === "appointments") {
+    const [details] = await db.query("SELECT appointmentId, serviceId FROM appointment_services")
+    const [triages] = await db.query("SELECT * FROM appointment_triage")
+    return rows.map((row) => {
+      const serviceIds = (details as Row[]).filter((item) => item.appointmentId === row.id).map((item) => item.serviceId)
+      const triage = (triages as Row[]).find((item) => item.appointmentId === row.id)
+      return {
+        ...row,
+        serviceIds: serviceIds.length ? serviceIds : row.serviceId ? [row.serviceId] : [],
+        serviceNames: row.serviceName ? [row.serviceName] : [],
+        triage: triage
+          ? {
+              vitalSigns: {
+                bloodPressure: triage.bloodPressure ?? undefined,
+                heartRate: triage.heartRate ?? undefined,
+                temperature: triage.temperature ?? undefined,
+                weight: triage.weight ?? undefined,
+                height: triage.height ?? undefined,
+                respiratoryRate: triage.respiratoryRate ?? undefined,
+              },
+              complaints: triage.complaints ?? undefined,
+              notes: triage.notes ?? undefined,
+              nurseName: triage.nurseName ?? undefined,
+              recordedAt: normalizeValue(triage.recordedAt),
+            }
+          : undefined,
+      }
+    })
+  }
+
+  if (collection === "medicalRecords") {
+    const [prescriptions] = await db.query("SELECT medicalRecordId, medicineId, medicineName, dosage, frequency, duration, quantity, notes FROM prescriptions")
+    const [equipments] = await db.query("SELECT medicalRecordId, equipmentId, equipmentName, usageNotes FROM medical_record_equipments")
+    const [vitals] = await db.query("SELECT * FROM vital_signs")
+    return rows.map((row) => ({
+      ...row,
+      prescription: (prescriptions as Row[]).filter((item) => item.medicalRecordId === row.id).map(({ medicalRecordId, ...item }) => normalizeRow(item)),
+      equipmentsUsed: (equipments as Row[]).filter((item) => item.medicalRecordId === row.id).map(({ medicalRecordId, ...item }) => normalizeRow(item)),
+      vitalSigns: normalizeRow((vitals as Row[]).find((item) => item.medicalRecordId === row.id) ?? {}),
+    }))
+  }
+
+  if (collection === "labOrders") {
+    const [tests] = await db.query("SELECT labOrderId, testName FROM lab_order_tests")
+    return rows.map((row) => ({ ...row, tests: (tests as Row[]).filter((item) => item.labOrderId === row.id).map((item) => item.testName) }))
+  }
+
+  if (collection === "pharmacyRequests") {
+    const [items] = await db.query("SELECT pharmacyRequestId, medicineId, medicineName, dosage, frequency, duration, quantity, notes FROM pharmacy_request_items")
+    return rows.map((row) => {
+      const prescriptions = (items as Row[]).filter((item) => item.pharmacyRequestId === row.id).map(({ pharmacyRequestId, ...item }) => normalizeRow(item))
+      return { ...row, items: prescriptions, prescription: prescriptions }
+    })
+  }
+
+  if (collection === "auditLogs") {
+    return rows.map((row) => {
+      const normalized = { ...row }
+      if (normalized.beforeSnapshot) normalized.before = JSON.parse(normalized.beforeSnapshot)
+      if (normalized.afterSnapshot) normalized.after = JSON.parse(normalized.afterSnapshot)
+      delete normalized.beforeSnapshot
+      delete normalized.afterSnapshot
+      return normalized
+    })
+  }
+
+  return rows
 }
 
 export async function initDataStore() {
-  // Skema database sekarang diatur sepenuhnya oleh skrip `test-database.js`.
-  // Menonaktifkan ini akan menghilangkan error 'Access Denied' saat startup.
-  // await ensureSchema()
-  await fs.mkdir(DATA_DIR, { recursive: true })
-
-  const collectionFileData: Record<CollectionName, DefaultData[CollectionName]> = {} as Record<
-    CollectionName,
-    DefaultData[CollectionName]
-  >
-
-  // Make sure each JSON file exists and read its contents early so the data used for
-  // DB seeding comes from the disk copy (which may already contain custom entries).
-  for (const collection of Object.keys(defaultData) as CollectionName[]) {
-    const filePath = getFilePath(collection)
-    try {
-      await fs.access(filePath)
-    } catch {
-      await fs.writeFile(filePath, JSON.stringify(defaultData[collection], null, 2), "utf-8")
-    }
-
-    try {
-      const raw = await fs.readFile(filePath, "utf-8")
-      collectionFileData[collection] = JSON.parse(raw) as DefaultData[CollectionName]
-    } catch (error) {
-      console.warn(`[store] failed to parse ${collection} file, falling back to defaults`, (error as Error)?.message ?? error)
-      collectionFileData[collection] = defaultData[collection]
-    }
-
-    if (collection === "users") {
-      const usersWithDefaults = withRequiredDefaultUsers(collectionFileData[collection] as User[])
-      if (usersWithDefaults.length !== (collectionFileData[collection] as User[]).length) {
-        collectionFileData[collection] = usersWithDefaults as DefaultData[CollectionName]
-        await fs.writeFile(filePath, JSON.stringify(usersWithDefaults, null, 2), "utf-8")
-      }
-    }
-  }
-
-  let mysqlAvailable = false
-  const mysqlCollectionData: Partial<Record<CollectionName, DefaultData[CollectionName]>> = {}
-
-  await ensureDefaultUsersInMysql()
-
-  try {
+  for (const user of REQUIRED_DEFAULT_USERS) {
     await db.query(
-      `CREATE TABLE IF NOT EXISTS collections (
-        name VARCHAR(100) PRIMARY KEY,
-        data JSON NOT NULL
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`
+      `INSERT INTO users (id, username, name, email, role, password, createdAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         name = VALUES(name),
+         email = VALUES(email),
+         role = VALUES(role),
+         password = VALUES(password)`,
+      [user.id, user.username, user.name, user.email, user.role, user.password, toMysqlDatetime(user.createdAt)],
     )
-    // ensure each collection exists in the database using the file-backed data
-    for (const collection of Object.keys(defaultData) as CollectionName[]) {
-      const [rows] = await db.query("SELECT name FROM collections WHERE name = ? LIMIT 1", [collection])
-      if ((rows as any[]).length === 0) {
-        await db.query("INSERT INTO collections (name, data) VALUES (?, ?)", [
-          collection,
-          JSON.stringify(collectionFileData[collection]),
-        ])
-      }
-
-      const [dataRows] = await db.query("SELECT data FROM collections WHERE name = ? LIMIT 1", [collection])
-      const row = (dataRows as any[])[0]
-      if (row?.data) {
-        const parsed = typeof row.data === "string" ? JSON.parse(row.data) : row.data
-        if (collection === "users") {
-          const usersWithDefaults = withRequiredDefaultUsers(parsed as User[])
-          mysqlCollectionData[collection] = usersWithDefaults as DefaultData[CollectionName]
-          if (usersWithDefaults.length !== (parsed as User[]).length) {
-            await db.query("UPDATE collections SET data = ? WHERE name = ?", [JSON.stringify(usersWithDefaults), collection])
-          }
-        } else {
-          mysqlCollectionData[collection] = parsed
-        }
-      }
-    }
-    mysqlAvailable = true
-  } catch {
-    // ignore collections init errors to keep startup clean when privileges are limited
   }
-  
-  // Cache the effective primary values. Prefer MySQL when available, otherwise
-  // fall back to the file-backed values used during local/offline operation.
+
   for (const collection of Object.keys(defaultData) as CollectionName[]) {
-    await cacheToRedis(collection, (mysqlAvailable ? mysqlCollectionData[collection] : undefined) ?? collectionFileData[collection])
+    if (collection === "users") continue
+    const [rows] = await db.query(`SELECT COUNT(*) as total FROM \`${tableMap[collection]}\``)
+    if (((rows as Row[])[0]?.total ?? 0) === 0 && defaultData[collection].length > 0) {
+      await writeCollection(collection, defaultData[collection])
+    }
   }
 }
 
 export async function readCollection<K extends CollectionName>(collection: K): Promise<DefaultData[K]> {
-  const filePath = getFilePath(collection)
-  const redis = await getRedisClient()
-
-  // Try MySQL as primary storage
-  try {
-    const [rows] = await db.query("SELECT data FROM collections WHERE name = ? LIMIT 1", [collection])
-    const row = (rows as any[])[0]
-    if (row && row.data) {
-      const parsed = typeof row.data === "string" ? JSON.parse(row.data) : row.data
-      await cacheToRedis(collection, parsed)
-      return parsed as DefaultData[K]
-    }
-  } catch (error) {
-    console.warn(`[store] mysql read failed for ${collection}:`, (error as Error)?.message ?? error)
-  }
-
-  // Try Redis cache after MySQL so stale cache cannot mask primary data.
-  if (redis) {
-    try {
-      const cached = await redis.get(getRedisKey(collection))
-      if (cached) {
-        return JSON.parse(cached) as DefaultData[K]
-      }
-    } catch (error) {
-      console.warn(`[store] redis read failed for ${collection}:`, (error as Error)?.message ?? error)
-    }
-  }
-
-  // Fallback to JSON files
-  try {
-    const raw = await fs.readFile(filePath, "utf-8")
-    const parsed = JSON.parse(raw) as DefaultData[K]
-    await cacheToRedis(collection, parsed)
-    return parsed
-  } catch (error) {
-    console.warn(`[store] json read failed for ${collection}:`, (error as Error)?.message ?? error)
-    return defaultData[collection]
-  }
+  const [rows] = await db.query(`SELECT * FROM \`${tableMap[collection]}\``)
+  const normalized = (rows as Row[]).map(normalizeRow)
+  const hydrated = await hydrateDetails(collection, normalized)
+  return hydrated as DefaultData[K]
 }
 
 export async function writeCollection<K extends CollectionName>(collection: K, data: DefaultData[K]): Promise<void> {
-  // Write to MySQL first (primary storage)
+  const table = tableMap[collection]
+  await db.query("SET FOREIGN_KEY_CHECKS = 0")
   try {
-    await db.query(
-      "INSERT INTO collections (name, data) VALUES (?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)",
-      [collection, JSON.stringify(data)]
-    )
-  } catch (error) {
-    console.warn(`[store] mysql write failed for ${collection}:`, (error as Error)?.message ?? error)
+    await deleteDetails(collection)
+    await db.query(`DELETE FROM \`${table}\``)
+    for (const item of data as Row[]) {
+      await insertRow(collection, item)
+      await insertDetails(collection, item)
+    }
+  } finally {
+    await db.query("SET FOREIGN_KEY_CHECKS = 1")
   }
-
-  // Also backup to JSON files for fallback
-  const filePath = getFilePath(collection)
-  try {
-    await fs.writeFile(filePath, JSON.stringify(data, null, 2), "utf-8")
-  } catch (error) {
-    console.warn(`[store] json write failed for ${collection}:`, (error as Error)?.message ?? error)
-  }
-
-  // Update Redis cache
-  await cacheToRedis(collection, data)
 }

@@ -105,6 +105,7 @@ export interface Appointment {
 export type ClinicalDecision =
   | "outpatient-discharge"
   | "prescription"
+  | "lab-required"
   | "referral"
   | "observation"
   | "inpatient-required"
@@ -125,13 +126,33 @@ export interface MedicalRecord {
   clinicalDecision?: ClinicalDecision
   referralDestination?: string
   observationNotes?: string
+  status?: "draft" | "completed" | "locked"
+  lockedAt?: string
+  lockedBy?: string
   notes?: string
   createdAt: string
+  updatedAt?: string
+}
+
+export interface LabOrder {
+  id: string
+  patientId: string
+  patientName: string
+  medicalRecordId: string
+  doctorId: string
+  doctorName: string
+  tests: string[]
+  priority: "routine" | "urgent"
+  status: "requested" | "sample_taken" | "processing" | "completed" | "reviewed" | "cancelled"
+  notes?: string
+  requestedAt: string
+  updatedAt: string
 }
 
 export interface LabResult {
   id: string
   patientId: string
+  labOrderId?: string
   testName: string
   resultValue: string
   unit?: string
@@ -144,6 +165,10 @@ export type PaymentMethod =
   | "tunai"
   | "transfer-himbara"
   | "qris"
+  | "asuransi-swasta"
+  | "asuransi-bumn"
+  | "asuransi-syariah"
+  | "bpjs"
 
 export interface PaymentRecord {
   id: string
@@ -154,6 +179,27 @@ export interface PaymentRecord {
   notes?: string
   createdAt: string
   paidAt: string
+}
+
+export interface BillingRecord {
+  id: string
+  medicalRecordId: string
+  patientId: string
+  patientName: string
+  serviceCost: number
+  medicineCost: number
+  labCost: number
+  inpatientCost: number
+  equipmentCost: number
+  adminCost: number
+  discount: number
+  insuranceCoverage: number
+  total: number
+  paidAmount: number
+  status: "draft" | "calculated" | "waiting_payment" | "partially_paid" | "paid" | "claimed_to_insurance" | "cancelled"
+  notes?: string
+  createdAt: string
+  updatedAt: string
 }
 
 export type DocumentCategory =
@@ -356,6 +402,20 @@ export interface SatisfactionSurvey {
   rating: number
   comments?: string
   submittedAt: string
+}
+
+export interface AuditLog {
+  id: string
+  collection: string
+  itemId: string
+  action: "create" | "update" | "delete" | "lock" | "status-change"
+  userId?: string
+  username?: string
+  role?: UserRole
+  before?: unknown
+  after?: unknown
+  reason?: string
+  createdAt: string
 }
 
 export interface PasswordResetRequest {

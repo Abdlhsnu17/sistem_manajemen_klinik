@@ -2,7 +2,9 @@ import type { User } from "../../backend/src/types"
 
 export type {
   Appointment,
+  AuditLog,
   Bed,
+  BillingRecord,
   ClinicalDecision,
   ClinicSetting,
   Doctor,
@@ -14,6 +16,7 @@ export type {
   InpatientAdmission,
   InsuranceBridgeMember,
   InsuranceProfile,
+  LabOrder,
   LabResult,
   MedicalEquipment,
   MedicalRecord,

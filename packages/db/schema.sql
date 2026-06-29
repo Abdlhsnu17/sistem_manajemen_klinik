@@ -12,11 +12,13 @@ DROP TABLE IF EXISTS `vital_signs`;
 DROP TABLE IF EXISTS `prescriptions`;
 DROP TABLE IF EXISTS `pharmacy_requests`;
 DROP TABLE IF EXISTS `payment_records`;
+DROP TABLE IF EXISTS `billing_records`;
 DROP TABLE IF EXISTS `patient_notifications`;
 DROP TABLE IF EXISTS `satisfaction_surveys`;
 DROP TABLE IF EXISTS `medical_record_equipments`;
-DROP TABLE IF EXISTS `medical_records`;
 DROP TABLE IF EXISTS `lab_results`;
+DROP TABLE IF EXISTS `lab_orders`;
+DROP TABLE IF EXISTS `medical_records`;
 DROP TABLE IF EXISTS `appointment_services`;
 DROP TABLE IF EXISTS `appointments`;
 DROP TABLE IF EXISTS `doctor_visit_notes`;
@@ -31,9 +33,11 @@ DROP TABLE IF EXISTS `medicines`;
 DROP TABLE IF EXISTS `services`;
 DROP TABLE IF EXISTS `communications`;
 DROP TABLE IF EXISTS `password_reset_requests`;
+DROP TABLE IF EXISTS `patients`;
 DROP TABLE IF EXISTS `users`;
 DROP TABLE IF EXISTS `documents`;
 DROP TABLE IF EXISTS `clinic_settings`;
+DROP TABLE IF EXISTS `audit_logs`;
 DROP TABLE IF EXISTS `collections`;
 
 SET FOREIGN_KEY_CHECKS = 1;
@@ -50,15 +54,12 @@ CREATE TABLE `appointments` (
   `patientName` varchar(128) NOT NULL,
   `doctorId` varchar(64) NOT NULL,
   `doctorName` varchar(128) NOT NULL,
-  `serviceId` varchar(64) NOT NULL,
-  `serviceName` varchar(128) NOT NULL,
-  `serviceIds` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`serviceIds`)),
-  `serviceNames` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`serviceNames`)),
   `date` date NOT NULL,
   `time` time NOT NULL,
   `status` enum('Menunggu','Dipanggil','Diperiksa','Selesai','Batal') NOT NULL,
   `queueNumber` int(11) NOT NULL,
   `notes` text DEFAULT NULL,
+  `triage` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`triage`)),
   `createdAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -94,6 +95,26 @@ CREATE TABLE `beds` (
 -- --------------------------------------------------------
 
 --
+-- Struktur dari tabel `billing_records`
+--
+
+CREATE TABLE `billing_records` (
+  `id` varchar(64) NOT NULL,
+  `patientId` varchar(64) NOT NULL,
+  `appointmentId` varchar(64) DEFAULT NULL,
+  `medicalRecordId` varchar(64) DEFAULT NULL,
+  `items` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`items`)),
+  `totalAmount` decimal(14,2) NOT NULL,
+  `paidAmount` decimal(14,2) NOT NULL DEFAULT 0.00,
+  `status` enum('unpaid','partially_paid','paid','void') NOT NULL DEFAULT 'unpaid',
+  `notes` text DEFAULT NULL,
+  `createdAt` datetime NOT NULL DEFAULT current_timestamp(),
+  `updatedAt` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Struktur dari tabel `clinic_settings`
 --
 
@@ -118,6 +139,26 @@ CREATE TABLE `clinic_settings` (
 CREATE TABLE `collections` (
   `name` varchar(100) NOT NULL,
   `data` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`data`))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Struktur dari tabel `audit_logs`
+--
+
+CREATE TABLE `audit_logs` (
+  `id` varchar(64) NOT NULL,
+  `collection` varchar(100) NOT NULL,
+  `itemId` varchar(64) NOT NULL,
+  `action` enum('create','update','delete','lock','status-change') NOT NULL,
+  `userId` varchar(64) DEFAULT NULL,
+  `username` varchar(64) DEFAULT NULL,
+  `role` varchar(64) DEFAULT NULL,
+  `beforeSnapshot` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`beforeSnapshot`)),
+  `afterSnapshot` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`afterSnapshot`)),
+  `reason` text DEFAULT NULL,
+  `createdAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
@@ -260,12 +301,34 @@ CREATE TABLE `insurance_profiles` (
 -- --------------------------------------------------------
 
 --
+-- Struktur dari tabel `lab_orders`
+--
+
+CREATE TABLE `lab_orders` (
+  `id` varchar(64) NOT NULL,
+  `patientId` varchar(64) NOT NULL,
+  `patientName` varchar(128) NOT NULL,
+  `medicalRecordId` varchar(64) NOT NULL,
+  `doctorId` varchar(64) NOT NULL,
+  `doctorName` varchar(128) NOT NULL,
+  `tests` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`tests`)),
+  `priority` enum('routine','urgent') NOT NULL DEFAULT 'routine',
+  `status` enum('requested','sample_taken','processing','completed','reviewed','cancelled') NOT NULL DEFAULT 'requested',
+  `notes` text DEFAULT NULL,
+  `requestedAt` datetime NOT NULL DEFAULT current_timestamp(),
+  `updatedAt` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Struktur dari tabel `lab_results`
 --
 
 CREATE TABLE `lab_results` (
   `id` varchar(64) NOT NULL,
   `patientId` varchar(64) NOT NULL,
+  `labOrderId` varchar(64) DEFAULT NULL,
   `testName` varchar(128) NOT NULL,
   `resultValue` varchar(128) NOT NULL,
   `unit` varchar(32) DEFAULT NULL,
@@ -569,8 +632,7 @@ ALTER TABLE `appointments`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `uq_appointments_queue_per_day` (`date`,`queueNumber`),
   ADD KEY `fk_appointments_patient` (`patientId`),
-  ADD KEY `fk_appointments_doctor` (`doctorId`),
-  ADD KEY `fk_appointments_service` (`serviceId`);
+  ADD KEY `fk_appointments_doctor` (`doctorId`);
 
 --
 -- Indeks untuk tabel `appointment_services`
@@ -587,6 +649,15 @@ ALTER TABLE `beds`
   ADD UNIQUE KEY `code` (`code`),
   ADD KEY `fk_beds_patient` (`currentPatientId`),
   ADD KEY `idx_beds_ward` (`ward`);
+
+--
+-- Indeks untuk tabel `billing_records`
+--
+ALTER TABLE `billing_records`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `fk_billing_patient` (`patientId`),
+  ADD KEY `fk_billing_appointment` (`appointmentId`),
+  ADD KEY `fk_billing_medical_record` (`medicalRecordId`);
 
 --
 -- Indeks untuk tabel `clinic_settings`
@@ -788,8 +859,7 @@ ALTER TABLE `vital_signs`
 --
 ALTER TABLE `appointments`
   ADD CONSTRAINT `fk_appointments_doctor` FOREIGN KEY (`doctorId`) REFERENCES `doctors` (`id`),
-  ADD CONSTRAINT `fk_appointments_patient` FOREIGN KEY (`patientId`) REFERENCES `patients` (`id`),
-  ADD CONSTRAINT `fk_appointments_service` FOREIGN KEY (`serviceId`) REFERENCES `services` (`id`);
+  ADD CONSTRAINT `fk_appointments_patient` FOREIGN KEY (`patientId`) REFERENCES `patients` (`id`);
 
 --
 -- Ketidakleluasaan untuk tabel `appointment_services`
@@ -803,6 +873,14 @@ ALTER TABLE `appointment_services`
 --
 ALTER TABLE `beds`
   ADD CONSTRAINT `fk_beds_patient` FOREIGN KEY (`currentPatientId`) REFERENCES `patients` (`id`) ON DELETE SET NULL;
+
+--
+-- Ketidakleluasaan untuk tabel `billing_records`
+--
+ALTER TABLE `billing_records`
+  ADD CONSTRAINT `fk_billing_patient` FOREIGN KEY (`patientId`) REFERENCES `patients` (`id`),
+  ADD CONSTRAINT `fk_billing_appointment` FOREIGN KEY (`appointmentId`) REFERENCES `appointments` (`id`) ON DELETE SET NULL,
+  ADD CONSTRAINT `fk_billing_medical_record` FOREIGN KEY (`medicalRecordId`) REFERENCES `medical_records` (`id`) ON DELETE SET NULL;
 
 --
 -- Ketidakleluasaan untuk tabel `communications`

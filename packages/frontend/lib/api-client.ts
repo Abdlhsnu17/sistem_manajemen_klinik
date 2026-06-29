@@ -4,7 +4,9 @@ import { getAuthToken, logout } from "./auth-utils"
 import { getApiPayloadMessage, getApiRequestId, logClientError } from "./client-error"
 import type {
     Appointment,
+    AuditLog,
     Bed,
+    BillingRecord,
     ClinicSetting,
     Doctor,
     DoctorVisitNote,
@@ -13,6 +15,7 @@ import type {
     InpatientAdmission,
     InsuranceBridgeMember,
     InsuranceProfile,
+    LabOrder,
     LabResult,
     MedicalEquipment,
     MedicalRecord,
@@ -260,6 +263,17 @@ class ApiClient {
   }
 
   // Lab Results
+  async getLabOrders(): Promise<LabOrder[]> {
+    return this.request("/lab-orders")
+  }
+
+  async updateLabOrder(id: string, order: Partial<LabOrder>): Promise<LabOrder> {
+    return this.request(`/lab-orders/${id}`, {
+      method: "PUT",
+      body: order,
+    })
+  }
+
   async getLabResults(): Promise<LabResult[]> {
     return this.request("/lab-results")
   }
@@ -405,6 +419,10 @@ class ApiClient {
     return this.request("/payments")
   }
 
+  async getBillingRecords(): Promise<BillingRecord[]> {
+    return this.request("/billing-records")
+  }
+
   async getPayment(id: string): Promise<PaymentRecord> {
     return this.request(`/payments/${id}`)
   }
@@ -441,6 +459,10 @@ class ApiClient {
 
   async deletePharmacyRequest(id: string): Promise<void> {
     return this.request(`/pharmacy-requests/${id}`, { method: "DELETE" })
+  }
+
+  async getAuditLogs(): Promise<AuditLog[]> {
+    return this.request("/audit-logs")
   }
 
   // Reporting

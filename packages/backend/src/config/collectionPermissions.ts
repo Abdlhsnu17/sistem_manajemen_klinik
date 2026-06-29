@@ -44,11 +44,19 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
     read: ["admin", "admin-ruangan", "perawat", "dokter", "manajemen"],
     write: ["admin", "admin-ruangan"],
   },
+  labOrders: {
+    read: ["admin", "admin-ruangan", "analis-lab", "dokter", "bidan", "perawat", "manajemen"],
+    write: ["admin", "admin-ruangan", "dokter", "bidan", "analis-lab"],
+  },
   labResults: {
     read: ["admin", "admin-ruangan", "analis-lab", "dokter", "bidan", "perawat", "manajemen"],
     write: ["admin", "admin-ruangan", "analis-lab"],
   },
   payments: { read: ["admin", "admin-ruangan", "resepsionis", "kasir", "manajemen"], write: ["admin", "admin-ruangan", "resepsionis", "kasir"] },
+  billingRecords: {
+    read: ["admin", "admin-ruangan", "resepsionis", "kasir", "manajemen", "dokter"],
+    write: ["admin", "admin-ruangan", "resepsionis", "kasir"],
+  },
   passwordResetRequests: { read: ["admin"], write: ["admin"] },
   pharmacyRequests: { read: ["admin", "admin-ruangan", "apoteker", "dokter", "bidan", "perawat", "kasir", "manajemen"], write: ["admin", "admin-ruangan", "apoteker"] },
   insuranceProfiles: { read: ["admin", "admin-ruangan", "resepsionis", "dokter", "bidan", "kasir"], write: ["admin", "admin-ruangan", "resepsionis"] },
@@ -62,4 +70,5 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
   patientNotifications: { read: ["admin", "admin-ruangan", "resepsionis"], write: ["admin", "admin-ruangan", "resepsionis"] },
   satisfactionSurveys: { read: ["admin", "admin-ruangan", "resepsionis", "pasien", "manajemen"], write: ["admin", "admin-ruangan", "resepsionis", "pasien"] },
   clinicSettings: { read: [...CLINICAL_READERS, "pasien"], write: ["admin"] },
+  auditLogs: { read: ["admin", "super-admin", "manajemen"], write: ["admin", "super-admin"] },
 }

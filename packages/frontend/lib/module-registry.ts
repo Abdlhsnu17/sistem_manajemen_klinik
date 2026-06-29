@@ -11,7 +11,6 @@ import {
     LayoutDashboard,
     MessageCircle,
     Package,
-    Pill,
     Settings,
     ShieldCheck,
     Stethoscope,

@@ -34,8 +34,10 @@ const READABLE_COLLECTION_ROLES: Record<string, UserRole[]> = {
   "medical-records": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "analis-lab", "apoteker", "kasir", "manajemen"],
   medicines: ["admin", "admin-ruangan", "apoteker", "dokter", "bidan", "perawat", "kasir", "manajemen"],
   "medical-equipments": ["admin", "admin-ruangan", "perawat", "dokter", "manajemen"],
+  "lab-orders": ["admin", "admin-ruangan", "analis-lab", "dokter", "bidan", "perawat", "manajemen"],
   "lab-results": ["admin", "admin-ruangan", "analis-lab", "dokter", "bidan", "perawat", "manajemen"],
   payments: ["admin", "admin-ruangan", "resepsionis", "kasir", "manajemen"],
+  "billing-records": ["admin", "admin-ruangan", "resepsionis", "kasir", "manajemen", "dokter"],
   "payment-summaries": ["admin", "admin-ruangan", "resepsionis", "kasir", "manajemen"],
   documents: ["admin", "admin-ruangan", "resepsionis", "manajemen"],
   "pharmacy-requests": ["admin", "admin-ruangan", "apoteker", "dokter", "bidan", "perawat", "kasir", "manajemen"],
@@ -46,6 +48,7 @@ const READABLE_COLLECTION_ROLES: Record<string, UserRole[]> = {
   "doctor-visit-notes": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "manajemen"],
   "patient-notifications": ["admin", "admin-ruangan", "resepsionis"],
   "satisfaction-surveys": ["admin", "admin-ruangan", "resepsionis", "pasien", "manajemen"],
+  "audit-logs": ["admin", "super-admin", "manajemen"],
 };
 
 function canRoleUseModule(role: UserRole, href: string) {

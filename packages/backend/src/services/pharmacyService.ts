@@ -2,6 +2,8 @@ import type { MedicalRecord, PharmacyRequest } from "../types";
 import { now } from "../utils";
 import { CollectionService } from "./collectionService";
 
+const DISPENSED_STATUSES: PharmacyRequest["status"][] = ["dispensed", "fulfilled"]
+
 export class PharmacyService {
   static async list() {
     return CollectionService.list("pharmacyRequests")
@@ -62,6 +64,13 @@ export class PharmacyService {
   }
 
   static async updateStatus(id: string, status: PharmacyRequest["status"], notes?: string) {
+    const existing = await CollectionService.findById("pharmacyRequests", id)
+    if (!existing) return null
+
+    if (DISPENSED_STATUSES.includes(status) && !DISPENSED_STATUSES.includes(existing.status)) {
+      await this.dispenseStock(existing)
+    }
+
     const payload: Partial<PharmacyRequest> = {
       status,
       updatedAt: now(),
@@ -69,5 +78,28 @@ export class PharmacyService {
     if (status === "verified" || status === "processing") payload.verificationNotes = notes
     if (status === "dispensed" || status === "fulfilled") payload.dispensingNotes = notes
     return CollectionService.updateItem("pharmacyRequests", id, payload)
+  }
+
+  private static async dispenseStock(request: PharmacyRequest) {
+    const items = request.items ?? request.prescription ?? []
+    for (const item of items) {
+      const medicine = await CollectionService.findById("medicines", item.medicineId)
+      if (!medicine) {
+        throw new Error(`Obat ${item.medicineName} tidak ditemukan.`)
+      }
+      if (medicine.stock < item.quantity) {
+        throw new Error(`Stok ${medicine.name} tidak cukup. Tersedia ${medicine.stock}, diminta ${item.quantity}.`)
+      }
+    }
+
+    for (const item of items) {
+      const medicine = await CollectionService.findById("medicines", item.medicineId)
+      if (!medicine) continue
+      const nextStock = medicine.stock - item.quantity
+      await CollectionService.updateItem("medicines", medicine.id, {
+        stock: nextStock,
+        status: nextStock <= 0 ? "Habis" : nextStock <= medicine.minStock ? "Stok Rendah" : "Tersedia",
+      })
+    }
   }
 }

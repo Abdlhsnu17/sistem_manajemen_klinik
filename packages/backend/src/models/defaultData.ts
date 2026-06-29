@@ -1,6 +1,8 @@
 import type {
   Appointment,
+  AuditLog,
   Bed,
+  BillingRecord,
   ClinicSetting,
   Doctor,
   DoctorVisitNote,
@@ -8,6 +10,7 @@ import type {
   InpatientAdmission,
   InsuranceBridgeMember,
   InsuranceProfile,
+  LabOrder,
   LabResult,
   MedicalEquipment,
   MedicalRecord,
@@ -49,8 +52,10 @@ const defaultAppointments: Appointment[] = []
 const defaultMedicalRecords: MedicalRecord[] = []
 const defaultMedicines: Medicine[] = []
 const defaultMedicalEquipments: MedicalEquipment[] = []
+const defaultLabOrders: LabOrder[] = []
 const defaultLabResults: LabResult[] = []
 const defaultPayments: PaymentRecord[] = []
+const defaultBillingRecords: BillingRecord[] = []
 const defaultPharmacyRequests: PharmacyRequest[] = []
 const defaultInsuranceProfiles: InsuranceProfile[] = []
 const defaultInsuranceBridgeMembers: InsuranceBridgeMember[] = []
@@ -61,6 +66,7 @@ const defaultPatientNotifications: PatientNotification[] = []
 const defaultSatisfactionSurveys: SatisfactionSurvey[] = []
 const defaultDocuments: DocumentUpload[] = []
 const defaultClinicSettings: ClinicSetting[] = []
+const defaultAuditLogs: AuditLog[] = []
 
 export const defaultData = {
   users: defaultUsers,
@@ -71,8 +77,10 @@ export const defaultData = {
   medicalRecords: defaultMedicalRecords,
   medicines: defaultMedicines,
   medicalEquipments: defaultMedicalEquipments,
+  labOrders: defaultLabOrders,
   labResults: defaultLabResults,
   payments: defaultPayments,
+  billingRecords: defaultBillingRecords,
   passwordResetRequests: [],
   pharmacyRequests: defaultPharmacyRequests,
   insuranceProfiles: defaultInsuranceProfiles,
@@ -84,6 +92,7 @@ export const defaultData = {
   satisfactionSurveys: defaultSatisfactionSurveys,
   documents: defaultDocuments,
   clinicSettings: defaultClinicSettings,
+  auditLogs: defaultAuditLogs,
 }
 
 export type DefaultData = typeof defaultData

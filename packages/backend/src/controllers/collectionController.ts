@@ -2,9 +2,12 @@ import bcrypt from "bcryptjs";
 import type { NextFunction, Request, Response } from "express";
 import type { CollectionName } from "../models/defaultData";
 import { AuthService } from "../services/authService";
+import { AuditService } from "../services/auditService";
+import { BillingService } from "../services/billingService";
 import { CollectionService } from "../services/collectionService";
+import { LabOrderService } from "../services/labOrderService";
 import { PharmacyService } from "../services/pharmacyService";
-import type { MedicalRecord } from "../types";
+import type { MedicalRecord, PaymentRecord, PharmacyRequest } from "../types";
 import { sanitizeUser } from "../utils";
 
 export class CollectionController {
@@ -38,10 +41,25 @@ export class CollectionController {
         return res.status(201).json(sanitizeUser(user))
       }
 
-      const item = await CollectionService.createItem(collection, req.body)
+      const createPayload = collection === "medicalRecords"
+        ? { status: "completed", ...req.body }
+        : req.body
+      const item = await CollectionService.createItem(collection, createPayload)
       if (collection === "medicalRecords") {
         await PharmacyService.createFromMedicalRecord(item as MedicalRecord)
+        await LabOrderService.syncFromMedicalRecord(item as MedicalRecord)
+        await BillingService.syncFromMedicalRecord(item as MedicalRecord)
       }
+      if (collection === "payments") {
+        await BillingService.syncByRecordId((item as PaymentRecord).medicalRecordId)
+      }
+      await AuditService.record({
+        collection,
+        itemId: (item as { id: string }).id,
+        action: "create",
+        user: req.user,
+        after: item,
+      })
       return res.status(201).json(item)
     } catch (error) {
       if (error instanceof Error && error.message.includes("terdaftar")) {
@@ -66,12 +84,51 @@ export class CollectionController {
         return res.json(sanitizeUser(updated))
       }
 
-      const updated = await CollectionService.updateItem(collection, req.params.id, req.body)
+      const before = await CollectionService.findById(collection, req.params.id)
+      if (!before) return res.status(404).json({ message: "Item tidak ditemukan" })
+
+      if (collection === "medicalRecords" && (before as MedicalRecord).status === "locked") {
+        return res.status(409).json({ message: "Rekam medis sudah dikunci dan tidak dapat diubah." })
+      }
+
+      let updatePayload = req.body
+      if (collection === "medicalRecords" && req.body.status === "locked") {
+        updatePayload = {
+          ...req.body,
+          lockedAt: new Date().toISOString(),
+          lockedBy: req.user?.id,
+        }
+      }
+
+      let updated =
+        collection === "pharmacyRequests" && typeof req.body.status === "string"
+          ? ((await PharmacyService.updateStatus(
+              req.params.id,
+              req.body.status as PharmacyRequest["status"],
+              req.body.verificationNotes ?? req.body.dispensingNotes,
+            )) as Awaited<ReturnType<typeof CollectionService.updateItem<K>>>)
+          : await CollectionService.updateItem(collection, req.params.id, updatePayload)
       if (!updated) return res.status(404).json({ message: "Item tidak ditemukan" })
 
       if (collection === "medicalRecords") {
         await PharmacyService.syncFromMedicalRecord(updated as MedicalRecord)
+        await LabOrderService.syncFromMedicalRecord(updated as MedicalRecord)
+        await BillingService.syncFromMedicalRecord(updated as MedicalRecord)
       }
+
+      if (collection === "payments") {
+        await BillingService.syncByRecordId((updated as PaymentRecord).medicalRecordId)
+      }
+
+      await AuditService.record({
+        collection,
+        itemId: req.params.id,
+        action: collection === "medicalRecords" && req.body.status === "locked" ? "lock" : "update",
+        user: req.user,
+        before,
+        after: updated,
+        reason: req.body.auditReason,
+      })
 
       return res.json(updated)
     } catch (error) {
@@ -86,8 +143,24 @@ export class CollectionController {
       return res.status(204).end()
     }
 
+    const before = await CollectionService.findById(collection, req.params.id)
+    if (!before) return res.status(404).json({ message: "Item tidak ditemukan" })
+    if (collection === "medicalRecords" && (before as MedicalRecord).status === "locked") {
+      return res.status(409).json({ message: "Rekam medis sudah dikunci dan tidak dapat dihapus." })
+    }
+
     const deleted = await CollectionService.deleteItem(collection, req.params.id)
     if (!deleted) return res.status(404).json({ message: "Item tidak ditemukan" })
+    if (collection === "payments") {
+      await BillingService.syncByRecordId((before as PaymentRecord).medicalRecordId)
+    }
+    await AuditService.record({
+      collection,
+      itemId: req.params.id,
+      action: "delete",
+      user: req.user,
+      before,
+    })
     return res.status(204).end()
   }
 }

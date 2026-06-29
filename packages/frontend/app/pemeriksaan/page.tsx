@@ -22,14 +22,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
@@ -61,7 +53,6 @@ import {
 } from "@/lib/clinic-utils";
 import {
     Activity,
-    Eye,
     FileText,
     Heart,
     Hospital,
@@ -80,6 +71,7 @@ import { useCallback, useEffect, useState } from "react";
 
 const clinicalDecisionLabels: Record<ClinicalDecision, string> = {
   "prescription": "Pulang + Resep",
+  "lab-required": "Perlu Laboratorium",
   "referral": "Rujukan",
   "observation": "Observasi",
   "inpatient-required": "Perlu Rawat Inap",
@@ -701,6 +693,7 @@ export default function RekamMedisPage() {
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="prescription">Pulang + Resep</SelectItem>
+                            <SelectItem value="lab-required">Perlu Laboratorium</SelectItem>
                             <SelectItem value="referral">Rujukan</SelectItem>
                             <SelectItem value="observation">Observasi</SelectItem>
                             <SelectItem value="inpatient-required">Perlu Rawat Inap</SelectItem>
@@ -736,6 +729,11 @@ export default function RekamMedisPage() {
                       {clinicalDecision === "inpatient-required" && (
                         <p className="text-xs text-muted-foreground">
                           Pasien akan otomatis masuk ke daftar tunggu Rawat Inap setelah hasil pemeriksaan disimpan.
+                        </p>
+                      )}
+                      {clinicalDecision === "lab-required" && (
+                        <p className="text-xs text-muted-foreground">
+                          Order laboratorium akan dibuat otomatis agar analis lab dapat memproses pemeriksaan penunjang.
                         </p>
                       )}
                     </div>
@@ -1419,6 +1417,28 @@ export default function RekamMedisPage() {
                         </div>
                       </div>
                     )}
+                    <DialogFooter className="gap-2 sm:gap-0">
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setIsViewDialogOpen(false)
+                          handleEdit(viewingRecord)
+                        }}
+                      >
+                        <Pencil className="mr-2 h-4 w-4" />
+                        Edit
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        onClick={() => {
+                          setIsViewDialogOpen(false)
+                          openDeleteDialog(viewingRecord)
+                        }}
+                      >
+                        <Trash className="mr-2 h-4 w-4" />
+                        Hapus
+                      </Button>
+                    </DialogFooter>
                   </>
                 )
               })()}
