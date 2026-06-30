@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import db from '../config/mysqlClient';
 import { writeCollection } from '../models/store';
 import type { Medicine, NewMedicinePayload } from '../types/medicine.types';
@@ -33,7 +33,7 @@ const create = async (payload: NewMedicinePayload): Promise<Medicine> => {
   ].includes(category);
 
   const newMedicine = {
-    id: uuidv4(),
+    id: randomUUID(),
     code: `OBT-${Date.now()}`, // Kode unik sederhana
     name: name,
     brandName: name, // Default nama dagang = nama generik

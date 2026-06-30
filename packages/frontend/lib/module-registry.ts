@@ -250,7 +250,11 @@ export function getAllowedModuleSections(role?: UserRole | null, allowedHrefs?: 
     .map((section) => ({
       ...section,
       items: allowedHrefs
-        ? section.items.filter((item) => allowedHrefs.has(item.href))
+        ? section.items.filter(
+            (item) =>
+              allowedHrefs.has(item.href) &&
+              (role === "super-admin" || item.roles.includes(role))
+          )
         : role === "super-admin"
         ? section.items
         : section.items.filter((item) => item.roles.includes(role)),

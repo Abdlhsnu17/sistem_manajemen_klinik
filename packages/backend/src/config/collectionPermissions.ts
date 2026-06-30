@@ -28,7 +28,7 @@ const CLINICAL_READERS: Role[] = [
 export const collectionPermissions: Record<CollectionName, CollectionPermission> = {
   users: { read: ["admin", "super-admin"], write: ["admin", "super-admin"] },
   documents: { read: ["admin", "admin-ruangan", "resepsionis", "manajemen"], write: ["admin", "admin-ruangan"] },
-  patients: { read: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "resepsionis", "kasir", "manajemen"], write: ["admin", "admin-ruangan", "resepsionis", "dokter", "bidan", "perawat"] },
+  patients: { read: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "analis-lab", "resepsionis", "kasir", "manajemen"], write: ["admin", "admin-ruangan", "resepsionis", "dokter", "bidan", "perawat"] },
   doctors: { read: [...CLINICAL_READERS, "pasien"], write: ["admin"] },
   services: { read: [...CLINICAL_READERS, "pasien"], write: ["admin"] },
   appointments: {
@@ -41,7 +41,7 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
   },
   medicines: { read: ["admin", "admin-ruangan", "apoteker", "dokter", "bidan", "perawat", "kasir", "manajemen"], write: ["admin", "admin-ruangan", "apoteker"] },
   medicalEquipments: {
-    read: ["admin", "admin-ruangan", "perawat", "dokter", "manajemen"],
+    read: ["admin", "admin-ruangan", "perawat", "dokter", "bidan", "manajemen"],
     write: ["admin", "admin-ruangan"],
   },
   labOrders: {
@@ -52,9 +52,9 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
     read: ["admin", "admin-ruangan", "analis-lab", "dokter", "bidan", "perawat", "manajemen"],
     write: ["admin", "admin-ruangan", "analis-lab"],
   },
-  payments: { read: ["admin", "admin-ruangan", "resepsionis", "kasir", "manajemen"], write: ["admin", "admin-ruangan", "resepsionis", "kasir"] },
+  payments: { read: CLINICAL_READERS, write: ["admin", "admin-ruangan", "resepsionis", "kasir"] },
   billingRecords: {
-    read: ["admin", "admin-ruangan", "resepsionis", "kasir", "manajemen", "dokter"],
+    read: CLINICAL_READERS,
     write: ["admin", "admin-ruangan", "resepsionis", "kasir"],
   },
   passwordResetRequests: { read: ["admin"], write: ["admin"] },

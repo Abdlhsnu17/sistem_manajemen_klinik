@@ -22,10 +22,13 @@ export const MANAGED_ROLE_ORDER: UserRole[] = [
 
 const allModuleHrefs = moduleSections.flatMap((section) => section.items.map((item) => item.href));
 const validModuleHrefs = new Set(allModuleHrefs);
+const moduleByHref = new Map(
+  moduleSections.flatMap((section) => section.items.map((item) => [item.href, item]))
+);
 const PUBLIC_PATHS = new Set(["/", "/login", "/daftar", "/lupa-password"]);
 
 const READABLE_COLLECTION_ROLES: Record<string, UserRole[]> = {
-  patients: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "resepsionis", "kasir", "manajemen"],
+  patients: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "analis-lab", "resepsionis", "kasir", "manajemen"],
   users: ["admin", "super-admin"],
   doctors: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "apoteker", "analis-lab", "resepsionis", "kasir", "manajemen", "pasien"],
   services: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "apoteker", "analis-lab", "resepsionis", "kasir", "manajemen", "pasien"],
@@ -33,12 +36,12 @@ const READABLE_COLLECTION_ROLES: Record<string, UserRole[]> = {
   "appointments/today": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "resepsionis", "kasir", "manajemen"],
   "medical-records": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "analis-lab", "apoteker", "kasir", "manajemen"],
   medicines: ["admin", "admin-ruangan", "apoteker", "dokter", "bidan", "perawat", "kasir", "manajemen"],
-  "medical-equipments": ["admin", "admin-ruangan", "perawat", "dokter", "manajemen"],
+  "medical-equipments": ["admin", "admin-ruangan", "perawat", "dokter", "bidan", "manajemen"],
   "lab-orders": ["admin", "admin-ruangan", "analis-lab", "dokter", "bidan", "perawat", "manajemen"],
   "lab-results": ["admin", "admin-ruangan", "analis-lab", "dokter", "bidan", "perawat", "manajemen"],
-  payments: ["admin", "admin-ruangan", "resepsionis", "kasir", "manajemen"],
-  "billing-records": ["admin", "admin-ruangan", "resepsionis", "kasir", "manajemen", "dokter"],
-  "payment-summaries": ["admin", "admin-ruangan", "resepsionis", "kasir", "manajemen"],
+  payments: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "apoteker", "analis-lab", "resepsionis", "kasir", "manajemen"],
+  "billing-records": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "apoteker", "analis-lab", "resepsionis", "kasir", "manajemen"],
+  "payment-summaries": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "apoteker", "analis-lab", "resepsionis", "kasir", "manajemen"],
   documents: ["admin", "admin-ruangan", "resepsionis", "manajemen"],
   "pharmacy-requests": ["admin", "admin-ruangan", "apoteker", "dokter", "bidan", "perawat", "kasir", "manajemen"],
   "insurance-profiles": ["admin", "admin-ruangan", "resepsionis", "dokter", "bidan", "kasir"],
@@ -52,8 +55,11 @@ const READABLE_COLLECTION_ROLES: Record<string, UserRole[]> = {
 };
 
 function canRoleUseModule(role: UserRole, href: string) {
-  if (href !== "/pengguna") return true;
-  return role === "super-admin" || role === "admin";
+  const module = moduleByHref.get(href);
+  if (!module) return false;
+  if (role === "super-admin") return true;
+  if (href === "/pengguna") return role === "admin";
+  return module.roles.includes(role);
 }
 
 export function getAllAccessModules() {

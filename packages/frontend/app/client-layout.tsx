@@ -101,36 +101,34 @@ export default function ClientLayout({
   }
 
   return (
-    <>
+    <ThemeModeProvider>
       {showLayout ? (
-        <ThemeModeProvider>
-          {/* Kontainer luar untuk memberikan efek "inset" pada layar besar */}
-          <div className="h-screen bg-transparent p-0 sm:p-2 md:p-4">
-            <div className="flex h-full w-full overflow-hidden rounded-none bg-background shadow-sm sm:rounded-xl">
-              <Sidebar
-                collapsed={isSidebarCollapsed}
-                isMobileOpen={isMobileSidebarOpen}
-                onMobileClose={() => setIsMobileSidebarOpen(false)}
-                onToggleDesktop={toggleDesktopSidebar}
+        /* Kontainer luar untuk memberikan efek "inset" pada layar besar */
+        <div className="h-screen bg-transparent p-0 sm:p-2 md:p-4">
+          <div className="flex h-full w-full overflow-hidden rounded-none bg-background shadow-sm sm:rounded-xl">
+            <Sidebar
+              collapsed={isSidebarCollapsed}
+              isMobileOpen={isMobileSidebarOpen}
+              onMobileClose={() => setIsMobileSidebarOpen(false)}
+              onToggleDesktop={toggleDesktopSidebar}
+            />
+            {/* Kontainer konten utama dengan padding yang konsisten */}
+            <div className="flex min-w-0 flex-1 flex-col gap-6">
+              <Header
+                onToggleMobileSidebar={toggleMobileSidebar}
+                isMobileSidebarOpen={isMobileSidebarOpen}
               />
-              {/* Kontainer konten utama dengan padding yang konsisten */}
-              <div className="flex min-w-0 flex-1 flex-col gap-6">
-                <Header
-                  onToggleMobileSidebar={toggleMobileSidebar}
-                  isMobileSidebarOpen={isMobileSidebarOpen}
-                />
-                <main className="flex-1 overflow-y-auto px-4 sm:px-6 pb-4 sm:pb-6">
-                  <div className="flex h-full w-full max-w-full flex-col gap-6">
-                    {children}
-                  </div>
-                </main>
-              </div>
+              <main className="flex-1 overflow-y-auto px-4 sm:px-6 pb-4 sm:pb-6">
+                <div className="flex h-full w-full max-w-full flex-col gap-6">
+                  {children}
+                </div>
+              </main>
             </div>
           </div>
-        </ThemeModeProvider>
+        </div>
       ) : (
         children
       )}
-    </>
+    </ThemeModeProvider>
   )
 }
