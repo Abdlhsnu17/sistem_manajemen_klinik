@@ -68,11 +68,535 @@ const detailTables: Partial<Record<CollectionName, string[]>> = {
   pharmacyRequests: ["pharmacy_request_items"],
 }
 
+const createTableStatements = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id varchar(64) NOT NULL,
+    username varchar(64) NOT NULL,
+    name varchar(128) NOT NULL,
+    email varchar(128) NOT NULL,
+    role varchar(64) NOT NULL,
+    password varchar(255) NOT NULL,
+    avatarUrl varchar(255) DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_users_username (username),
+    UNIQUE KEY uq_users_email (email)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS patients (
+    id varchar(64) NOT NULL,
+    noRM varchar(32) NOT NULL,
+    nik varchar(32) NOT NULL,
+    name varchar(128) NOT NULL,
+    birthDate date NOT NULL,
+    gender varchar(32) NOT NULL,
+    address text NOT NULL,
+    phone varchar(32) NOT NULL,
+    email varchar(128) DEFAULT NULL,
+    bloodType varchar(8) DEFAULT NULL,
+    allergies text DEFAULT NULL,
+    emergencyContact varchar(128) DEFAULT NULL,
+    emergencyPhone varchar(32) DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS doctors (
+    id varchar(64) NOT NULL,
+    name varchar(128) NOT NULL,
+    specialization varchar(128) NOT NULL,
+    phone varchar(32) NOT NULL,
+    email varchar(128) NOT NULL,
+    status varchar(32) NOT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS doctor_schedules (
+    id varchar(64) NOT NULL,
+    doctorId varchar(64) NOT NULL,
+    day varchar(16) NOT NULL,
+    startTime time NOT NULL,
+    endTime time NOT NULL,
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS services (
+    id varchar(64) NOT NULL,
+    name varchar(128) NOT NULL,
+    category varchar(64) NOT NULL,
+    price decimal(14,2) NOT NULL DEFAULT 0.00,
+    duration int NOT NULL DEFAULT 0,
+    description text NOT NULL,
+    status varchar(32) NOT NULL,
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS appointments (
+    id varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    patientName varchar(128) NOT NULL,
+    doctorId varchar(64) NOT NULL,
+    doctorName varchar(128) NOT NULL,
+    serviceId varchar(64) DEFAULT NULL,
+    serviceName varchar(128) DEFAULT NULL,
+    date date NOT NULL,
+    time time NOT NULL,
+    status varchar(32) NOT NULL,
+    queueNumber int NOT NULL,
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS appointment_services (
+    appointmentId varchar(64) NOT NULL,
+    serviceId varchar(64) NOT NULL,
+    PRIMARY KEY (appointmentId, serviceId)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS appointment_triage (
+    appointmentId varchar(64) NOT NULL,
+    bloodPressure varchar(32) DEFAULT NULL,
+    heartRate varchar(32) DEFAULT NULL,
+    temperature varchar(32) DEFAULT NULL,
+    weight varchar(32) DEFAULT NULL,
+    height varchar(32) DEFAULT NULL,
+    respiratoryRate varchar(32) DEFAULT NULL,
+    complaints text DEFAULT NULL,
+    notes text DEFAULT NULL,
+    nurseName varchar(128) DEFAULT NULL,
+    recordedAt datetime DEFAULT NULL,
+    PRIMARY KEY (appointmentId)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS medical_records (
+    id varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    appointmentId varchar(64) DEFAULT NULL,
+    doctorId varchar(64) NOT NULL,
+    doctorName varchar(128) NOT NULL,
+    date date NOT NULL,
+    diagnosis text NOT NULL,
+    symptoms text NOT NULL,
+    treatment text NOT NULL,
+    clinicalDecision varchar(64) DEFAULT NULL,
+    referralDestination varchar(256) DEFAULT NULL,
+    observationNotes text DEFAULT NULL,
+    status varchar(32) DEFAULT NULL,
+    lockedAt datetime DEFAULT NULL,
+    lockedBy varchar(64) DEFAULT NULL,
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS prescriptions (
+    id varchar(64) NOT NULL,
+    medicalRecordId varchar(64) NOT NULL,
+    medicineId varchar(64) NOT NULL,
+    medicineName varchar(128) NOT NULL,
+    dosage varchar(128) NOT NULL,
+    frequency varchar(128) NOT NULL,
+    duration varchar(128) NOT NULL,
+    quantity int NOT NULL,
+    notes text DEFAULT NULL,
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS medical_record_equipments (
+    id varchar(64) NOT NULL,
+    medicalRecordId varchar(64) NOT NULL,
+    equipmentId varchar(64) NOT NULL,
+    equipmentName varchar(128) NOT NULL,
+    usageNotes text DEFAULT NULL,
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS vital_signs (
+    medicalRecordId varchar(64) NOT NULL,
+    bloodPressure varchar(32) DEFAULT NULL,
+    heartRate varchar(32) DEFAULT NULL,
+    temperature varchar(32) DEFAULT NULL,
+    weight varchar(32) DEFAULT NULL,
+    height varchar(32) DEFAULT NULL,
+    respiratoryRate varchar(32) DEFAULT NULL,
+    PRIMARY KEY (medicalRecordId)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS medicines (
+    id varchar(64) NOT NULL,
+    code varchar(32) NOT NULL,
+    name varchar(128) NOT NULL,
+    genericName varchar(128) DEFAULT NULL,
+    brandName varchar(128) DEFAULT NULL,
+    category varchar(128) NOT NULL,
+    form varchar(64) NOT NULL DEFAULT 'Tablet',
+    strength varchar(64) DEFAULT NULL,
+    unit varchar(32) NOT NULL,
+    \`group\` varchar(64) DEFAULT NULL,
+    stock int NOT NULL DEFAULT 0,
+    minStock int NOT NULL DEFAULT 0,
+    maxStock int DEFAULT NULL,
+    price decimal(14,2) NOT NULL DEFAULT 0.00,
+    buyPrice decimal(14,2) NOT NULL DEFAULT 0.00,
+    sellPrice decimal(14,2) NOT NULL DEFAULT 0.00,
+    manufacturer varchar(128) DEFAULT NULL,
+    supplier varchar(128) DEFAULT NULL,
+    batchNumber varchar(128) DEFAULT NULL,
+    expiryDate date NOT NULL,
+    location varchar(128) DEFAULT NULL,
+    barcode varchar(128) DEFAULT NULL,
+    description text DEFAULT NULL,
+    status varchar(32) NOT NULL DEFAULT 'Tersedia',
+    isActive tinyint(1) NOT NULL DEFAULT 1,
+    requiresPrescription tinyint(1) NOT NULL DEFAULT 0,
+    lastStockOpname varchar(64) DEFAULT NULL,
+    stockOpnameNotes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS medical_equipments (
+    id varchar(64) NOT NULL,
+    code varchar(32) NOT NULL,
+    name varchar(128) NOT NULL,
+    category varchar(64) NOT NULL,
+    brand varchar(128) NOT NULL,
+    model varchar(128) NOT NULL,
+    quantity int NOT NULL DEFAULT 0,
+    \`condition\` varchar(64) NOT NULL,
+    location varchar(128) NOT NULL,
+    purchaseDate date NOT NULL,
+    lastMaintenanceDate date DEFAULT NULL,
+    nextMaintenanceDate date DEFAULT NULL,
+    notes text DEFAULT NULL,
+    status varchar(64) NOT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS lab_orders (
+    id varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    patientName varchar(128) NOT NULL,
+    medicalRecordId varchar(64) NOT NULL,
+    doctorId varchar(64) NOT NULL,
+    doctorName varchar(128) NOT NULL,
+    priority varchar(32) NOT NULL DEFAULT 'routine',
+    status varchar(32) NOT NULL DEFAULT 'requested',
+    notes text DEFAULT NULL,
+    requestedAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS lab_order_tests (
+    id varchar(64) NOT NULL,
+    labOrderId varchar(64) NOT NULL,
+    testName varchar(128) NOT NULL,
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS lab_results (
+    id varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    labOrderId varchar(64) DEFAULT NULL,
+    testName varchar(128) NOT NULL,
+    resultValue varchar(128) NOT NULL,
+    unit varchar(32) DEFAULT NULL,
+    notes text DEFAULT NULL,
+    performedAt datetime NOT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS payment_records (
+    id varchar(64) NOT NULL,
+    medicalRecordId varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    amount decimal(14,2) NOT NULL DEFAULT 0.00,
+    method varchar(64) NOT NULL,
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    paidAt datetime NOT NULL,
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS billing_records (
+    id varchar(64) NOT NULL,
+    medicalRecordId varchar(64) DEFAULT NULL,
+    patientId varchar(64) NOT NULL,
+    patientName varchar(128) DEFAULT NULL,
+    serviceCost decimal(14,2) NOT NULL DEFAULT 0.00,
+    medicineCost decimal(14,2) NOT NULL DEFAULT 0.00,
+    labCost decimal(14,2) NOT NULL DEFAULT 0.00,
+    inpatientCost decimal(14,2) NOT NULL DEFAULT 0.00,
+    equipmentCost decimal(14,2) NOT NULL DEFAULT 0.00,
+    adminCost decimal(14,2) NOT NULL DEFAULT 0.00,
+    discount decimal(14,2) NOT NULL DEFAULT 0.00,
+    insuranceCoverage decimal(14,2) NOT NULL DEFAULT 0.00,
+    total decimal(14,2) NOT NULL DEFAULT 0.00,
+    paidAmount decimal(14,2) NOT NULL DEFAULT 0.00,
+    status varchar(32) NOT NULL DEFAULT 'draft',
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS password_reset_requests (
+    id varchar(64) NOT NULL,
+    userId varchar(64) NOT NULL,
+    email varchar(128) NOT NULL,
+    token varchar(128) NOT NULL,
+    expiresAt datetime NOT NULL,
+    used tinyint(1) NOT NULL DEFAULT 0,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS pharmacy_requests (
+    id varchar(64) NOT NULL,
+    patientId varchar(64) DEFAULT NULL,
+    patientName varchar(128) DEFAULT NULL,
+    medicalRecordId varchar(64) DEFAULT NULL,
+    requestedBy varchar(64) DEFAULT NULL,
+    doctorId varchar(64) DEFAULT NULL,
+    doctorName varchar(128) DEFAULT NULL,
+    status varchar(32) NOT NULL DEFAULT 'requested',
+    verificationNotes text DEFAULT NULL,
+    dispensingNotes text DEFAULT NULL,
+    requestedAt datetime NOT NULL DEFAULT current_timestamp(),
+    fulfilledAt datetime DEFAULT NULL,
+    notes text DEFAULT NULL,
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS pharmacy_request_items (
+    id varchar(64) NOT NULL,
+    pharmacyRequestId varchar(64) NOT NULL,
+    medicineId varchar(64) NOT NULL,
+    medicineName varchar(128) NOT NULL,
+    dosage varchar(128) NOT NULL,
+    frequency varchar(128) NOT NULL,
+    duration varchar(128) NOT NULL,
+    quantity int NOT NULL,
+    notes text DEFAULT NULL,
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS insurance_profiles (
+    id varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    patientName varchar(128) NOT NULL,
+    provider varchar(64) NOT NULL,
+    policyNumber varchar(128) NOT NULL,
+    planName varchar(128) NOT NULL,
+    validUntil date NOT NULL,
+    rateMultiplier decimal(8,4) NOT NULL DEFAULT 1.0000,
+    coverageNotes text DEFAULT NULL,
+    lastVerifiedAt datetime DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS insurance_bridge_members (
+    id varchar(64) NOT NULL,
+    participantNumber varchar(128) NOT NULL,
+    name varchar(128) NOT NULL,
+    facility varchar(128) NOT NULL,
+    status varchar(32) NOT NULL,
+    coverageLevel varchar(32) NOT NULL,
+    lastClaimDate date NOT NULL,
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS beds (
+    id varchar(64) NOT NULL,
+    bedNumber varchar(64) NOT NULL,
+    ward varchar(128) NOT NULL,
+    status varchar(32) NOT NULL DEFAULT 'available',
+    lastCleanedAt datetime NOT NULL DEFAULT current_timestamp(),
+    assignedPatientId varchar(64) DEFAULT NULL,
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS inpatient_admissions (
+    id varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    patientName varchar(128) NOT NULL,
+    bedId varchar(64) NOT NULL,
+    bedNumber varchar(64) NOT NULL,
+    ward varchar(128) NOT NULL,
+    admittedAt datetime NOT NULL,
+    expectedDischarge datetime DEFAULT NULL,
+    status varchar(32) NOT NULL DEFAULT 'ongoing',
+    attendingDoctorId varchar(64) DEFAULT NULL,
+    attendingDoctorName varchar(128) DEFAULT NULL,
+    notes text DEFAULT NULL,
+    dischargedAt datetime DEFAULT NULL,
+    dischargeDisposition varchar(32) DEFAULT NULL,
+    medicalRecordId varchar(64) DEFAULT NULL,
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS doctor_visit_notes (
+    id varchar(64) NOT NULL,
+    admissionId varchar(64) NOT NULL,
+    doctorId varchar(64) NOT NULL,
+    doctorName varchar(128) NOT NULL,
+    date datetime NOT NULL,
+    note text NOT NULL,
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS patient_notifications (
+    id varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    patientName varchar(128) NOT NULL,
+    channel varchar(32) NOT NULL,
+    message text NOT NULL,
+    targetAt datetime NOT NULL,
+    status varchar(32) NOT NULL DEFAULT 'pending',
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS satisfaction_surveys (
+    id varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    patientName varchar(128) NOT NULL,
+    rating tinyint NOT NULL,
+    comments text DEFAULT NULL,
+    submittedAt datetime NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS documents (
+    id varchar(64) NOT NULL,
+    title varchar(256) NOT NULL,
+    category varchar(64) NOT NULL,
+    description text DEFAULT NULL,
+    filename varchar(255) NOT NULL,
+    originalName varchar(255) NOT NULL,
+    mimeType varchar(128) NOT NULL,
+    size bigint NOT NULL,
+    uploadedAt datetime NOT NULL DEFAULT current_timestamp(),
+    uploader varchar(128) DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS clinic_settings (
+    id varchar(64) NOT NULL,
+    name varchar(128) NOT NULL,
+    address text NOT NULL,
+    phone varchar(32) NOT NULL,
+    email varchar(128) NOT NULL,
+    operationalHours varchar(128) NOT NULL,
+    description text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS audit_logs (
+    id varchar(64) NOT NULL,
+    \`collection\` varchar(100) NOT NULL,
+    itemId varchar(64) NOT NULL,
+    action varchar(32) NOT NULL,
+    userId varchar(64) DEFAULT NULL,
+    username varchar(64) DEFAULT NULL,
+    role varchar(64) DEFAULT NULL,
+    beforeSnapshot longtext DEFAULT NULL,
+    afterSnapshot longtext DEFAULT NULL,
+    reason text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+]
+
+const requiredColumns: Record<string, Record<string, string>> = {
+  appointments: {
+    serviceId: "varchar(64) DEFAULT NULL",
+    serviceName: "varchar(128) DEFAULT NULL",
+  },
+  medical_records: {
+    status: "varchar(32) DEFAULT NULL",
+    lockedAt: "datetime DEFAULT NULL",
+    lockedBy: "varchar(64) DEFAULT NULL",
+    updatedAt: "datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()",
+  },
+  billing_records: {
+    patientName: "varchar(128) DEFAULT NULL",
+    serviceCost: "decimal(14,2) NOT NULL DEFAULT 0.00",
+    medicineCost: "decimal(14,2) NOT NULL DEFAULT 0.00",
+    labCost: "decimal(14,2) NOT NULL DEFAULT 0.00",
+    inpatientCost: "decimal(14,2) NOT NULL DEFAULT 0.00",
+    equipmentCost: "decimal(14,2) NOT NULL DEFAULT 0.00",
+    adminCost: "decimal(14,2) NOT NULL DEFAULT 0.00",
+    discount: "decimal(14,2) NOT NULL DEFAULT 0.00",
+    insuranceCoverage: "decimal(14,2) NOT NULL DEFAULT 0.00",
+    total: "decimal(14,2) NOT NULL DEFAULT 0.00",
+  },
+  insurance_profiles: {
+    patientName: "varchar(128) NOT NULL DEFAULT ''",
+    provider: "varchar(64) NOT NULL DEFAULT 'bpjs'",
+    policyNumber: "varchar(128) NOT NULL DEFAULT ''",
+    planName: "varchar(128) NOT NULL DEFAULT ''",
+    validUntil: "date NOT NULL DEFAULT '2099-12-31'",
+    rateMultiplier: "decimal(8,4) NOT NULL DEFAULT 1.0000",
+    coverageNotes: "text DEFAULT NULL",
+    lastVerifiedAt: "datetime DEFAULT NULL",
+  },
+  insurance_bridge_members: {
+    participantNumber: "varchar(128) NOT NULL DEFAULT ''",
+    name: "varchar(128) NOT NULL DEFAULT ''",
+    facility: "varchar(128) NOT NULL DEFAULT ''",
+    status: "varchar(32) NOT NULL DEFAULT 'aktif'",
+    coverageLevel: "varchar(32) NOT NULL DEFAULT 'primer'",
+    lastClaimDate: "date NOT NULL DEFAULT '1970-01-01'",
+  },
+  beds: {
+    bedNumber: "varchar(64) DEFAULT NULL",
+    lastCleanedAt: "datetime NOT NULL DEFAULT current_timestamp()",
+    assignedPatientId: "varchar(64) DEFAULT NULL",
+  },
+  inpatient_admissions: {
+    patientName: "varchar(128) DEFAULT NULL",
+    bedNumber: "varchar(64) DEFAULT NULL",
+    expectedDischarge: "datetime DEFAULT NULL",
+    status: "varchar(32) NOT NULL DEFAULT 'ongoing'",
+    attendingDoctorName: "varchar(128) DEFAULT NULL",
+    dischargeDisposition: "varchar(32) DEFAULT NULL",
+    medicalRecordId: "varchar(64) DEFAULT NULL",
+  },
+  doctor_visit_notes: {
+    doctorName: "varchar(128) DEFAULT NULL",
+    date: "datetime DEFAULT NULL",
+    note: "text DEFAULT NULL",
+    updatedAt: "datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()",
+  },
+  patient_notifications: {
+    patientName: "varchar(128) NOT NULL DEFAULT ''",
+    channel: "varchar(32) NOT NULL DEFAULT 'whatsapp'",
+    targetAt: "datetime NOT NULL DEFAULT current_timestamp()",
+    status: "varchar(32) NOT NULL DEFAULT 'pending'",
+    updatedAt: "datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()",
+  },
+  satisfaction_surveys: {
+    patientName: "varchar(128) NOT NULL DEFAULT ''",
+    submittedAt: "datetime NOT NULL DEFAULT current_timestamp()",
+  },
+}
+
 function toMysqlDatetime(value?: unknown) {
   if (!value) return value
   if (value instanceof Date) return value.toISOString().slice(0, 19).replace("T", " ")
   if (typeof value === "string") return value.slice(0, 19).replace("T", " ")
   return value
+}
+
+async function columnExists(table: string, column: string) {
+  const [rows] = await db.query(
+    "SELECT COUNT(*) as total FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+    [table, column],
+  )
+  return ((rows as Row[])[0]?.total ?? 0) > 0
+}
+
+async function ensureDatabaseSchema() {
+  for (const statement of createTableStatements) {
+    await db.query(statement)
+  }
+
+  for (const [table, columns] of Object.entries(requiredColumns)) {
+    for (const [column, definition] of Object.entries(columns)) {
+      if (!(await columnExists(table, column))) {
+        await db.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`)
+      }
+    }
+  }
 }
 
 function normalizeValue(value: unknown) {
@@ -285,6 +809,8 @@ async function hydrateDetails(collection: CollectionName, rows: Row[]) {
 }
 
 export async function initDataStore() {
+  await ensureDatabaseSchema()
+
   for (const user of REQUIRED_DEFAULT_USERS) {
     await db.query(
       `INSERT INTO users (id, username, name, email, role, password, createdAt)
