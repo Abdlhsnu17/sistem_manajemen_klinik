@@ -68,7 +68,6 @@ export default function UnggahanPage() {
   const [file, setFile] = useState<File | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [isUploading, setIsUploading] = useState(false)
-  const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(null)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [documentToDelete, setDocumentToDelete] = useState<DocumentUpload | null>(null)
 
@@ -89,28 +88,25 @@ export default function UnggahanPage() {
 
   const handleDeleteDocument = useCallback(async () => {
     if (!documentToDelete) return
-      setDeletingDocumentId(documentToDelete.id)
-      try {
-        await deleteDocument(documentToDelete.id)
-        toast({
-          title: "Unggahan dihapus",
-          description: "Dokumen telah dihapus dan tidak lagi tersedia.",
-        })
-        await loadDocuments()
-      } catch (err) {
-        toast({
-          title: "Gagal menghapus unggahan",
-          description: err instanceof Error ? err.message : "Tidak dapat menghapus dokumen.",
-          variant: "destructive",
-        })
-      } finally {
-        setDeletingDocumentId(null)
-        setIsDeleteDialogOpen(false)
-        setDocumentToDelete(null)
-      }
-    },
-    [loadDocuments, toast, documentToDelete],
-  )
+    try {
+      await deleteDocument(documentToDelete.id)
+      toast({
+        title: "Unggahan dihapus",
+        description: "Dokumen telah dihapus dan tidak lagi tersedia.",
+      })
+      await loadDocuments()
+    } catch (err) {
+      toast({
+        title: "Gagal menghapus unggahan",
+        description: err instanceof Error ? err.message : "Tidak dapat menghapus dokumen.",
+        variant: "destructive",
+      })
+    } finally {
+      // Selalu tutup dialog setelah operasi selesai
+      setIsDeleteDialogOpen(false)
+      setDocumentToDelete(null)
+    }
+  }, [loadDocuments, toast, documentToDelete])
 
   const resetForm = () => {
     setTitle("")
@@ -382,18 +378,18 @@ export default function UnggahanPage() {
                                 <Button
                                   size="icon"
                                   variant="ghost"
-                                  className="disabled:opacity-50"
-                                  disabled={deletingDocumentId === document.id}
+                                  className="disabled:opacity-50 disabled:cursor-not-allowed"
+                                  disabled={!!documentToDelete}
                                   onClick={() => openDeleteDialog(document)}
                                 >
                                   <Trash className="size-4 text-destructive" />
                                   <span className="sr-only">
-                                    {deletingDocumentId === document.id ? "Menghapus..." : "Hapus dokumen"}
+                                    Hapus dokumen
                                   </span>
                                 </Button>
                               </TooltipTrigger>
                               <TooltipContent>
-                                <p>{deletingDocumentId === document.id ? "Menghapus..." : "Hapus dokumen"}</p>
+                                <p>Hapus dokumen</p>
                               </TooltipContent>
                             </Tooltip>
                           </div>
@@ -422,9 +418,9 @@ export default function UnggahanPage() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>Batal</Button>
-            <Button variant="destructive" onClick={handleDeleteDocument} disabled={deletingDocumentId !== null}>
-              {deletingDocumentId ? "Menghapus..." : "Hapus"}
+            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)} disabled={!!documentToDelete && documentToDelete.id === documentToDelete?.id}>Batal</Button>
+            <Button variant="destructive" onClick={handleDeleteDocument} disabled={!documentToDelete}>
+              Hapus
             </Button>
           </DialogFooter>
         </DialogContent>

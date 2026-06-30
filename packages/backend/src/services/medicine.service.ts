@@ -1,6 +1,6 @@
-import { randomUUID } from 'crypto';
+import { v4 as uuidv4 } from 'uuid';
 import db from '../config/mysqlClient';
-import { writeCollection } from '../models/store';
+import { readCollection, writeCollection } from '../models/store';
 import type { Medicine, NewMedicinePayload } from '../types/medicine.types';
 
 /**
@@ -8,10 +8,29 @@ import type { Medicine, NewMedicinePayload } from '../types/medicine.types';
  * This is a measure to ensure data consistency across different data access patterns
  * where some parts of the app might still read from the 'collections' table.
  */
-const syncToCollectionStore = async () => {
+const syncToCollectionStore = async (
+  operation: 'create' | 'update' | 'delete' | 'full',
+  data?: Medicine | Partial<Medicine> & { id: string }
+) => {
   try {
-    const [allMedicines] = await db.query('SELECT * FROM medicines ORDER BY name ASC');
-    await writeCollection('medicines', allMedicines as Medicine[]);
+    if (operation === 'full' || !data) {
+      const [allMedicines] = await db.query('SELECT * FROM medicines ORDER BY name ASC');
+      await writeCollection('medicines', allMedicines as Medicine[]);
+      return;
+    }
+
+    const medicines = (await readCollection('medicines')) as Medicine[];
+    if (operation === 'create') {
+      medicines.push(data as Medicine);
+    } else if (operation === 'update') {
+      const index = medicines.findIndex((m) => m.id === data.id);
+      if (index !== -1) medicines[index] = { ...medicines[index], ...data };
+    } else if (operation === 'delete') {
+      const index = medicines.findIndex((m) => m.id === data.id);
+      if (index !== -1) medicines.splice(index, 1);
+    }
+    medicines.sort((a, b) => a.name.localeCompare(b.name));
+    await writeCollection('medicines', medicines);
   } catch (error) {
     // Log this error, but don't let it fail the main operation
     console.error('[medicine.service] Failed to sync with collection store:', error);
@@ -33,8 +52,8 @@ const create = async (payload: NewMedicinePayload): Promise<Medicine> => {
   ].includes(category);
 
   const newMedicine = {
-    id: randomUUID(),
-    code: `OBT-${Date.now()}`, // Kode unik sederhana
+    id: uuidv4(),
+    code: `OBT-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`, // Kode lebih unik
     name: name,
     brandName: name, // Default nama dagang = nama generik
     form: resolvedUnit as Medicine['form'],
@@ -67,7 +86,7 @@ const create = async (payload: NewMedicinePayload): Promise<Medicine> => {
     throw new Error('Gagal mengambil data obat setelah pembuatan.');
   }
 
-  await syncToCollectionStore();
+  await syncToCollectionStore('create', (rows as Medicine[])[0]);
 
   return (rows as Medicine[])[0];
 };
@@ -88,7 +107,20 @@ const update = async (id: string, payload: Partial<Medicine>): Promise<Medicine>
     if (!Array.isArray(currentRows) || currentRows.length === 0) {
       throw new Error('Obat dengan ID tersebut tidak ditemukan.');
     }
-    return (currentRows as Medicine[])[0];
+    return (currentRows as Medicine[])[0]; // Tidak perlu sync karena tidak ada perubahan
+  }
+
+  // Ambil data obat saat ini untuk perbandingan
+  const [existingRows] = await db.query('SELECT * FROM medicines WHERE id = ?', [id]);
+  if (!Array.isArray(existingRows) || existingRows.length === 0) {
+    throw new Error('Obat dengan ID tersebut tidak ditemukan untuk pembaruan.');
+  }
+  const existingMedicine = (existingRows as Medicine[])[0];
+
+  // Jika stok diubah, perbarui status secara otomatis
+  if (typeof updateData.stock === 'number') {
+    const newStock = updateData.stock;
+    updateData.status = newStock <= 0 ? 'Habis' : newStock <= existingMedicine.minStock ? 'Stok Rendah' : 'Tersedia';
   }
 
   const query = 'UPDATE medicines SET ? WHERE id = ?';
@@ -101,9 +133,11 @@ const update = async (id: string, payload: Partial<Medicine>): Promise<Medicine>
     throw new Error('Gagal mengambil data obat setelah pembaruan.');
   }
 
-  await syncToCollectionStore();
+  const updatedMedicine = (rows as Medicine[])[0];
 
-  return (rows as Medicine[])[0];
+  await syncToCollectionStore('update', updatedMedicine);
+
+  return updatedMedicine;
 };
 
 /**
@@ -119,6 +153,26 @@ const getAll = async (): Promise<Medicine[]> => {
  * @param id ID obat yang akan dihapus.
  */
 const remove = async (id: string): Promise<void> => {
+  // Cek apakah obat masih ada di resep aktif
+  const [requests] = await db.query(
+    'SELECT COUNT(*) as count FROM pharmacy_requests WHERE JSON_CONTAINS(items, ?)',
+    [JSON.stringify({ medicineId: id })]
+  );
+  const activeRequestsCount = (requests as any)[0].count;
+  if (activeRequestsCount > 0) {
+    throw new Error(`Obat tidak dapat dihapus karena masih terdaftar di ${activeRequestsCount} resep aktif.`);
+  }
+
+  // Contoh validasi tambahan: Cek keterkaitan dengan tabel lain, misal 'medical_equipments'
+  const [equipments] = await db.query(
+    'SELECT COUNT(*) as count FROM medical_equipments WHERE notes LIKE ?',
+    [`%medicine_id:${id}%`] // Asumsi format relasi di catatan
+  );
+  const relatedEquipmentsCount = (equipments as any)[0].count;
+  if (relatedEquipmentsCount > 0) {
+    throw new Error(`Obat tidak dapat dihapus karena terkait dengan ${relatedEquipmentsCount} catatan alat medis.`);
+  }
+
   const query = 'DELETE FROM medicines WHERE id = ?';
   const [result] = await db.query(query, [id]);
 
@@ -128,7 +182,7 @@ const remove = async (id: string): Promise<void> => {
     console.warn(`[medicine.service] Delete operation for ID ${id} affected 0 rows.`);
   }
 
-  await syncToCollectionStore(); // Sync after delete
+  await syncToCollectionStore('delete', { id }); // Sync after delete
 };
 
 export const medicineService = { create, getAll, update, remove };

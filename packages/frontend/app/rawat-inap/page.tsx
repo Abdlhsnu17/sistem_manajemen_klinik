@@ -1,6 +1,7 @@
 "use client"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -131,6 +132,8 @@ export default function RawatInapPage() {
   const [editingAdmissionId, setEditingAdmissionId] = useState<string | null>(null)
   const [editingVisitNoteId, setEditingVisitNoteId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<RawatInapTab>(getInitialRawatInapTab)
+  const [dialogAction, setDialogAction] = useState<{ type: 'delete-admission' | 'delete-note' | 'discharge'; data: any; message: string; } | null>(null);
+
 
   const handleTabChange = (value: string) => {
     if (!rawatInapTabs.includes(value as RawatInapTab)) return
@@ -186,20 +189,16 @@ export default function RawatInapPage() {
   const resetAdmissionForm = () => {
     setAdmissionForm(initialAdmissionForm)
     setEditingAdmissionId(null)
+    // Melepaskan bed yang dipilih jika proses dibatalkan
+    setSelectedNewBedId("")
     setAssessmentForm(initialAssessmentForm)
-  }
-
-  const resetVisitForm = () => {
-    setVisitForm(initialVisitForm)
-    setSoapForm(initialSoapForm)
-    setEditingVisitNoteId(null)
   }
 
   const handleSaveAdmission = async () => {
     if (!editingAdmissionId) return;
 
     if (!admissionForm.bedId) {
-      window.alert("Pilih bed untuk pasien terlebih dahulu.");
+      toast({ title: "Bed Belum Dipilih", description: "Silakan pilih bed untuk pasien.", variant: "destructive" });
       return;
     }
 
@@ -223,9 +222,21 @@ export default function RawatInapPage() {
       bedId: bed?.id ?? "",
       // bedNumber should be set by the backend based on bedId to ensure data consistency
     };
-    await updateAdmission(editingAdmissionId, payload);
-    resetAdmissionForm()
-    await refresh()
+    try {
+      await updateAdmission(editingAdmissionId, payload);
+      toast({ title: "Admisi Berhasil", description: `Pasien ${admissionForm.patientName} telah diterima.` });
+      resetAdmissionForm();
+      await refresh();
+    } catch (error) {
+      toast({
+        title: "Gagal Menyimpan Admisi",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan saat menyimpan data.",
+        variant: "destructive",
+      });
+      // Jika gagal, bed yang sudah dialokasikan di backend harus dilepaskan.
+      // Untuk saat ini, kita refresh data untuk sinkronisasi.
+      await refresh();
+    }
   }
 
   const handleEditAdmission = (admission: InpatientAdmission) => {
@@ -250,22 +261,30 @@ export default function RawatInapPage() {
       return
     }
 
-    if (!window.confirm("Hapus data rawat inap ini?")) return
+    setDialogAction({
+      type: 'delete-admission',
+      data: admissionId,
+      message: "Apakah Anda yakin ingin menghapus data rawat inap ini? Tindakan ini akan menghapus semua data terkait dan tidak dapat dibatalkan."
+    });
+  }
 
-    try {
-      await deleteAdmission(admissionId)
-      if (editingAdmissionId === admissionId) {
-        resetAdmissionForm()
-      }
-      await refresh()
-    } catch (error) {
-      console.error("Gagal menghapus rawat inap", error)
-      window.alert(
-        error instanceof Error
-          ? error.message
-          : "Gagal menghapus rawat inap. Periksa koneksi backend dan coba lagi."
-      )
-    }
+  const executeDeleteAdmission = async (admissionId: string) => {
+     try {
+       await deleteAdmission(admissionId);
+       toast({ title: "Data Dihapus", description: "Data rawat inap telah berhasil dihapus." });
+       if (editingAdmissionId === admissionId) {
+         resetAdmissionForm();
+       }
+       await refresh();
+     } catch (error) {
+       toast({ title: "Gagal Menghapus", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+     }
+   };
+
+  const resetVisitForm = () => {
+    setVisitForm(initialVisitForm)
+    setSoapForm(initialSoapForm)
+    setEditingVisitNoteId(null)
   }
 
   const handleVisitNote = async () => {
@@ -319,47 +338,56 @@ export default function RawatInapPage() {
       return
     }
 
-    if (!window.confirm("Hapus catatan visit dokter ini?")) return
-
-    try {
-      await deleteVisitNote(noteId)
-      if (editingVisitNoteId === noteId) {
-        resetVisitForm()
-      }
-      await refresh()
-    } catch (error) {
-      console.error("Gagal menghapus catatan visit dokter", error)
-      window.alert(
-        error instanceof Error
-          ? error.message
-          : "Gagal menghapus catatan visit dokter. Periksa koneksi backend dan coba lagi."
-      )
-    }
+    setDialogAction({
+      type: 'delete-note',
+      data: noteId,
+      message: "Apakah Anda yakin ingin menghapus catatan CPPT ini? Tindakan ini tidak dapat dibatalkan."
+    });
   }
+
+  const executeDeleteVisitNote = async (noteId: string) => {
+     try {
+       await deleteVisitNote(noteId);
+       toast({ title: "Catatan Dihapus", description: "Catatan CPPT telah berhasil dihapus." });
+       if (editingVisitNoteId === noteId) {
+         resetVisitForm();
+       }
+       await refresh();
+     } catch (error) {
+       toast({ title: "Gagal Menghapus", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+     }
+   };
 
   const handleDischarge = async (
     admissionId: string,
     disposition: "discharged" | "referred" | "deceased" = "discharged"
   ) => {
-    const message =
+    const title =
       disposition === "deceased"
-        ? "Tandai pasien rawat inap ini sebagai meninggal?"
+        ? "Tandai Pasien Meninggal?"
         : disposition === "referred"
-          ? "Tandai pasien rawat inap ini sebagai dirujuk?"
-          : "Pulangkan pasien rawat inap ini?"
+          ? "Tandai Pasien Dirujuk?"
+          : "Pulangkan Pasien Ini?";
 
-    if (!window.confirm(message)) return
-
-    setDischargingAdmissionId(admissionId)
-    try {
-      await dischargeAdmission(admissionId, disposition)
-      await refresh()
-    } catch (error) {
-      console.error("Gagal memulangkan pasien rawat inap", error)
-    } finally {
-      setDischargingAdmissionId(null)
-    }
+    setDialogAction({
+      type: 'discharge',
+      data: { admissionId, disposition },
+      message: `Anda akan mengubah status pasien menjadi '${statusLabels[disposition]}'. Bed yang ditempati akan dikosongkan. Lanjutkan?`
+    });
   }
+
+  const executeDischarge = async (data: { admissionId: string, disposition: "discharged" | "referred" | "deceased" }) => {
+     setDischargingAdmissionId(data.admissionId);
+     try {
+       await dischargeAdmission(data.admissionId, data.disposition);
+       toast({ title: "Status Pasien Diperbarui", description: `Pasien telah ditandai sebagai ${statusLabels[data.disposition]}.` });
+       await refresh();
+     } catch (error) {
+       toast({ title: "Gagal Memulangkan Pasien", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+     } finally {
+       setDischargingAdmissionId(null);
+     }
+   };
 
   const openTransferDialog = (admission: InpatientAdmission) => {
     setTransferringAdmission(admission);
@@ -374,10 +402,13 @@ export default function RawatInapPage() {
   const handleConfirmTransfer = async () => {
     if (!transferringAdmission || !selectedNewBedId) return;
 
+    // BUG FIX: Sertakan bedId lama untuk dilepaskan oleh backend.
+    const payload = {
+      bedId: selectedNewBedId,
+      previousBedId: transferringAdmission.bedId, // Kirim ID bed lama
+    };
     try {
-      // A dedicated endpoint for transfers would be ideal for creating an audit trail.
-      // For now, we use the general update endpoint.
-      await updateAdmission(transferringAdmission.id, { bedId: selectedNewBedId });
+      await updateAdmission(transferringAdmission.id, payload);
       toast({
         title: "Pasien Berhasil Dipindahkan",
         description: `${transferringAdmission.patientName} telah dipindahkan ke bed baru.`,
@@ -389,6 +420,21 @@ export default function RawatInapPage() {
       toast({ title: "Gagal Memindahkan Pasien", variant: "destructive" });
     }
   };
+
+  const handleDialogConfirm = () => {
+    if (!dialogAction) return;
+
+    if (dialogAction.type === 'delete-admission') {
+      executeDeleteAdmission(dialogAction.data);
+    } else if (dialogAction.type === 'delete-note') {
+      executeDeleteVisitNote(dialogAction.data);
+    } else if (dialogAction.type === 'discharge') {
+      executeDischarge(dialogAction.data);
+    }
+
+    setDialogAction(null);
+  };
+
 
   const SoapNoteDisplay = ({ note }: { note: string }) => {
     try {
@@ -733,7 +779,7 @@ export default function RawatInapPage() {
                           <Button size="sm" variant="ghost" onClick={() => handleEditAdmission(admission)}>
                             Edit
                           </Button>
-                          <Button size="sm" variant="destructive" onClick={() => void handleDeleteAdmission(admission.id)}>
+                          <Button size="sm" variant="destructive" onClick={() => handleDeleteAdmission(admission.id)}>
                             Hapus
                           </Button>
                         </div>
@@ -810,7 +856,9 @@ export default function RawatInapPage() {
                     {editingVisitNoteId ? "Perbarui Catatan" : "Simpan CPPT"}
                   </Button>
                   {editingVisitNoteId && (
-                    <Button variant="outline" onClick={resetVisitForm}>
+                    <Button variant="outline" onClick={() => {
+                      resetVisitForm();
+                    }}>
                       Batal
                     </Button>
                   )}
@@ -871,7 +919,7 @@ export default function RawatInapPage() {
                         <Button size="sm" variant="ghost" onClick={() => handleEditVisitNote(note)}>
                           Edit
                         </Button>
-                        <Button size="sm" variant="destructive" onClick={() => void handleDeleteVisitNote(note.id)}>
+                        <Button size="sm" variant="destructive" onClick={() => handleDeleteVisitNote(note.id)}>
                           Hapus
                         </Button>
                       </TableCell>
@@ -937,7 +985,7 @@ export default function RawatInapPage() {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => void handleDischarge(admission.id, "discharged")}
+                              onClick={() => handleDischarge(admission.id, "discharged")}
                               disabled={dischargingAdmissionId === admission.id || admissionHasOutstandingBill(admission, outstandingSummaries)}
                             >
                               Pulangkan
@@ -945,7 +993,7 @@ export default function RawatInapPage() {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => void handleDischarge(admission.id, "referred")}
+                              onClick={() => handleDischarge(admission.id, "referred")}
                               disabled={dischargingAdmissionId === admission.id || admissionHasOutstandingBill(admission, outstandingSummaries)}
                             >
                               Rujuk
@@ -953,7 +1001,7 @@ export default function RawatInapPage() {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => void handleDischarge(admission.id, "deceased")}
+                              onClick={() => handleDischarge(admission.id, "deceased")}
                               disabled={dischargingAdmissionId === admission.id || admissionHasOutstandingBill(admission, outstandingSummaries)}
                             >
                               Meninggal
@@ -1060,6 +1108,21 @@ export default function RawatInapPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!dialogAction} onOpenChange={(open) => !open && setDialogAction(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Konfirmasi Tindakan</AlertDialogTitle>
+            <AlertDialogDescription>
+              {dialogAction?.message}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDialogConfirm}>Lanjutkan</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

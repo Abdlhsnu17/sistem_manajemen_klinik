@@ -12,7 +12,7 @@ import { BRAND_COPYRIGHT } from "@/lib/brand";
 import { Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 export default function LoginPage() {
   const router = useRouter()
@@ -22,12 +22,28 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(false)
   const [error, setError] = useState("")
   const [isLoading, setIsLoading] = useState(false)
+
+  useEffect(() => {
+    const rememberedUser = localStorage.getItem("remembered_user");
+    if (rememberedUser) {
+      const { username } = JSON.parse(rememberedUser);
+      setUsername(username);
+      setRemember(true);
+    }
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
     setIsLoading(true)
 
     try {
+      if (remember) {
+        // Security Fix: Do not store password in localStorage. Only username.
+        localStorage.setItem("remembered_user", JSON.stringify({ username }));
+      } else {
+        localStorage.removeItem("remembered_user");
+      }
       await login(username, password)
       router.push("/dashboard")
     } catch (error) {

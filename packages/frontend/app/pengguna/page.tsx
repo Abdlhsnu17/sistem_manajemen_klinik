@@ -44,17 +44,19 @@ import {
     updateUser,
 } from "@/lib/auth-utils";
 import {
-    Activity,
     AlertTriangle,
+    Baby,
     Bandage,
     Edit,
+    FlaskConical,
+    Pill,
     Plus,
-    Search,
     Shield,
     Stethoscope,
     Trash2,
     UserCog,
     Users,
+    UserSquare
 } from "lucide-react";
 import { useRouter } from "next/navigation";
  
@@ -65,11 +67,11 @@ const ROLE_DETAILS: Record<User["role"], { label: string; className: string }> =
   dokter: { label: "Dokter", className: "bg-primary text-primary-foreground" },
   perawat: { label: "Perawat", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300" },
   bidan: { label: "Bidan", className: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/50 dark:text-fuchsia-300" },
-  apoteker: { label: "Apoteker", className: "bg-chart-4 text-foreground" },
+  apoteker: { label: "Apoteker", className: "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300" },
   "analis-lab": { label: "Analis Lab", className: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300" },
-  resepsionis: { label: "Resepsionis", className: "bg-chart-2 text-foreground" },
+  resepsionis: { label: "Resepsionis", className: "bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300" },
   kasir: { label: "Kasir", className: "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300" },
-  manajemen: { label: "Manajemen", className: "bg-slate-100 text-slate-800 dark:bg-slate-900/50 dark:text-slate-300" },
+  manajemen: { label: "Manajemen", className: "bg-gray-100 text-gray-800 dark:bg-gray-900/50 dark:text-gray-300" },
   pasien: { label: "Pasien", className: "border border-border bg-transparent text-foreground" },
 };
  
@@ -117,8 +119,13 @@ export default function PenggunaPage() {
       return
     }
 
-    if (!editingUser && !formData.password) {
+    if (!editingUser && (!formData.password || formData.password.length < 6)) {
       setFormError("Password dibutuhkan untuk akun baru.")
+      if (formData.password && formData.password.length < 6) {
+        setFormError("Password baru minimal harus 6 karakter.");
+      } else {
+        setFormError("Password dibutuhkan untuk akun baru.");
+      }
       return
     }
 
@@ -186,6 +193,14 @@ export default function PenggunaPage() {
         variant: "destructive",
       })
       return
+    }
+    if (user.role === "super-admin") {
+      toast({
+        title: "Aksi Ditolak",
+        description: "Super Admin tidak dapat dihapus.",
+        variant: "destructive",
+      });
+      return;
     }
     setDeletingUser(user)
     setIsDeleteDialogOpen(true)
@@ -256,22 +271,22 @@ export default function PenggunaPage() {
     },
     {
       title: "Bidan",
-      icon: Activity,
+      icon: Baby,
       value: countByRoles(["bidan"]),
     },
     {
-      title: "Resepsionis",
-      icon: Users,
-      value: countByRoles(["resepsionis"]),
+      title: "Staf Pendaftaran",
+      icon: UserSquare,
+      value: countByRoles(["resepsionis", "kasir"]),
     },
     {
       title: "Apoteker",
-      icon: Users,
+      icon: Pill,
       value: countByRoles(["apoteker"]),
     },
     {
       title: "Analis Lab",
-      icon: Search,
+      icon: FlaskConical,
       value: countByRoles(["analis-lab"]),
     },
   ]
@@ -363,6 +378,7 @@ export default function PenggunaPage() {
                     setFormData({ ...formData, password: e.target.value })
                   }
                   required={!editingUser}
+                  minLength={6}
                 />
               </div>
 
@@ -475,7 +491,7 @@ export default function PenggunaPage() {
                   <TableRow>
                     <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                       {searchTerm
-                        ? "Tidak ada pengguna yang sesuai dengan pencarian"
+                        ? `Tidak ada pengguna yang cocok dengan "${searchTerm}"`
                         : "Belum ada data pengguna"}
                     </TableCell>
                   </TableRow>

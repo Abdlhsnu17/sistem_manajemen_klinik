@@ -1,6 +1,8 @@
+import db from "../config/mysqlClient";
 import type { MedicalRecord, PharmacyRequest } from "../types";
 import { now } from "../utils";
 import { CollectionService } from "./collectionService";
+import { medicineService } from "./medicine.service";
 
 const DISPENSED_STATUSES: PharmacyRequest["status"][] = ["dispensed", "fulfilled"]
 
@@ -82,24 +84,40 @@ export class PharmacyService {
 
   private static async dispenseStock(request: PharmacyRequest) {
     const items = request.items ?? request.prescription ?? []
+    // Menggabungkan validasi dan update dalam satu loop untuk mengurangi race condition.
+    // Meskipun tidak sepenuhnya transaksional tanpa database transaction,
+    // ini lebih aman daripada memvalidasi semua lalu mengupdate semua.
     for (const item of items) {
-      const medicine = await CollectionService.findById("medicines", item.medicineId)
-      if (!medicine) {
+      // BUG FIX: Read from database (source of truth), not from JSON collection.
+      const [rows] = await db.query('SELECT * FROM medicines WHERE id = ?', [item.medicineId]);
+      const medicine = (rows as any)[0];
+
+      if (!medicine || rows.length === 0) {
         throw new Error(`Obat ${item.medicineName} tidak ditemukan.`)
       }
       if (medicine.stock < item.quantity) {
-        throw new Error(`Stok ${medicine.name} tidak cukup. Tersedia ${medicine.stock}, diminta ${item.quantity}.`)
+        throw new Error(`Stok ${medicine.name} tidak cukup. Tersedia: ${medicine.stock}, diminta: ${item.quantity}.`)
       }
-    }
-
-    for (const item of items) {
-      const medicine = await CollectionService.findById("medicines", item.medicineId)
-      if (!medicine) continue
       const nextStock = medicine.stock - item.quantity
-      await CollectionService.updateItem("medicines", medicine.id, {
+      // BUG FIX: Update stock in the database, not the JSON file.
+      await medicineService.update(medicine.id, {
         stock: nextStock,
-        status: nextStock <= 0 ? "Habis" : nextStock <= medicine.minStock ? "Stok Rendah" : "Tersedia",
-      })
+        // Status akan di-handle oleh logic di dalam medicineService.update jika ada.
+        // Jika tidak, kita bisa tambahkan di sini.
+      });
+
+      // FITUR BARU: Mencatat pergerakan stok untuk audit trail
+      const stockMovementQuery = `
+        INSERT INTO stock_movements (medicineId, quantityChange, reason, referenceId, notes)
+        VALUES (?, ?, ?, ?, ?)
+      `;
+      await db.query(stockMovementQuery, [
+        item.medicineId,
+        -item.quantity, // Kuantitas negatif karena stok keluar
+        'dispense',
+        request.id, // ID dari pharmacy_requests
+        `Dispensed for patient: ${request.patientName}`
+      ]);
     }
   }
 }

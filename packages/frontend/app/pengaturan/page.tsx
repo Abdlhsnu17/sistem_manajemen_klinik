@@ -178,12 +178,12 @@ export default function PengaturanPage() {
       localStorage.setItem('clinic_current_user', JSON.stringify(updatedUser));
       setCurrentUser(updatedUser as SafeUser & { avatarUrl?: string });
 
-      // TODO: Perubahan pada state pengguna (seperti avatar) belum reaktif secara global.
-      // Untuk memperbarui UI di komponen lain (misal, header/sidebar) secara otomatis,
-      // implementasikan state management global (Context API/Zustand) atau event bus.
       toast({ title: "Foto Profil Diperbarui", description: "Foto profil Anda berhasil diubah." });
       setAvatarFile(null);
       setAvatarPreview(null);
+      // Paksa refresh halaman untuk memperbarui UI di semua komponen (misal, header)
+      // Ini adalah solusi sederhana tanpa state management global.
+      router.refresh();
     } catch (error) {
       toast({ title: "Gagal Mengubah Foto", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
     } finally {
@@ -211,7 +211,7 @@ export default function PengaturanPage() {
       // Logout setelah ganti password untuk keamanan
       setTimeout(() => {
         logout();
-        router.push("/login");
+        window.location.href = "/login"; // Full redirect untuk membersihkan state
       }, 2000);
     } catch (error) {
       setPasswordError(error instanceof Error ? error.message : "Password saat ini salah atau terjadi kesalahan lain.");
