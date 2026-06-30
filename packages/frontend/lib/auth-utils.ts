@@ -3,6 +3,8 @@ import type { SafeUser, User } from "./auth-types";
 import { getApiPayloadMessage, getApiRequestId, logClientError } from "./client-error";
 
 const CURRENT_USER_KEY = "clinic_current_user"
+const SESSION_UPDATED_AT_KEY = "clinic_session_updated_at"
+export const AUTH_SESSION_CHANGED_EVENT = "clinic:auth-session-changed"
 const API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
 
 export function getAuthToken(): string | null {
@@ -32,6 +34,7 @@ function sanitizeUser(user: User): SafeUser {
 
 async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
   const method = init.method ?? "GET"
+  const requestStartedAt = Date.now()
   const headers = new Headers(init.headers);
 
   if (!headers.has("Content-Type")) {
@@ -77,7 +80,7 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
   }
 
   if (!response.ok) {
-    if (response.status === 401) clearLocalSession()
+    if (response.status === 401) clearLocalSessionForRequest(requestStartedAt)
     const payloadMessage = getApiPayloadMessage(payload)
     const requestId = getApiRequestId(payload)
     const message = `${method} ${path} gagal (HTTP ${response.status})${requestId ? ` [Request ID: ${requestId}]` : ""}: ${payloadMessage ?? "Permintaan autentikasi ditolak server."}`
@@ -110,15 +113,40 @@ export async function login(username: string, password: string): Promise<SafeUse
     body: { username, password },
   })
   const safeUser = sanitizeUser(user)
-  if (typeof window !== "undefined") {
-    localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(safeUser))
-  }
+  setLocalSession(safeUser)
   return safeUser
+}
+
+function emitSessionChanged(): void {
+  if (typeof window === "undefined") return
+  window.dispatchEvent(new Event(AUTH_SESSION_CHANGED_EVENT))
+}
+
+function getSessionUpdatedAt(): number {
+  if (typeof window === "undefined") return 0
+  const value = Number(localStorage.getItem(SESSION_UPDATED_AT_KEY))
+  return Number.isFinite(value) ? value : 0
+}
+
+function setLocalSession(user: SafeUser): void {
+  if (typeof window === "undefined") return
+  localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user))
+  localStorage.setItem(SESSION_UPDATED_AT_KEY, String(Date.now()))
+  emitSessionChanged()
 }
 
 function clearLocalSession(): void {
   if (typeof window === "undefined") return
   localStorage.removeItem(CURRENT_USER_KEY)
+  localStorage.setItem(SESSION_UPDATED_AT_KEY, String(Date.now()))
+  emitSessionChanged()
+}
+
+export function clearLocalSessionForRequest(requestStartedAt: number): boolean {
+  if (typeof window === "undefined") return false
+  if (getSessionUpdatedAt() > requestStartedAt) return false
+  clearLocalSession()
+  return true
 }
 
 export function logout(): void {

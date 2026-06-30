@@ -3,7 +3,7 @@
 import Header from "@/components/header";
 import Sidebar from "@/components/sidebar";
 import { ThemeModeProvider } from "@/components/theme-mode-provider";
-import { getCurrentUser } from "@/lib/auth-utils";
+import { AUTH_SESSION_CHANGED_EVENT, getCurrentUser } from "@/lib/auth-utils";
 import {
   canRoleAccessPath,
   getRoleLandingPath,
@@ -46,9 +46,11 @@ export default function ClientLayout({
 
   useEffect(() => {
     const syncUser = () => setUser(getCurrentUser())
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, syncUser)
     window.addEventListener(ROLE_ACCESS_CHANGED_EVENT, syncUser)
     window.addEventListener("storage", syncUser)
     return () => {
+      window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, syncUser)
       window.removeEventListener(ROLE_ACCESS_CHANGED_EVENT, syncUser)
       window.removeEventListener("storage", syncUser)
     }

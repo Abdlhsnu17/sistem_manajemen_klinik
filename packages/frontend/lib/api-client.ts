@@ -1,6 +1,6 @@
 // API Client untuk komunikasi dengan backend
 import { buildApiBaseUrl } from "./api-base"
-import { getAuthToken, logout } from "./auth-utils"
+import { clearLocalSessionForRequest, getAuthToken } from "./auth-utils"
 import { getApiPayloadMessage, getApiRequestId, logClientError } from "./client-error"
 import type {
     Appointment,
@@ -49,6 +49,7 @@ function shouldSerializeBody(body: RequestOptions["body"]): body is RequestBody 
 class ApiClient {
   private async request<T>(path: string, init: RequestOptions = {}): Promise<T> {
     const method = init.method ?? "GET"
+    const requestStartedAt = Date.now()
     const token = getAuthToken()
     const headers = {
       "Content-Type": "application/json",
@@ -97,8 +98,8 @@ class ApiClient {
 
     if (!response.ok) {
       if (response.status === 401) {
-        logout()
-        if (typeof window !== "undefined") window.location.href = "/login"
+        const sessionCleared = clearLocalSessionForRequest(requestStartedAt)
+        if (sessionCleared && typeof window !== "undefined") window.location.href = "/login"
       }
       const payloadMessage = getApiPayloadMessage(payload)
       const requestId = getApiRequestId(payload)
@@ -288,6 +289,7 @@ class ApiClient {
   }
 
   async uploadDocument(formData: FormData): Promise<DocumentUpload> {
+    const requestStartedAt = Date.now()
     const token = getAuthToken()
     let response: Response
     try {
@@ -322,6 +324,10 @@ class ApiClient {
     }
 
     if (!response.ok) {
+      if (response.status === 401) {
+        const sessionCleared = clearLocalSessionForRequest(requestStartedAt)
+        if (sessionCleared && typeof window !== "undefined") window.location.href = "/login"
+      }
       const payloadMessage = getApiPayloadMessage(payload)
       const requestId = getApiRequestId(payload)
       const message = `POST /documents gagal (HTTP ${response.status})${requestId ? ` [Request ID: ${requestId}]` : ""}: ${payloadMessage ?? "Unggahan ditolak server."}`
