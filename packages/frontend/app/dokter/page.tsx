@@ -410,7 +410,10 @@ export default function DokterPage() {
         <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Hapus Dokter</DialogTitle>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="h-5 w-5" />
+                Hapus Dokter
+              </DialogTitle>
               <DialogDescription>
                 Apakah Anda yakin ingin menghapus data dokter{" "}
                 <span className="font-semibold text-foreground">{deletingDoctor?.name}</span>?

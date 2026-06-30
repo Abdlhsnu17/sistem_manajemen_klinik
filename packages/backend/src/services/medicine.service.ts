@@ -1,7 +1,7 @@
-import { v4 as uuidv4 } from 'uuid';
 import db from '../config/mysqlClient';
 import { readCollection, writeCollection } from '../models/store';
 import type { Medicine, NewMedicinePayload } from '../types/medicine.types';
+import { generateId } from '../utils';
 
 /**
  * Synchronizes the entire 'medicines' table with the 'collections' store.
@@ -52,7 +52,7 @@ const create = async (payload: NewMedicinePayload): Promise<Medicine> => {
   ].includes(category);
 
   const newMedicine = {
-    id: uuidv4(),
+    id: generateId(),
     code: `OBT-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`, // Kode lebih unik
     name: name,
     brandName: name, // Default nama dagang = nama generik

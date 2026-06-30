@@ -168,7 +168,8 @@ export default function UnggahanPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {uploadError && (
-            <Alert className="bg-destructive/10 border-destructive">
+            <Alert variant="destructive">
+              <AlertTriangle className="h-4 w-4" />
               <AlertDescription>{uploadError}</AlertDescription>
             </Alert>
           )}

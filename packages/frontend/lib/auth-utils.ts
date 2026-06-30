@@ -83,6 +83,11 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
     if (response.status === 401) clearLocalSessionForRequest(requestStartedAt)
     const payloadMessage = getApiPayloadMessage(payload)
     const requestId = getApiRequestId(payload)
+
+    if (path === "/auth/login" && response.status === 401) {
+      throw new Error(payloadMessage ?? "Username atau password salah")
+    }
+
     const message = `${method} ${path} gagal (HTTP ${response.status})${requestId ? ` [Request ID: ${requestId}]` : ""}: ${payloadMessage ?? "Permintaan autentikasi ditolak server."}`
     logClientError(new Error(message), {
       module: "auth",

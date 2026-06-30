@@ -27,6 +27,15 @@ export class AuthService {
     return ((rows as User[])[0] as User) || null
   }
 
+  static async findUserByLogin(identifier: string): Promise<User | null> {
+    const normalizedIdentifier = identifier.trim()
+    const [rows] = await db.query("SELECT * FROM users WHERE username = ? OR email = ? LIMIT 1", [
+      normalizedIdentifier,
+      normalizedIdentifier,
+    ])
+    return ((rows as User[])[0] as User) || null
+  }
+
   static async findUserByEmail(email: string): Promise<User | null> {
     const [rows] = await db.query("SELECT * FROM users WHERE email = ? LIMIT 1", [email])
     return ((rows as User[])[0] as User) || null

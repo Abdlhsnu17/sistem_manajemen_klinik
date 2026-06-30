@@ -90,9 +90,10 @@ export class PharmacyService {
     for (const item of items) {
       // BUG FIX: Read from database (source of truth), not from JSON collection.
       const [rows] = await db.query('SELECT * FROM medicines WHERE id = ?', [item.medicineId]);
-      const medicine = (rows as any)[0];
+      const medicines = rows as any[];
+      const medicine = medicines[0];
 
-      if (!medicine || rows.length === 0) {
+      if (!medicine || medicines.length === 0) {
         throw new Error(`Obat ${item.medicineName} tidak ditemukan.`)
       }
       if (medicine.stock < item.quantity) {

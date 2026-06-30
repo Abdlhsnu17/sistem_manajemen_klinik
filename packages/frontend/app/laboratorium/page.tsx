@@ -421,7 +421,7 @@ export default function LaboratoriumPage() {
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+            <DialogTitle className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="h-5 w-5 text-destructive" />
               Hapus Hasil Pemeriksaan
             </DialogTitle>
@@ -443,7 +443,10 @@ export default function LaboratoriumPage() {
       <AlertDialog open={!!pendingPatientChange} onOpenChange={(open) => !open && setPendingPatientChange(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Konfirmasi Ganti Pasien</AlertDialogTitle>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Konfirmasi Ganti Pasien
+            </AlertDialogTitle>
             <AlertDialogDescription>
               Anda memiliki tes yang aktif atau hasil yang belum disimpan. Jika Anda melanjutkan, semua input akan direset. Yakin ingin mengganti pasien?
             </AlertDialogDescription>

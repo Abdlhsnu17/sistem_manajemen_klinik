@@ -346,7 +346,7 @@ export default function LayananPage() {
           <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
+                <DialogTitle className="flex items-center gap-2 text-destructive">
                   <AlertTriangle className="h-5 w-5 text-destructive" />
                   Hapus Layanan
                 </DialogTitle>

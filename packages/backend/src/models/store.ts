@@ -818,8 +818,7 @@ export async function initDataStore() {
        ON DUPLICATE KEY UPDATE
          name = VALUES(name),
          email = VALUES(email),
-         role = VALUES(role),
-         password = VALUES(password)`,
+         role = VALUES(role)`,
       [user.id, user.username, user.name, user.email, user.role, user.password, toMysqlDatetime(user.createdAt)],
     )
   }

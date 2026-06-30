@@ -326,6 +326,7 @@ export default function PenggunaPage() {
             </DialogHeader>
             {formError && (
               <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>
             )}

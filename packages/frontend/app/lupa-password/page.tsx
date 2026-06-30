@@ -106,7 +106,7 @@ export default function LupaPasswordPage() {
       <AuthShell>
         <div className="w-full max-w-md space-y-4 px-4 sm:px-0">
           <GlassCard className="space-y-4 bg-white/10 backdrop-blur-sm px-6 py-6 sm:px-8">
-          <div className="flex flex-col items-center gap-1 text-center">
+          <div className="flex flex-col items-center gap-2 text-center">
             <BrandLogo className="gap-2" />
             <p className="text-lg font-semibold text-foreground">
               {step === "request" ? "Lupa Password" : "Reset Password"}

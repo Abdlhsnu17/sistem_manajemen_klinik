@@ -18,7 +18,7 @@ describe("Auth routes", () => {
     })
 
     it("menolak kredensial yang tidak valid", async () => {
-      mockedAuthService.findUserByUsername.mockResolvedValue(null)
+      mockedAuthService.findUserByLogin.mockResolvedValue(null)
       const res = await request(app)
         .post("/api/auth/login")
         .send({ username: "unknown", password: "secret123" })
@@ -27,7 +27,7 @@ describe("Auth routes", () => {
 
     it("berhasil login dengan password bcrypt", async () => {
       const hashedPassword = await bcrypt.hash("secret123", 10)
-      mockedAuthService.findUserByUsername.mockResolvedValue({
+      mockedAuthService.findUserByLogin.mockResolvedValue({
         id: "user-1",
         username: "admin",
         name: "Admin",
@@ -47,8 +47,29 @@ describe("Auth routes", () => {
       expect(mockedAuthService.updateUserPassword).not.toHaveBeenCalled()
     })
 
+    it("menerima email sebagai identitas login", async () => {
+      const hashedPassword = await bcrypt.hash("secret123", 10)
+      mockedAuthService.findUserByLogin.mockResolvedValue({
+        id: "user-email",
+        username: "admin",
+        name: "Admin",
+        email: "admin@example.com",
+        role: "admin",
+        password: hashedPassword,
+        createdAt: new Date().toISOString(),
+      })
+
+      const res = await request(app)
+        .post("/api/auth/login")
+        .send({ username: " admin@example.com ", password: "secret123" })
+
+      expect(res.status).toBe(200)
+      expect(mockedAuthService.findUserByLogin).toHaveBeenCalledWith("admin@example.com")
+      expect(res.body.user.email).toBe("admin@example.com")
+    })
+
     it("migrasi password plaintext lama setelah login berhasil", async () => {
-      mockedAuthService.findUserByUsername.mockResolvedValue({
+      mockedAuthService.findUserByLogin.mockResolvedValue({
         id: "user-legacy",
         username: "admin",
         name: "Admin",
@@ -68,7 +89,7 @@ describe("Auth routes", () => {
     })
 
     it("memperbaiki hash seed admin lama yang tidak cocok dengan admin123", async () => {
-      mockedAuthService.findUserByUsername.mockResolvedValue({
+      mockedAuthService.findUserByLogin.mockResolvedValue({
         id: "usr-admin-001",
         username: "admin",
         name: "Admin Utama",

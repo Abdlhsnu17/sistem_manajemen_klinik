@@ -297,7 +297,10 @@ export default function PengaturanPage() {
             <CardDescription>Ubah password Anda secara berkala untuk menjaga keamanan.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {passwordError && <Alert variant="destructive"><AlertDescription>{passwordError}</AlertDescription></Alert>}
+            {passwordError && <Alert variant="destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>{passwordError}</AlertDescription>
+            </Alert>}
             <div className="space-y-2 relative">
               <Label htmlFor="currentPassword">Password Saat Ini</Label>
               <Input id="currentPassword" type={showCurrentPassword ? "text" : "password"} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />

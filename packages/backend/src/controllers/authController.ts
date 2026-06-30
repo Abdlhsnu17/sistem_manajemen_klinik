@@ -17,11 +17,12 @@ function isBcryptHash(value: string) {
 export class AuthController {
   static async login(req: Request, res: Response, next: NextFunction) {
     const { username, password } = req.body as { username: string; password: string }
+    const identifier = username.trim()
 
     try {
-      const found = await AuthService.findUserByUsername(username)
+      const found = await AuthService.findUserByLogin(identifier)
       if (!found) {
-        logWarn(`Login failed for username: '${username}'. User not found.`)
+        logWarn(`Login failed for username/email: '${identifier}'. User not found.`)
         return res.status(401).json({ message: "Kredensial tidak valid" })
       }
 
@@ -34,7 +35,7 @@ export class AuthController {
         ? await bcrypt.compare(password, found.password)
         : password === found.password
       if (!passwordMatch) {
-        logWarn(`Login failed for username: '${username}'. Incorrect password.`)
+        logWarn(`Login failed for username/email: '${identifier}'. Incorrect password.`)
         return res.status(401).json({ message: "Kredensial tidak valid" })
       }
 

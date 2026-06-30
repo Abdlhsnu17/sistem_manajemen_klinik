@@ -74,7 +74,7 @@ export default function LoginPage() {
               )}
 
               <div className="space-y-1">
-                <Label htmlFor="username">Username</Label>
+                <Label htmlFor="username">Username atau Email</Label>
                 <div className="relative">
                   <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-primary">
                     <User className="h-4 w-4" />
@@ -82,16 +82,14 @@ export default function LoginPage() {
                   <Input
                     id="username"
                     type="text"
-                    placeholder="Masukkan Username (maks. 20 digit)"
+                    placeholder="Masukkan username atau email"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     required
-                    maxLength={20}
                     disabled={isLoading}
                     className="rounded-[14px] border border-border bg-white/80 px-4 py-2 pl-11 pr-3 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                   />
                 </div>
-                <p className="text-xs text-muted-foreground">{username.length}/20 digit</p>
               </div>
 
               <div className="space-y-1">

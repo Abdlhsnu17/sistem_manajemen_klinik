@@ -1,6 +1,6 @@
 "use client"
 
-import { DoctorCombobox } from "@/components/doctor-combobox";
+import { DoctorSelect } from "@/components/doctor-select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ import {
     updateAdmission,
     updateVisitNote
 } from "@/lib/clinic-utils";
-import { AlertCircle, BedDouble, FileText } from "lucide-react";
+import { AlertCircle, AlertTriangle, BedDouble, FileText } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
 const rawatInapTabs = ["bed", "admisi", "perawatan", "pemulangan", "riwayat"] as const
@@ -133,7 +133,7 @@ export default function RawatInapPage() {
   const [editingAdmissionId, setEditingAdmissionId] = useState<string | null>(null)
   const [editingVisitNoteId, setEditingVisitNoteId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<RawatInapTab>(getInitialRawatInapTab)
-  const [dialogAction, setDialogAction] = useState<{ type: 'delete-admission' | 'delete-note' | 'discharge'; data: any; message: string; } | null>(null);
+  const [dialogAction, setDialogAction] = useState<{ type: 'delete-admission' | 'delete-note' | 'discharge' | 'cancel-admission'; data: any; message: string; } | null>(null);
   const [isAdmissionFormDirty, setIsAdmissionFormDirty] = useState(false);
 
 
@@ -374,12 +374,6 @@ export default function RawatInapPage() {
     admissionId: string,
     disposition: "discharged" | "referred" | "deceased" = "discharged"
   ) => {
-    const title =
-      disposition === "deceased"
-        ? "Tandai Pasien Meninggal?"
-        : disposition === "referred"
-          ? "Tandai Pasien Dirujuk?"
-          : "Pulangkan Pasien Ini?";
 
     setDialogAction({
       type: 'discharge',
@@ -609,10 +603,10 @@ export default function RawatInapPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1">
               <Label>Dokter Penanggung Jawab (DPJP)</Label>
-              <DoctorCombobox
+              <DoctorSelect
                 doctors={doctors}
                 value={admissionForm.attendingDoctorId ?? ""}
-                onValueChange={(doctorId) => {
+                onValueChange={(doctorId: string) => {
                   const doctor = doctors.find(d => d.id === doctorId);
                   setAdmissionForm({
                     ...admissionForm,
@@ -1105,7 +1099,7 @@ export default function RawatInapPage() {
       <Dialog open={!!transferringAdmission} onOpenChange={(open) => !open && closeTransferDialog()}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+            <DialogTitle className="flex items-center gap-2 text-primary">
               <BedDouble className="h-5 w-5" />
               Pindahkan Pasien ke Bed Lain
             </DialogTitle>
@@ -1143,7 +1137,10 @@ export default function RawatInapPage() {
       <AlertDialog open={!!dialogAction} onOpenChange={(open) => !open && setDialogAction(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Konfirmasi Tindakan</AlertDialogTitle>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Konfirmasi Tindakan
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {dialogAction?.message}
             </AlertDialogDescription>
