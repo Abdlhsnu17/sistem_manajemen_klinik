@@ -1,5 +1,6 @@
 "use client"
 
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,6 +41,7 @@ export default function LaboratoriumPage() {
   const { toast } = useToast()
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletingResultId, setDeletingResultId] = useState<string | null>(null);
+  const [pendingPatientChange, setPendingPatientChange] = useState<string | null>(null);
   const currentUser = getCurrentUser();
 
   useEffect(() => {
@@ -71,6 +73,21 @@ export default function LaboratoriumPage() {
   const clearActiveTests = () => {
     setActiveTests([])
   }
+
+  const handlePatientChange = (newPatientId: string) => {
+    if (selectedPatientId !== newPatientId && activeTests.length > 0) {
+      setPendingPatientChange(newPatientId);
+    } else {
+      setSelectedPatientId(newPatientId);
+    }
+  };
+
+  const confirmPatientChange = () => {
+    if (!pendingPatientChange) return;
+    setSelectedPatientId(pendingPatientChange);
+    handleResetInputs(); // Reset input setelah konfirmasi
+    setPendingPatientChange(null);
+  };
 
   const selectedPatientLabResults = useMemo(() => {
     if (!selectedPatientId) return []
@@ -130,7 +147,7 @@ export default function LaboratoriumPage() {
           patientId: selectedPatientId,
           testName: entry.test,
           resultValue: entry.value,
-          notes: index === 0 ? notes : undefined, // Attach notes only to the first entry
+          notes: notes, // Attach notes to all entries for consistency
           performedAt: timestamp,
         })
       );
@@ -155,6 +172,7 @@ export default function LaboratoriumPage() {
   const handleResetInputs = () => {
     setLabNotes("")
     setTestValues({})
+    setActiveTests([])
   }
 
   const openDeleteDialog = (resultId: string) => {
@@ -218,7 +236,7 @@ export default function LaboratoriumPage() {
               <PatientCombobox
                 patients={patients}
                 value={selectedPatientId}
-                onValueChange={setSelectedPatientId}
+                onValueChange={handlePatientChange}
                 placeholder="Cari pasien berdasarkan nama atau No. RM..."
                 emptyMessage="Pasien tidak ditemukan."
               />
@@ -421,6 +439,21 @@ export default function LaboratoriumPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!pendingPatientChange} onOpenChange={(open) => !open && setPendingPatientChange(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Konfirmasi Ganti Pasien</AlertDialogTitle>
+            <AlertDialogDescription>
+              Anda memiliki tes yang aktif atau hasil yang belum disimpan. Jika Anda melanjutkan, semua input akan direset. Yakin ingin mengganti pasien?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmPatientChange}>Ya, Ganti Pasien</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

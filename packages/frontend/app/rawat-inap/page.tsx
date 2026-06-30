@@ -1,5 +1,6 @@
 "use client"
 
+import { DoctorCombobox } from "@/components/doctor-combobox";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -22,8 +23,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import type {
-    Bed,
-    DoctorVisitNote,
+    Bed, Doctor, DoctorVisitNote,
     InpatientAdmission,
     Patient,
     PaymentRecord,
@@ -118,6 +118,7 @@ export default function RawatInapPage() {
   const { data: admissions = [], loading: admissionsLoading, error: admissionsError, refetch: refetchAdmissions } = useClinicData<InpatientAdmission>("inpatient-admissions")
   const { data: notes = [], loading: notesLoading, error: notesError, refetch: refetchNotes } = useClinicData<DoctorVisitNote>("doctor-visit-notes")
   const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
+  const { data: doctors = [] } = useClinicData<Doctor>("doctors");
   const { data: paymentSummaries = [], loading: summariesLoading, error: summariesError, refetch: refetchSummaries } = useClinicData<PaymentSummary>("payment-summaries");
   const { data: paymentRecords = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments");
   const { toast } = useToast();
@@ -133,6 +134,7 @@ export default function RawatInapPage() {
   const [editingVisitNoteId, setEditingVisitNoteId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<RawatInapTab>(getInitialRawatInapTab)
   const [dialogAction, setDialogAction] = useState<{ type: 'delete-admission' | 'delete-note' | 'discharge'; data: any; message: string; } | null>(null);
+  const [isAdmissionFormDirty, setIsAdmissionFormDirty] = useState(false);
 
 
   const handleTabChange = (value: string) => {
@@ -186,12 +188,21 @@ export default function RawatInapPage() {
     document.getElementById('admission-form')?.scrollIntoView({ behavior: 'smooth' });
   }
 
+  const handleCancelAdmission = () => {
+    if (isAdmissionFormDirty) {
+      setDialogAction({ type: 'cancel-admission', data: null, message: "Anda memiliki perubahan yang belum disimpan di form assessment. Yakin ingin membatalkan?" });
+    } else {
+      resetAdmissionForm();
+    }
+  };
+
   const resetAdmissionForm = () => {
     setAdmissionForm(initialAdmissionForm)
     setEditingAdmissionId(null)
     // Melepaskan bed yang dipilih jika proses dibatalkan
     setSelectedNewBedId("")
     setAssessmentForm(initialAssessmentForm)
+    setIsAdmissionFormDirty(false);
   }
 
   const handleSaveAdmission = async () => {
@@ -227,6 +238,7 @@ export default function RawatInapPage() {
       toast({ title: "Admisi Berhasil", description: `Pasien ${admissionForm.patientName} telah diterima.` });
       resetAdmissionForm();
       await refresh();
+      setIsAdmissionFormDirty(false);
     } catch (error) {
       toast({
         title: "Gagal Menyimpan Admisi",
@@ -430,6 +442,8 @@ export default function RawatInapPage() {
       executeDeleteVisitNote(dialogAction.data);
     } else if (dialogAction.type === 'discharge') {
       executeDischarge(dialogAction.data);
+    } else if (dialogAction.type === 'cancel-admission') {
+      resetAdmissionForm();
     }
 
     setDialogAction(null);
@@ -453,7 +467,7 @@ export default function RawatInapPage() {
     }
   }
 
-  const isLoading = bedsLoading || admissionsLoading || notesLoading || patientsLoading || summariesLoading || paymentsLoading;
+  const isLoading = bedsLoading || admissionsLoading || notesLoading || patientsLoading || summariesLoading || paymentsLoading || !doctors;
   const combinedError = bedsError || admissionsError || notesError || patientsError || summariesError || paymentsError;
 
   const handleRetry = useCallback(() => {
@@ -595,12 +609,17 @@ export default function RawatInapPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1">
               <Label>Dokter Penanggung Jawab (DPJP)</Label>
-              <Input
-                value={admissionForm.attendingDoctorName ?? ""}
-                onChange={(event) =>
-                  setAdmissionForm({ ...admissionForm, attendingDoctorName: event.target.value })
-                }
-                placeholder="Nama dokter yang merekomendasikan"
+              <DoctorCombobox
+                doctors={doctors}
+                value={admissionForm.attendingDoctorId ?? ""}
+                onValueChange={(doctorId) => {
+                  const doctor = doctors.find(d => d.id === doctorId);
+                  setAdmissionForm({
+                    ...admissionForm,
+                    attendingDoctorId: doctorId,
+                    attendingDoctorName: doctor?.name ?? ""
+                  });
+                }}
                 disabled={!editingAdmissionId}
               />
             </div>
@@ -633,7 +652,10 @@ export default function RawatInapPage() {
                 <Label>Keluhan Utama</Label>
                 <Textarea
                   value={assessmentForm.keluhanUtama}
-                  onChange={(e) => setAssessmentForm({ ...assessmentForm, keluhanUtama: e.target.value })}
+                  onChange={(e) => {
+                    setAssessmentForm({ ...assessmentForm, keluhanUtama: e.target.value });
+                    setIsAdmissionFormDirty(true);
+                  }}
                   placeholder="Contoh: Nyeri dada sebelah kiri, sesak napas..."
                   disabled={!editingAdmissionId}
                   rows={3}
@@ -643,7 +665,10 @@ export default function RawatInapPage() {
                 <Label>Riwayat Penyakit</Label>
                 <Textarea
                   value={assessmentForm.riwayatPenyakit}
-                  onChange={(e) => setAssessmentForm({ ...assessmentForm, riwayatPenyakit: e.target.value })}
+                  onChange={(e) => {
+                    setAssessmentForm({ ...assessmentForm, riwayatPenyakit: e.target.value });
+                    setIsAdmissionFormDirty(true);
+                  }}
                   placeholder="Riwayat penyakit sekarang dan dahulu"
                   disabled={!editingAdmissionId}
                   rows={3}
@@ -653,7 +678,10 @@ export default function RawatInapPage() {
                 <Label>Riwayat Alergi</Label>
                 <Textarea
                   value={assessmentForm.riwayatAlergi}
-                  onChange={(e) => setAssessmentForm({ ...assessmentForm, riwayatAlergi: e.target.value })}
+                  onChange={(e) => {
+                    setAssessmentForm({ ...assessmentForm, riwayatAlergi: e.target.value });
+                    setIsAdmissionFormDirty(true);
+                  }}
                   placeholder="Alergi obat, makanan, dll."
                   disabled={!editingAdmissionId}
                   rows={3}
@@ -663,7 +691,10 @@ export default function RawatInapPage() {
                 <Label>Pemeriksaan Fisik Awal</Label>
                 <Textarea
                   value={assessmentForm.pemeriksaanFisik}
-                  onChange={(e) => setAssessmentForm({ ...assessmentForm, pemeriksaanFisik: e.target.value })}
+                  onChange={(e) => {
+                    setAssessmentForm({ ...assessmentForm, pemeriksaanFisik: e.target.value });
+                    setIsAdmissionFormDirty(true);
+                  }}
                   placeholder="Temuan fisik yang signifikan saat masuk"
                   disabled={!editingAdmissionId}
                   rows={3}
@@ -676,7 +707,7 @@ export default function RawatInapPage() {
               Selesaikan Penerimaan & Simpan
             </Button>
             {editingAdmissionId && (
-              <Button variant="outline" onClick={resetAdmissionForm}>
+              <Button variant="outline" onClick={handleCancelAdmission}>
                 Batal
               </Button>
             )}

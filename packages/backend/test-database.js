@@ -1,5 +1,6 @@
 const mysql = require('mysql2/promise');
 const fs = require('fs');
+const bcrypt = require('bcryptjs');
 const path = require('path');
 require('dotenv').config();
 
@@ -68,6 +69,28 @@ async function setupDatabase() {
     const schemaSql = fs.readFileSync(SCHEMA_FILE_PATH, 'utf8');
     console.log(' Executing schema script (creating tables)...');
     await conn.query(schemaSql);
+
+    // 6. Buat Super Admin jika belum ada
+    console.log(`- Checking for 'super-admin' user...`);
+    const [users] = await conn.query("SELECT COUNT(*) as count FROM users WHERE role = 'super-admin'");
+    if (users[0].count === 0) {
+      console.log("  No 'super-admin' found. Creating one...");
+      const superAdmin = {
+        // Generate a random strong password
+        const tempPassword = Math.random().toString(36).slice(-10) + 'A1!';
+        id: '00000000-0000-0000-0000-000000000001', // UUID statis untuk super-admin
+        username: 'superadmin',
+        name: 'Super Administrator',
+        email: 'superadmin@klinik.com',
+        password: await bcrypt.hash(tempPassword, 10), // Password default
+        role: 'super-admin',
+        isActive: true,
+      };
+      await conn.query('INSERT INTO users SET ?', superAdmin);
+      console.log(`  ✅ Super Admin created! Username: ${superAdmin.username}`);
+      console.log(`  🔑 Temporary Password: ${tempPassword}`);
+      console.log(`  ⚠️ IMPORTANT: Please log in and change this password immediately.`);
+    }
 
     // 6. Peringatan untuk file seed lama (jika ada)
     // Cukup berikan peringatan jika file seed lama masih ada dan berisi sesuatu.

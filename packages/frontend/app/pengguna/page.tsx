@@ -32,6 +32,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@/lib/auth-types";
@@ -295,6 +296,7 @@ export default function PenggunaPage() {
   if (loadError) return <DataError error={loadError} onRetry={loadUsers} />
 
   return (
+    <TooltipProvider>
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
@@ -330,15 +332,21 @@ export default function PenggunaPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="username">Username *</Label>
-                <Input
-                  id="username"
-                  value={formData.username}
-                  onChange={(e) =>
-                    setFormData({ ...formData, username: e.target.value })
-                  }
-                  required
-                  disabled={!!editingUser}
-                />
+                <Tooltip>
+                  <TooltipTrigger className="w-full">
+                    <Input
+                      id="username"
+                      value={formData.username}
+                      onChange={(e) =>
+                        setFormData({ ...formData, username: e.target.value })
+                      }
+                      required
+                      disabled={!!editingUser}
+                      className="disabled:cursor-not-allowed"
+                    />
+                  </TooltipTrigger>
+                  {editingUser && <TooltipContent><p>Username tidak dapat diubah.</p></TooltipContent>}
+                </Tooltip>
               </div>
 
               <div className="space-y-2">
@@ -404,9 +412,6 @@ export default function PenggunaPage() {
               </div>
 
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={resetForm} disabled={isSubmitting}>
-                  Batal
-                </Button>
                 <Button type="submit" disabled={isSubmitting}>
                   {editingUser ? "Simpan Perubahan" : "Tambah Pengguna"}
                 </Button>
@@ -543,5 +548,6 @@ export default function PenggunaPage() {
         </CardContent>
       </Card>
     </div>
+    </TooltipProvider>
   )
 }

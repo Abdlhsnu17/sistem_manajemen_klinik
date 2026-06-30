@@ -147,19 +147,10 @@ export default function AlatMedisPage() {
       })
     } else {
       setEditingEquipment(null)
-      let nextCode = ""
-      try {
-        nextCode = await generateEquipmentCode()
-      } catch (error) {
-        console.error("Failed to generate equipment code", error)
-        toast({
-          title: "Gagal Membuat Kode",
-          description: "Tidak dapat membuat kode alat medis baru. Anda bisa mengisinya manual.",
-        })
-      }
       setFormData({
         ...initialFormData,
-        code: nextCode,
+        // Kode akan dibuat oleh backend untuk memastikan keunikan.
+        code: "AUTO-GENERATED",
       })
     }
     setIsDialogOpen(true)
@@ -169,7 +160,9 @@ export default function AlatMedisPage() {
     try {
       let savedEquipment: MedicalEquipment
       if (editingEquipment) {
-        savedEquipment = await updateMedicalEquipment(editingEquipment.id, formData)
+        // Exclude code from update payload as it shouldn't be changed
+        const { code, ...updateData } = formData;
+        savedEquipment = await updateMedicalEquipment(editingEquipment.id, updateData)
       } else {
         savedEquipment = await createMedicalEquipment(formData)
       }
@@ -452,7 +445,8 @@ export default function AlatMedisPage() {
                   id="code"
                   value={formData.code}
                   onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                  disabled={!!editingEquipment}
+                  // Kode tidak bisa diubah setelah dibuat
+                  disabled
                 />
               </div>
               <div className="space-y-2">

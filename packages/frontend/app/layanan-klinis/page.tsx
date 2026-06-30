@@ -151,7 +151,8 @@ export default function LayananPage() {
       await refetchServices()
     } catch (error) {
       toast({
-        title: "Gagal Menghapus Layanan",
+        title: "Aksi Ditolak",
+        // Menampilkan pesan error yang lebih spesifik dari backend
         description: error instanceof Error ? error.message : "Terjadi kesalahan yang tidak diketahui.",
         variant: "destructive",
       })
@@ -327,9 +328,6 @@ export default function LayananPage() {
               </div>
 
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => resetForm()}>
-                  Batal
-                </Button>
                 <Button type="submit" disabled={!formData.name || isSubmitting}>
                   {isSubmitting
                     ? editingService
