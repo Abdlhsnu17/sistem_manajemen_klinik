@@ -53,8 +53,9 @@ import {
     Trash2,
     XCircle
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PatientCombobox } from "../laboratorium/patient-combobox";
 
 const statusColors: Record<string, string> = {
   Menunggu: "bg-chart-4 text-foreground",
@@ -99,6 +100,7 @@ const createEmptyTriageForm = (): TriageForm => ({
 })
 
 export default function AntrianPage() {
+  const searchParams = useSearchParams();
   const router = useRouter()
   const { data: appointments = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments")
   const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
@@ -115,6 +117,16 @@ export default function AntrianPage() {
     const user = getCurrentUser()
     if (!user) {
       router.push("/login")
+    }
+
+    // Handle action from other pages (e.g., from pasien/page.tsx)
+    const action = searchParams.get('action');
+    const patientId = searchParams.get('patientId');
+    if (action === 'daftar' && patientId) {
+      openCreateDialog(patientId);
+      // Clean up URL params after use
+      const newUrl = window.location.pathname;
+      window.history.replaceState({}, '', newUrl);
     }
   }, [router])
 
@@ -232,9 +244,11 @@ export default function AntrianPage() {
     }
   }
 
-  const openCreateDialog = () => {
+  const openCreateDialog = (preselectedPatientId?: string) => {
     setEditingAppointment(null)
-    setFormData(createEmptyForm())
+    const newForm = createEmptyForm();
+    if (preselectedPatientId) newForm.patientId = preselectedPatientId;
+    setFormData(newForm);
     setIsDialogOpen(true)
   }
 
@@ -363,24 +377,14 @@ export default function AntrianPage() {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="space-y-2">
-                <Label>Pasien *</Label>
-                <Select
+                <Label>Pasien *</Label> 
+                <PatientCombobox
+                  patients={patients}
                   value={formData.patientId}
-                  onValueChange={(value) =>
-                    setFormData({ ...formData, patientId: value })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih pasien" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {patients.map((patient) => (
-                      <SelectItem key={patient.id} value={patient.id}>
-                        {patient.name} - {patient.noRM}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  onValueChange={(value) => setFormData({ ...formData, patientId: value })}
+                  placeholder="Cari dan pilih pasien..."
+                  disabled={!!editingAppointment}
+                />
               </div>
 
               <div className="space-y-2">

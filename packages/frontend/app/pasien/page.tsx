@@ -1,10 +1,10 @@
 "use client"
 
-import React from "react"
+import React from "react";
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
     Dialog,
     DialogContent,
@@ -13,16 +13,16 @@ import {
     DialogHeader,
     DialogTitle,
     DialogTrigger,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select"
+} from "@/components/ui/select";
 import {
     Table,
     TableBody,
@@ -30,11 +30,11 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from "@/components/ui/table"
-import { Textarea } from "@/components/ui/textarea"
-import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data"
-import type { Appointment, MedicalRecord, Patient } from "@/lib/auth-types"
-import { getCurrentUser } from "@/lib/auth-utils"
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
+import type { Appointment, MedicalRecord, Patient } from "@/lib/auth-types";
+import { getCurrentUser } from "@/lib/auth-utils";
 import {
     calculateAge,
     createPatient,
@@ -44,7 +44,7 @@ import {
     getPatientAppointments,
     getPatientMedicalRecords,
     updatePatient,
-} from "@/lib/clinic-utils"
+} from "@/lib/clinic-utils";
 import {
     CalendarClock,
     CalendarPlus,
@@ -53,12 +53,13 @@ import {
     FileText,
     Plus,
     Search,
+    Stethoscope,
     Trash2,
     UserPlus,
-    Users,
-} from "lucide-react"
-import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+    Users
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 export default function PasienPage() {
   const router = useRouter()
@@ -68,6 +69,8 @@ export default function PasienPage() {
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null)
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null)
+  const [deletingPatient, setDeletingPatient] = useState<Patient | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [patientRecords, setPatientRecords] = useState<MedicalRecord[]>([])
   const [patientAppointments, setPatientAppointments] = useState<Appointment[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -162,15 +165,23 @@ export default function PasienPage() {
     router.push(`/antrian?patientId=${encodeURIComponent(patient.id)}`)
   }
 
-  const handleDelete = async (id: string) => {
-    if (confirm("Apakah Anda yakin ingin menghapus data pasien ini?")) {
-      try {
-        await deletePatient(id)
-        await refetch()
-      } catch (error) {
-        console.error("Error deleting patient:", error)
-        alert(`Error: ${error instanceof Error ? error.message : "Unknown error"}`)
-      }
+  const openDeleteDialog = (patient: Patient) => {
+    setDeletingPatient(patient);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleDelete = async () => {
+    if (!deletingPatient) return;
+    try {
+      await deletePatient(deletingPatient.id);
+      await refetch();
+      alert(`Pasien ${deletingPatient.name} berhasil dihapus.`);
+    } catch (error) {
+      console.error("Error deleting patient:", error);
+      alert(`Error: ${error instanceof Error ? error.message : "Unknown error"}`);
+    } finally {
+      setIsDeleteDialogOpen(false);
+      setDeletingPatient(null);
     }
   }
 
@@ -355,9 +366,6 @@ export default function PasienPage() {
                 </div>
               </div>
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={resetForm} disabled={isSubmitting}>
-                  Batal
-                </Button>
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting 
                     ? "Menyimpan..."
@@ -367,6 +375,20 @@ export default function PasienPage() {
                 </Button>
               </DialogFooter>
             </form>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-destructive" />Hapus Pasien</DialogTitle>
+              <DialogDescription>
+                Apakah Anda yakin ingin menghapus data pasien <strong>{deletingPatient?.name}</strong>? Tindakan ini akan menghapus semua data terkait dan tidak dapat dibatalkan.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>Batal</Button>
+              <Button variant="destructive" onClick={handleDelete}>Ya, Hapus</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
@@ -474,12 +496,12 @@ export default function PasienPage() {
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button
-                            variant="ghost"
-                            size="icon"
-                            title="Daftarkan kunjungan"
-                            onClick={() => handleCreateAppointment(patient)}
+                            variant="outline"
+                            size="sm"
+                            onClick={() => router.push(`/antrian?action=daftar&patientId=${patient.id}`)}
                           >
-                            <CalendarPlus className="w-4 h-4" />
+                            <Stethoscope className="w-4 h-4 mr-2" />
+                            Daftarkan Kunjungan
                           </Button>
                           <Button
                             variant="ghost"
@@ -498,7 +520,7 @@ export default function PasienPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleDelete(patient.id)}
+                            onClick={() => openDeleteDialog(patient)}
                           >
                             <Trash2 className="w-4 h-4 text-destructive" />
                           </Button>
