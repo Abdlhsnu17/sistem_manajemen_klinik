@@ -816,6 +816,7 @@ export async function initDataStore() {
       `INSERT INTO users (id, username, name, email, role, password, createdAt)
        VALUES (?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
+         username = VALUES(username),
          name = VALUES(name),
          email = VALUES(email),
          role = VALUES(role)`,

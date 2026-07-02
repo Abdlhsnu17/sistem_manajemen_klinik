@@ -32,7 +32,9 @@ export default function LupaPasswordPage() {
 
     try {
       const result = await requestPasswordReset(email)
-      setDevToken(result.devToken ?? "")
+      const localToken = result.devToken ?? ""
+      setDevToken(localToken)
+      setToken(localToken)
       setStep("reset")
     } catch (error) {
       setError(error instanceof Error ? error.message : "Permintaan gagal. Coba kembali.")
@@ -57,7 +59,7 @@ export default function LupaPasswordPage() {
 
     setIsLoading(true)
     try {
-      await resetPassword(token, newPassword)
+      await resetPassword(token.trim(), newPassword)
       setStep("success")
     } catch (error) {
       setError(error instanceof Error ? error.message : "Gagal menyetel ulang password.")

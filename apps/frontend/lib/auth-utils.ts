@@ -32,6 +32,10 @@ function sanitizeUser(user: User): SafeUser {
   return rest
 }
 
+function isExpectedAuthRejection(path: string, status: number): boolean {
+  return path.startsWith("/auth/") && [400, 401, 404, 409].includes(status)
+}
+
 async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
   const method = init.method ?? "GET"
   const requestStartedAt = Date.now()
@@ -89,6 +93,10 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
     }
 
     const message = `${method} ${path} gagal (HTTP ${response.status})${requestId ? ` [Request ID: ${requestId}]` : ""}: ${payloadMessage ?? "Permintaan autentikasi ditolak server."}`
+    if (isExpectedAuthRejection(path, response.status)) {
+      throw new Error(payloadMessage ?? message)
+    }
+
     logClientError(new Error(message), {
       module: "auth",
       action: "backend response",
@@ -115,7 +123,7 @@ export type UpdateUserPayload = Partial<RegisterPayload>
 export async function login(username: string, password: string): Promise<SafeUser> {
   const { user } = await request<{ user: User }>("/auth/login", {
     method: "POST",
-    body: { username, password },
+    body: { username: username.trim(), password },
   })
   const safeUser = sanitizeUser(user)
   setLocalSession(safeUser)
@@ -196,7 +204,7 @@ export async function requestPasswordReset(
 ): Promise<{ devToken?: string; message?: string }> {
   return request("/auth/request-password-reset", {
     method: "POST",
-    body: { email },
+    body: { email: email.trim() },
   })
 }
 
@@ -206,7 +214,7 @@ export async function resetPassword(
 ): Promise<{ success: true; message?: string }> {
   return request("/auth/reset-password", {
     method: "POST",
-    body: { token, password },
+    body: { token: token.trim(), password },
   })
 }
 

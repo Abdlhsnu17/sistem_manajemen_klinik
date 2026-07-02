@@ -14,6 +14,18 @@ type ErrorPayload = {
   requestId?: unknown
 }
 
+function serializeError(error: unknown): unknown {
+  if (error instanceof Error) {
+    return {
+      name: error.name,
+      message: getErrorMessage(error),
+      stack: error.stack,
+    }
+  }
+
+  return error
+}
+
 export function getErrorMessage(error: unknown, fallback = "Terjadi kesalahan."): string {
   if (error instanceof Error && error.message) return error.message
   if (typeof error === "string" && error.trim()) return error
@@ -37,7 +49,7 @@ export function logClientError(error: unknown, context: ClientErrorContext) {
   console.error("[client-error]", {
     ...context,
     message: getErrorMessage(error),
-    error,
+    error: serializeError(error),
   })
 }
 
