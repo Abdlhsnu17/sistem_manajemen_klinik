@@ -2,22 +2,21 @@
   "name": "sistem-klinik",
   "private": true,
   "workspaces": [
-    "packages/backend",
-    "packages/frontend",
-    "packages/db"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "dev": "npm run dev:frontend",
     "dev:all": "concurrently \"npm:dev:backend\" \"npm:dev:frontend\"",
-    "dev:frontend": "npm --prefix packages/frontend run dev",
-    "dev:backend": "npm --prefix packages/backend run dev",
+    "dev:frontend": "npm --prefix apps/frontend run dev",
+    "dev:backend": "npm --prefix apps/backend run dev",
 
     "build": "npm run build:backend && npm run build:frontend",
-    "build:backend": "npm --prefix packages/backend run build",
-    "build:frontend": "npm --prefix packages/frontend run build",
+    "build:backend": "npm --prefix apps/backend run build",
+    "build:frontend": "npm --prefix apps/frontend run build",
 
-    "start:frontend": "npm --prefix packages/frontend run start",
-    "lint:frontend": "npm --prefix packages/frontend run lint"
+    "start:frontend": "npm --prefix apps/frontend run start",
+    "lint:frontend": "npm --prefix apps/frontend run lint"
   },
   "devDependencies": {
     "concurrently": "^8.2.2",

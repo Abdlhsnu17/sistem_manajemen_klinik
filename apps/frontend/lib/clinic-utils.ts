@@ -1,0 +1,855 @@
+import type { FinancialSummary, MorbidityEntry, VisitCounts } from "./api-client";
+import { apiClient } from "./api-client";
+import type {
+    Appointment,
+    AuditLog,
+    Bed,
+    BillingRecord,
+    ClinicSetting,
+    Doctor,
+    DoctorVisitNote,
+    DocumentCategory,
+    DocumentUpload,
+    InpatientAdmission,
+    InsuranceBridgeMember,
+    InsuranceProfile,
+    LabOrder,
+    LabResult,
+    MedicalEquipment,
+    MedicalRecord,
+    Medicine,
+    Patient,
+    PatientNotification,
+    PaymentRecord,
+    PaymentSummary,
+    PharmacyRequest,
+    SatisfactionSurvey,
+    Service,
+} from "./auth-types";
+
+// Cache untuk mengurangi API calls (optional optimization)
+type CacheEntry<T> = {
+  data: T
+  timestamp: number
+}
+const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
+
+class DataCache {
+  private patients: CacheEntry<Patient[]> | null = null
+  private doctors: CacheEntry<Doctor[]> | null = null
+  private services: CacheEntry<Service[]> | null = null
+  private appointments: CacheEntry<Appointment[]> | null = null
+  private medicalRecords: CacheEntry<MedicalRecord[]> | null = null
+  private medicines: CacheEntry<Medicine[]> | null = null
+  private equipments: CacheEntry<MedicalEquipment[]> | null = null
+  private payments: CacheEntry<PaymentRecord[]> | null = null
+  private billingRecords: CacheEntry<BillingRecord[]> | null = null
+  private labOrders: CacheEntry<LabOrder[]> | null = null
+  private labResults: CacheEntry<LabResult[]> | null = null
+  private pharmacyRequests: CacheEntry<PharmacyRequest[]> | null = null
+  private insuranceProfiles: CacheEntry<InsuranceProfile[]> | null = null
+  private insuranceBridgeMembers: CacheEntry<InsuranceBridgeMember[]> | null = null
+  private beds: CacheEntry<Bed[]> | null = null
+  private inpatientAdmissions: CacheEntry<InpatientAdmission[]> | null = null
+  private doctorVisitNotes: CacheEntry<DoctorVisitNote[]> | null = null
+  private patientNotifications: CacheEntry<PatientNotification[]> | null = null
+  private satisfactionSurveys: CacheEntry<SatisfactionSurvey[]> | null = null
+  private clinicSettings: CacheEntry<ClinicSetting[]> | null = null
+  private auditLogs: CacheEntry<AuditLog[]> | null = null
+
+  private isExpired(entry: CacheEntry<any> | null): boolean {
+    if (!entry) return true
+    return Date.now() - entry.timestamp > CACHE_DURATION
+  }
+
+  get(key: string): any {
+    const entry = (this as any)[key]
+    if (this.isExpired(entry)) {
+      (this as any)[key] = null
+      return null
+    }
+    return entry?.data ?? null
+  }
+
+  set(key: string, data: any): void {
+    (this as any)[key] = { data, timestamp: Date.now() }
+  }
+
+  clear(key?: string): void {
+    if (key) {
+      (this as any)[key] = null
+    } else {
+      this.patients = null
+      this.doctors = null
+      this.services = null
+      this.appointments = null
+      this.medicalRecords = null
+      this.medicines = null
+      this.equipments = null
+      this.payments = null
+      this.billingRecords = null
+      this.labOrders = null
+      this.labResults = null
+      this.pharmacyRequests = null
+      this.insuranceProfiles = null
+      this.insuranceBridgeMembers = null
+      this.beds = null
+      this.inpatientAdmissions = null
+      this.doctorVisitNotes = null
+      this.patientNotifications = null
+      this.satisfactionSurveys = null
+      this.clinicSettings = null
+      this.auditLogs = null
+    }
+  }
+}
+
+const cache = new DataCache()
+
+// Patient functions
+export async function getPatients(): Promise<Patient[]> {
+  const cached = cache.get("patients")
+  if (cached) return cached
+
+  try {
+    const data = await apiClient.getPatients()
+    cache.set("patients", data)
+    return data
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("Anda tidak memiliki akses")) {
+      return []
+    }
+    throw error
+  }
+}
+
+export async function getPatient(id: string): Promise<Patient> {
+  return apiClient.getPatient(id)
+}
+
+export async function createPatient(patient: Omit<Patient, "id" | "createdAt" | "updatedAt">): Promise<Patient> {
+  const newPatient = await apiClient.createPatient(patient)
+  cache.clear("patients")
+  return newPatient
+}
+
+export async function updatePatient(id: string, patient: Partial<Patient>): Promise<Patient> {
+  const updated = await apiClient.updatePatient(id, patient)
+  cache.clear("patients")
+  return updated
+}
+
+export async function deletePatient(id: string): Promise<void> {
+  await apiClient.deletePatient(id)
+  cache.clear("patients")
+}
+
+export async function generateNoRM(): Promise<string> {
+  const date = new Date()
+  const year = date.getFullYear().toString().slice(-2)
+  const month = (date.getMonth() + 1).toString().padStart(2, "0")
+  const patients = await getPatients()
+  const count = (patients.length + 1).toString().padStart(4, "0")
+  return `RM${year}${month}${count}`
+}
+
+// Doctor functions
+export async function getDoctors(): Promise<Doctor[]> {
+  const cached = cache.get("doctors")
+  if (cached) return cached
+  
+  const data = await apiClient.getDoctors()
+  cache.set("doctors", data)
+  return data
+}
+
+export async function getDoctor(id: string): Promise<Doctor> {
+  return apiClient.getDoctor(id)
+}
+
+export async function createDoctor(doctor: Omit<Doctor, "id" | "createdAt">): Promise<Doctor> {
+  const newDoctor = await apiClient.createDoctor(doctor)
+  cache.clear("doctors")
+  return newDoctor
+}
+
+export async function updateDoctor(id: string, doctor: Partial<Doctor>): Promise<Doctor> {
+  const updated = await apiClient.updateDoctor(id, doctor)
+  cache.clear("doctors")
+  return updated
+}
+
+export async function deleteDoctor(id: string): Promise<void> {
+  await apiClient.deleteDoctor(id)
+  cache.clear("doctors")
+}
+
+// Service functions
+export async function getServices(): Promise<Service[]> {
+  const cached = cache.get("services")
+  if (cached) return cached
+  
+  const data = await apiClient.getServices()
+  cache.set("services", data)
+  return data
+}
+
+export async function getService(id: string): Promise<Service> {
+  return apiClient.getService(id)
+}
+
+export async function createService(service: Omit<Service, "id">): Promise<Service> {
+  const newService = await apiClient.createService(service)
+  cache.clear("services")
+  return newService
+}
+
+export async function updateService(id: string, service: Partial<Service>): Promise<Service> {
+  const updated = await apiClient.updateService(id, service)
+  cache.clear("services")
+  return updated
+}
+
+export async function deleteService(id: string): Promise<void> {
+  await apiClient.deleteService(id)
+  cache.clear("services")
+}
+
+export async function getClinicSettings(): Promise<ClinicSetting[]> {
+  const cached = cache.get("clinicSettings")
+  if (cached) return cached
+
+  const data = await apiClient.getClinicSettings()
+  cache.set("clinicSettings", data)
+  return data
+}
+
+export async function updateClinicSetting(id: string, payload: Partial<ClinicSetting>): Promise<ClinicSetting> {
+  const updated = await apiClient.updateClinicSetting(id, payload)
+  cache.clear("clinicSettings")
+  return updated
+}
+
+// Appointment functions
+export async function getAppointments(): Promise<Appointment[]> {
+  const cached = cache.get("appointments")
+  if (cached) return cached
+
+  try {
+    const data = await apiClient.getAppointments()
+    cache.set("appointments", data)
+    return data
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("Anda tidak memiliki akses")) {
+      return []
+    }
+    throw error
+  }
+}
+
+export async function getAppointment(id: string): Promise<Appointment> {
+  return apiClient.getAppointment(id)
+}
+
+export async function createAppointment(appointment: Omit<Appointment, "id" | "createdAt">): Promise<Appointment> {
+  const newAppointment = await apiClient.createAppointment(appointment)
+  cache.clear("appointments")
+  return newAppointment
+}
+
+export async function updateAppointment(id: string, appointment: Partial<Appointment>): Promise<Appointment> {
+  const updated = await apiClient.updateAppointment(id, appointment)
+  cache.clear("appointments")
+  return updated
+}
+
+export async function deleteAppointment(id: string): Promise<void> {
+  await apiClient.deleteAppointment(id)
+  cache.clear("appointments")
+}
+
+export async function getTodayAppointments(): Promise<Appointment[]> {
+  const today = new Date().toISOString().split("T")[0]
+  const appointments = await getAppointments()
+  return appointments.filter((a) => a.date === today)
+}
+
+export async function getNextQueueNumber(date: string): Promise<number> {
+  const appointments = await getAppointments()
+  const dayAppointments = appointments.filter((a) => a.date === date)
+  if (dayAppointments.length === 0) return 1
+  return Math.max(...dayAppointments.map((a) => a.queueNumber)) + 1
+}
+
+export async function getPatientAppointments(patientId: string): Promise<Appointment[]> {
+  const appointments = await getAppointments()
+  return appointments
+    .filter((appointment) => appointment.patientId === patientId)
+    .sort((a, b) => `${b.date}T${b.time}`.localeCompare(`${a.date}T${a.time}`))
+}
+
+// Medical Record functions
+export async function getMedicalRecords(): Promise<MedicalRecord[]> {
+  const cached = cache.get("medicalRecords")
+  if (cached) return cached
+  
+  const data = await apiClient.getMedicalRecords()
+  cache.set("medicalRecords", data)
+  return data
+}
+
+export async function getMedicalRecord(id: string): Promise<MedicalRecord> {
+  return apiClient.getMedicalRecord(id)
+}
+
+export async function createMedicalRecord(record: Omit<MedicalRecord, "id" | "createdAt" | "updatedAt">): Promise<MedicalRecord> {
+  const newRecord = await apiClient.createMedicalRecord(record)
+  cache.clear("medicalRecords")
+  cache.clear("pharmacyRequests")
+  cache.clear("labOrders")
+  cache.clear("billingRecords")
+  cache.clear("auditLogs")
+  return newRecord
+}
+
+export async function updateMedicalRecord(id: string, record: Partial<MedicalRecord>): Promise<MedicalRecord> {
+  const updated = await apiClient.updateMedicalRecord(id, record)
+  cache.clear("medicalRecords")
+  cache.clear("pharmacyRequests")
+  cache.clear("labOrders")
+  cache.clear("billingRecords")
+  cache.clear("auditLogs")
+  return updated
+}
+
+export async function deleteMedicalRecord(id: string): Promise<void> {
+  await apiClient.deleteMedicalRecord(id)
+  cache.clear("medicalRecords")
+  cache.clear("pharmacyRequests")
+  cache.clear("labOrders")
+  cache.clear("billingRecords")
+  cache.clear("auditLogs")
+}
+
+export async function getPatientMedicalRecords(patientId: string): Promise<MedicalRecord[]> {
+  const records = await getMedicalRecords()
+  return records.filter((r) => r.patientId === patientId)
+}
+
+export async function getLabResults(): Promise<LabResult[]> {
+  const cached = cache.get("labResults")
+  if (cached) return cached
+  
+  const data = await apiClient.getLabResults()
+  cache.set("labResults", data)
+  return data
+}
+
+export async function getLabResult(id: string): Promise<LabResult> {
+  return apiClient.getLabResult(id)
+}
+
+export async function createLabResult(result: Omit<LabResult, "id" | "createdAt" | "updatedAt">): Promise<LabResult> {
+  const newResult = await apiClient.createLabResult(result)
+  cache.clear("labResults")
+  return newResult
+}
+
+export async function updateLabResult(id: string, result: Partial<LabResult>): Promise<LabResult> {
+  const updated = await apiClient.updateLabResult(id, result)
+  cache.clear("labResults")
+  return updated
+}
+
+export async function deleteLabResult(id: string): Promise<void> {
+  await apiClient.deleteLabResult(id)
+  cache.clear("labResults")
+}
+
+export async function getPatientLabResults(patientId: string): Promise<LabResult[]> {
+  const results = await getLabResults()
+  return results.filter((result) => result.patientId === patientId)
+}
+
+export async function getDocuments(category?: DocumentCategory): Promise<DocumentUpload[]> {
+  return apiClient.getDocuments(category)
+}
+
+export async function uploadDocument(payload: {
+  title: string
+  category: DocumentCategory
+  description?: string
+  file: File
+  uploader?: string
+}): Promise<DocumentUpload> {
+  const formData = new FormData()
+  formData.append("title", payload.title)
+  formData.append("category", payload.category)
+  if (payload.description) {
+    formData.append("description", payload.description)
+  }
+  if (payload.uploader) {
+    formData.append("uploader", payload.uploader)
+  }
+  formData.append("file", payload.file)
+  return apiClient.uploadDocument(formData)
+}
+
+export async function deleteDocument(id: string): Promise<void> {
+  await apiClient.deleteDocument(id)
+}
+
+export async function getPayments(): Promise<PaymentRecord[]> {
+  const cached = cache.get("payments")
+  if (cached) return cached
+  
+  const data = await apiClient.getPayments()
+  cache.set("payments", data)
+  return data
+}
+
+export async function getPayment(id: string): Promise<PaymentRecord> {
+  return apiClient.getPayment(id)
+}
+
+export async function createPayment(payment: Omit<PaymentRecord, "id" | "createdAt">): Promise<PaymentRecord> {
+  const newPayment = await apiClient.createPayment(payment)
+  cache.clear("payments")
+  cache.clear("billingRecords")
+  return newPayment
+}
+
+export async function updatePayment(id: string, payment: Partial<PaymentRecord>): Promise<PaymentRecord> {
+  const updated = await apiClient.updatePayment(id, payment)
+  cache.clear("payments")
+  cache.clear("billingRecords")
+  return updated
+}
+
+export async function deletePayment(id: string): Promise<void> {
+  await apiClient.deletePayment(id)
+  cache.clear("payments")
+  cache.clear("billingRecords")
+}
+
+export async function addPayment(payment: Omit<PaymentRecord, "id" | "createdAt">): Promise<PaymentRecord> {
+  return createPayment(payment)
+}
+
+export async function getPaymentSummaries(): Promise<PaymentSummary[]> {
+  const [records, appointments, services, medicines] = await Promise.all([
+    getMedicalRecords(),
+    getAppointments(),
+    getServices(),
+    getMedicines(),
+  ])
+
+  return records.map((record) => {
+    const appointment = appointments.find((item) => item.id === record.appointmentId)
+    const appointmentServiceIds =
+      appointment?.serviceIds?.length && appointment.serviceIds.length > 0
+        ? appointment.serviceIds
+        : appointment?.serviceId
+          ? [appointment.serviceId]
+          : []
+    const resolvedServices = appointmentServiceIds
+      .map((id) => services.find((service) => service.id === id))
+      .filter((service): service is Service => Boolean(service))
+    const serviceCost = resolvedServices.reduce((sum, service) => sum + service.price, 0)
+    const medicineCost = (record.prescription ?? []).reduce((sum, prescription) => {
+      const medicine = medicines.find((item) => item.id === prescription.medicineId)
+      return sum + (medicine?.price ?? 0) * prescription.quantity
+    }, 0)
+    const serviceNames =
+      resolvedServices.length > 0
+        ? resolvedServices.map((service) => service.name)
+        : appointment?.serviceName
+          ? [appointment.serviceName]
+          : ["Layanan Klinik"]
+    const category =
+      resolvedServices.length > 0
+        ? Array.from(new Set(resolvedServices.map((service) => service.category))).join(", ")
+        : "Layanan"
+
+    return {
+      id: record.id,
+      patientId: record.patientId,
+      patientName: appointment?.patientName ?? "Pasien",
+      serviceName: serviceNames.join(", "),
+      serviceDetails: serviceNames.join(", "),
+      category,
+      date: record.date,
+      visitDate: record.date,
+      treatment: record.treatment,
+      medicines: (record.prescription ?? []).map((prescription) => prescription.medicineName),
+      serviceCost,
+      medicineCost,
+      total: serviceCost + medicineCost,
+      totalAmount: serviceCost + medicineCost,
+    }
+  })
+}
+
+// Utility functions
+export function formatCurrency(amount: number): string {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    minimumFractionDigits: 0,
+  }).format(amount)
+}
+
+export function formatBytes(bytes: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB"]
+  let value = bytes
+  let index = 0
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024
+    index += 1
+  }
+  return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`
+}
+
+export function formatDate(dateString: string): string {
+  return new Date(dateString).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  })
+}
+
+export function formatTime(timeString: string): string {
+  return timeString
+}
+
+export function calculateAge(birthDate: string): number {
+  const today = new Date()
+  const birth = new Date(birthDate)
+  let age = today.getFullYear() - birth.getFullYear()
+  const monthDiff = today.getMonth() - birth.getMonth()
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+    age--
+  }
+  return age
+}
+
+// Medicine functions
+export async function getMedicines(): Promise<Medicine[]> {
+  const cached = cache.get("medicines")
+  if (cached) return cached
+  
+  try {
+    const data = await apiClient.getMedicines()
+    cache.set("medicines", data)
+    return data
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("Anda tidak memiliki akses")) {
+      return []
+    }
+    throw error
+  }
+}
+
+export async function getMedicine(id: string): Promise<Medicine> {
+  return apiClient.getMedicine(id)
+}
+
+export async function createMedicine(medicine: Omit<Medicine, "id" | "createdAt" | "updatedAt">): Promise<Medicine> {
+  const newMedicine = await apiClient.createMedicine(medicine)
+  cache.clear("medicines")
+  return newMedicine
+}
+
+export async function updateMedicine(id: string, medicine: Partial<Medicine>): Promise<Medicine> {
+  const updated = await apiClient.updateMedicine(id, medicine)
+  cache.clear("medicines")
+  return updated
+}
+
+export async function deleteMedicine(id: string): Promise<void> {
+  await apiClient.deleteMedicine(id)
+  cache.clear("medicines")
+}
+
+export async function generateMedicineCode(): Promise<string> {
+  const medicines = await getMedicines()
+  const count = (medicines.length + 1).toString().padStart(3, "0")
+  return `OBT${count}`
+}
+
+export function updateMedicineStatus(medicine: Pick<Medicine, "stock" | "minStock">): Medicine["status"] {
+  const stock = medicine.stock ?? 0
+  const minStock = medicine.minStock ?? 0
+  if (stock === 0) return "Habis"
+  if (stock <= minStock) return "Stok Rendah"
+  return "Tersedia"
+}
+
+// Medical Equipment functions
+export async function getMedicalEquipments(): Promise<MedicalEquipment[]> {
+  const cached = cache.get("equipments")
+  if (cached) return cached
+  
+  const data = await apiClient.getMedicalEquipments()
+  cache.set("equipments", data)
+  return data
+}
+
+export async function getMedicalEquipment(id: string): Promise<MedicalEquipment> {
+  return apiClient.getMedicalEquipment(id)
+}
+
+export async function createMedicalEquipment(equipment: Omit<MedicalEquipment, "id" | "createdAt" | "updatedAt">): Promise<MedicalEquipment> {
+  const newEquipment = await apiClient.createMedicalEquipment(equipment)
+  cache.clear("equipments")
+  return newEquipment
+}
+
+export async function updateMedicalEquipment(id: string, equipment: Partial<MedicalEquipment>): Promise<MedicalEquipment> {
+  const updated = await apiClient.updateMedicalEquipment(id, equipment)
+  cache.clear("equipments")
+  return updated
+}
+
+export async function deleteMedicalEquipment(id: string): Promise<void> {
+  await apiClient.deleteMedicalEquipment(id)
+  cache.clear("equipments")
+}
+
+export async function generateEquipmentCode(): Promise<string> {
+  const equipments = await getMedicalEquipments()
+  const count = (equipments.length + 1).toString().padStart(3, "0")
+  return `ALT${count}`
+}
+
+// Pharmacy functions
+export async function getPharmacyRequests(): Promise<PharmacyRequest[]> {
+  const cached = cache.get("pharmacyRequests")
+  if (cached) return cached
+  const data = await apiClient.getPharmacyRequests()
+  cache.set("pharmacyRequests", data)
+  return data
+}
+
+export async function getLabOrders(): Promise<LabOrder[]> {
+  const cached = cache.get("labOrders")
+  if (cached) return cached
+  const data = await apiClient.getLabOrders()
+  cache.set("labOrders", data)
+  return data
+}
+
+export async function updateLabOrder(id: string, payload: Partial<LabOrder>): Promise<LabOrder> {
+  const updated = await apiClient.updateLabOrder(id, payload)
+  cache.clear("labOrders")
+  return updated
+}
+
+export async function getBillingRecords(): Promise<BillingRecord[]> {
+  const cached = cache.get("billingRecords")
+  if (cached) return cached
+  const data = await apiClient.getBillingRecords()
+  cache.set("billingRecords", data)
+  return data
+}
+
+export async function getAuditLogs(): Promise<AuditLog[]> {
+  const cached = cache.get("auditLogs")
+  if (cached) return cached
+  const data = await apiClient.getAuditLogs()
+  cache.set("auditLogs", data)
+  return data
+}
+
+export async function updatePharmacyRequest(id: string, payload: Partial<PharmacyRequest>): Promise<PharmacyRequest> {
+  const updated = await apiClient.updatePharmacyRequest(id, payload)
+  cache.clear("pharmacyRequests")
+  cache.clear("medicines")
+  cache.clear("auditLogs")
+  return updated
+}
+
+export async function fulfillPharmacyRequest(id: string): Promise<PharmacyRequest> {
+  return updatePharmacyRequest(id, { status: "fulfilled" })
+}
+
+export async function returnPharmacyRequest(id: string): Promise<PharmacyRequest> {
+  return updatePharmacyRequest(id, {
+    status: "cancelled",
+    dispensingNotes: "Retur obat ditandai dari modul farmasi.",
+  })
+}
+
+export async function deletePharmacyRequest(id: string): Promise<void> {
+  await apiClient.deletePharmacyRequest(id)
+  cache.clear("pharmacyRequests")
+}
+
+// Report helpers
+export async function getMorbidityReport(): Promise<MorbidityEntry[]> {
+  return apiClient.getReportsMorbidity()
+}
+
+export async function getVisitReport(): Promise<VisitCounts> {
+  return apiClient.getReportsVisits()
+}
+
+export async function getFinancialReport(): Promise<FinancialSummary> {
+  return apiClient.getReportsFinancials()
+}
+
+// Insurance helpers
+export async function getInsuranceProfiles(): Promise<InsuranceProfile[]> {
+  const cached = cache.get("insuranceProfiles")
+  if (cached) return cached
+  const data = await apiClient.getInsuranceProfiles()
+  cache.set("insuranceProfiles", data)
+  return data
+}
+
+export async function saveInsuranceProfile(profile: Partial<InsuranceProfile>): Promise<InsuranceProfile> {
+  const payload = profile.id ? await apiClient.updateInsuranceProfile(profile.id, profile) : await apiClient.createInsuranceProfile(profile)
+  cache.clear("insuranceProfiles")
+  return payload
+}
+
+export async function deleteInsuranceProfile(id: string): Promise<void> {
+  await apiClient.deleteInsuranceProfile(id)
+  cache.clear("insuranceProfiles")
+}
+
+export async function getInsuranceBridgeMembers(): Promise<InsuranceBridgeMember[]> {
+  const cached = cache.get("insuranceBridgeMembers")
+  if (cached) return cached
+  const data = await apiClient.getInsuranceBridgeMembers()
+  cache.set("insuranceBridgeMembers", data)
+  return data
+}
+
+export async function verifyBpjsMember(participantNumber: string) {
+  return apiClient.verifyBpjs(participantNumber)
+}
+
+// Hospital helpers
+export async function getBeds(): Promise<Bed[]> {
+  const cached = cache.get("beds")
+  if (cached) return cached
+  const data = await apiClient.getBeds()
+  cache.set("beds", data)
+  return data
+}
+
+export async function updateBed(id: string, payload: Partial<Bed>): Promise<Bed> {
+  const updated = await apiClient.updateBed(id, payload)
+  cache.clear("beds")
+  return updated
+}
+
+export async function getAdmissions(): Promise<InpatientAdmission[]> {
+  const cached = cache.get("inpatientAdmissions")
+  if (cached) return cached
+  const data = await apiClient.getAdmissions()
+  cache.set("inpatientAdmissions", data)
+  return data
+}
+
+export async function createAdmission(admission: Partial<InpatientAdmission>): Promise<InpatientAdmission> {
+  const created = await apiClient.createAdmission(admission)
+  cache.clear("inpatientAdmissions")
+  return created
+}
+
+export async function updateAdmission(id: string, payload: Partial<InpatientAdmission>): Promise<{ admission: InpatientAdmission; bed?: Bed | null } | null> {
+  try {
+    const result = await apiClient.updateAdmission(id, payload)
+    cache.clear("inpatientAdmissions")
+    cache.clear("beds")
+    return result
+  } catch (error) {
+    console.error("Gagal memperbarui admission", error)
+    return null
+  }
+}
+
+export async function deleteAdmission(id: string): Promise<boolean> {
+  const success = await apiClient.deleteAdmission(id)
+  cache.clear("inpatientAdmissions")
+  cache.clear("beds")
+  return success
+}
+
+export async function dischargeAdmission(
+  admissionId: string,
+  disposition: "discharged" | "referred" | "deceased" = "discharged"
+): Promise<{ admission: InpatientAdmission; bed?: Bed | null }> {
+  const result = await apiClient.dischargeAdmission(admissionId, disposition)
+  cache.clear("inpatientAdmissions")
+  cache.clear("beds")
+  return result
+}
+
+export async function getVisitNotes(): Promise<DoctorVisitNote[]> {
+  const cached = cache.get("doctorVisitNotes")
+  if (cached) return cached
+  const data = await apiClient.getVisitNotes()
+  cache.set("doctorVisitNotes", data)
+  return data
+}
+
+export async function createVisitNote(note: Partial<DoctorVisitNote>): Promise<DoctorVisitNote> {
+  const created = await apiClient.createVisitNote(note)
+  cache.clear("doctorVisitNotes")
+  return created
+}
+
+export async function updateVisitNote(id: string, note: Partial<DoctorVisitNote>): Promise<DoctorVisitNote | null> {
+  try {
+    const updated = await apiClient.updateVisitNote(id, note)
+    cache.clear("doctorVisitNotes")
+    return updated
+  } catch (error) {
+    console.error("Gagal memperbarui catatan visit dokter", error)
+    return null
+  }
+}
+
+export async function deleteVisitNote(id: string): Promise<boolean> {
+  await apiClient.deleteVisitNote(id)
+  cache.clear("doctorVisitNotes")
+  return true
+}
+
+// Communications & engagement
+export async function getPatientNotifications(): Promise<PatientNotification[]> {
+  const cached = cache.get("patientNotifications")
+  if (cached) return cached
+  const data = await apiClient.getPatientNotifications()
+  cache.set("patientNotifications", data)
+  return data
+}
+
+export async function schedulePatientNotification(notification: Partial<PatientNotification>): Promise<PatientNotification> {
+  const created = await apiClient.createPatientNotification(notification)
+  cache.clear("patientNotifications")
+  return created
+}
+
+export async function markNotificationAsSent(id: string): Promise<PatientNotification> {
+  const updated = await apiClient.updatePatientNotification(id, { status: "sent", updatedAt: new Date().toISOString() })
+  cache.clear("patientNotifications")
+  return updated
+}
+
+export async function getSatisfactionSurveys(): Promise<SatisfactionSurvey[]> {
+  const cached = cache.get("satisfactionSurveys")
+  if (cached) return cached
+  const data = await apiClient.getSatisfactionSurveys()
+  cache.set("satisfactionSurveys", data)
+  return data
+}
+
+export async function submitSatisfactionSurvey(survey: Partial<SatisfactionSurvey>): Promise<SatisfactionSurvey> {
+  const created = await apiClient.createSatisfactionSurvey(survey)
+  cache.clear("satisfactionSurveys")
+  return created
+}
