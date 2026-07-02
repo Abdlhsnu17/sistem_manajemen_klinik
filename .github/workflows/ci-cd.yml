@@ -53,16 +53,16 @@ jobs:
         run: npm ci
 
       - name: Test backend
-        run: npm test --prefix packages/backend -- --runInBand
+        run: npm test --prefix apps/backend -- --runInBand
 
       - name: Test frontend
-        run: npm test --prefix packages/frontend
+        run: npm test --prefix apps/frontend
 
       - name: Build backend
-        run: npm run build --prefix packages/backend
+        run: npm run build --prefix apps/backend
 
       - name: Build frontend
-        run: npm run build --prefix packages/frontend
+        run: npm run build --prefix apps/frontend
 
   deploy:
     name: Deploy
@@ -96,4 +96,4 @@ jobs:
             set -e
             cd "${{ env.DEPLOY_PATH }}"
             git pull
-            docker compose up -d --build
+            docker compose -f docker/compose.yml up -d --build
