@@ -2,6 +2,12 @@
   "name": "@sistem-klinik/types",
   "version": "1.0.0",
   "private": true,
-  "main": "index.ts",
-  "types": "index.ts"
+  "main": "dist/index.js",
+  "types": "index.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  }
 }

@@ -17,6 +17,7 @@ COPY apps/backend/tsconfig.json apps/backend/tsconfig.json
 COPY apps/backend/src apps/backend/src
 COPY packages packages
 RUN npm run build --workspace @sistem-klinik/config \
+  && npm run build --workspace @sistem-klinik/types \
   && npm run build --workspace @sistem-klinik/utils \
   && npm run build --workspace @sistem-klinik/database
 RUN npm run build --workspace @sistem-klinik/backend
@@ -39,6 +40,7 @@ COPY packages packages
 COPY --from=build /app/apps/backend/dist apps/backend/dist
 COPY --from=build /app/packages/config/dist packages/config/dist
 COPY --from=build /app/packages/database/dist packages/database/dist
+COPY --from=build /app/packages/types/dist packages/types/dist
 COPY --from=build /app/packages/utils/dist packages/utils/dist
 COPY apps/backend/src/data apps/backend/dist/data
 RUN mkdir -p apps/backend/uploads
