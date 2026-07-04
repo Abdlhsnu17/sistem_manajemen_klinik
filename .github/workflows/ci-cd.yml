@@ -96,4 +96,13 @@ jobs:
             set -e
             cd "${{ env.DEPLOY_PATH }}"
             git pull
-            docker compose -f docker/compose.yml up -d --build
+            compose() {
+              docker compose -f docker/compose.yml -p "${COMPOSE_PROJECT_NAME:-docker}" "$@"
+            }
+            if ! compose up -d --build --wait --wait-timeout 180; then
+              compose ps
+              compose logs --tail=200 backend
+              exit 1
+            fi
+            compose ps
+            compose logs --tail=80 backend

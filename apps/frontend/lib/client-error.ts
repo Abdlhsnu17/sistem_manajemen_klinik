@@ -14,6 +14,14 @@ type ErrorPayload = {
   requestId?: unknown
 }
 
+type ApiErrorContext = {
+  method?: string
+  path?: string
+  status?: number
+  payloadMessage?: string | null
+  fallbackMessage?: string
+}
+
 function serializeError(error: unknown): unknown {
   if (error instanceof Error) {
     return {
@@ -63,4 +71,48 @@ export function getApiRequestId(payload: unknown): string | null {
   if (!payload || typeof payload !== "object") return null
   const { requestId } = payload as ErrorPayload
   return typeof requestId === "string" && requestId.trim() ? requestId : null
+}
+
+export function getFriendlyApiErrorMessage({
+  method,
+  path,
+  status,
+  payloadMessage,
+  fallbackMessage = "Terjadi kesalahan. Silakan coba lagi.",
+}: ApiErrorContext): string {
+  const message = payloadMessage?.trim()
+  if (message) return message
+
+  if (status === 400 || status === 422) {
+    return "Data belum valid. Periksa kembali isian Anda."
+  }
+
+  if (status === 401) {
+    if (path?.startsWith("/auth/login")) {
+      return "Username atau password salah."
+    }
+    return "Sesi Anda telah berakhir. Silakan masuk kembali."
+  }
+
+  if (status === 403) {
+    return "Anda tidak memiliki izin untuk melakukan aksi ini."
+  }
+
+  if (status === 404) {
+    return "Data yang diminta tidak ditemukan."
+  }
+
+  if (status === 409) {
+    return "Data sudah ada atau terjadi konflik. Muat ulang lalu coba lagi."
+  }
+
+  if (typeof status === "number" && status >= 500) {
+    return "Terjadi kesalahan pada server. Silakan coba lagi."
+  }
+
+  if (method && path) {
+    return `${method} ${path} gagal. ${fallbackMessage}`
+  }
+
+  return fallbackMessage
 }

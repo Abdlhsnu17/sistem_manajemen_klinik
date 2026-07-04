@@ -14,7 +14,9 @@ RUN npm ci --workspace @sistem-klinik/frontend --include-workspace-root
 FROM dependencies AS build
 
 ARG NEXT_PUBLIC_API_URL=/api
+ARG BACKEND_INTERNAL_URL=http://backend:4004
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV BACKEND_INTERNAL_URL=$BACKEND_INTERNAL_URL
 
 COPY apps/frontend apps/frontend
 RUN npm run build --workspace @sistem-klinik/frontend

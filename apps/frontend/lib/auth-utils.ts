@@ -1,6 +1,6 @@
 import { buildApiBaseUrl } from "./api-base";
 import type { SafeUser, User } from "./auth-types";
-import { getApiPayloadMessage, getApiRequestId, logClientError } from "./client-error";
+import { getApiPayloadMessage, getApiRequestId, getFriendlyApiErrorMessage, logClientError } from "./client-error";
 
 const CURRENT_USER_KEY = "clinic_current_user"
 const SESSION_UPDATED_AT_KEY = "clinic_session_updated_at"
@@ -61,7 +61,7 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
     })
   } catch (error) {
     logClientError(error, { module: "auth", action: "network request", method, path })
-    throw new Error(`${method} ${path} gagal: tidak dapat terhubung ke server backend.`)
+    throw new Error("Tidak dapat terhubung ke server backend. Periksa koneksi Anda lalu coba lagi.")
   }
 
   const contentType = response.headers.get("content-type") ?? ""
@@ -79,7 +79,7 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
         path,
         status: response.status,
       })
-      throw new Error(`${method} ${path} gagal: respons server tidak dapat dibaca sebagai JSON.`)
+      throw new Error("Respons server tidak dapat dibaca. Coba lagi beberapa saat.")
     }
   }
 
@@ -88,13 +88,16 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
     const payloadMessage = getApiPayloadMessage(payload)
     const requestId = getApiRequestId(payload)
 
-    if (path === "/auth/login" && response.status === 401) {
-      throw new Error(payloadMessage ?? "Username atau password salah")
-    }
+    const message = getFriendlyApiErrorMessage({
+      method,
+      path,
+      status: response.status,
+      payloadMessage,
+      fallbackMessage: "Permintaan autentikasi ditolak server.",
+    })
 
-    const message = `${method} ${path} gagal (HTTP ${response.status})${requestId ? ` [Request ID: ${requestId}]` : ""}: ${payloadMessage ?? "Permintaan autentikasi ditolak server."}`
     if (isExpectedAuthRejection(path, response.status)) {
-      throw new Error(payloadMessage ?? message)
+      throw new Error(message)
     }
 
     logClientError(new Error(message), {
@@ -104,7 +107,7 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
       path,
       status: response.status,
     })
-    throw new Error(message)
+    throw new Error(message + (requestId ? ` (Request ID: ${requestId})` : ""))
   }
 
   return payload as T
