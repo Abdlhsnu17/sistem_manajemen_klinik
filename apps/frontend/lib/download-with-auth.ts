@@ -1,4 +1,4 @@
-import { getAuthToken } from "./auth-utils"
+import { getAuthToken } from "./auth-utils";
 
 async function fetchAsBlob(url: string): Promise<Blob> {
   const token = getAuthToken()
@@ -7,7 +7,7 @@ async function fetchAsBlob(url: string): Promise<Blob> {
     credentials: "include",
   })
   if (!response.ok) {
-    throw new Error(`Gagal mengambil berkas (HTTP ${response.status})`)
+    throw new Error("Gagal mengambil berkas. Silakan coba lagi.")
   }
   return response.blob()
 }

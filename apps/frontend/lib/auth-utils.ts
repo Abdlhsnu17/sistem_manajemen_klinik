@@ -1,6 +1,6 @@
 import { buildApiBaseUrl } from "./api-base";
 import type { SafeUser, User } from "./auth-types";
-import { getApiPayloadMessage, getApiRequestId, getFriendlyApiErrorMessage, logClientError } from "./client-error";
+import { getApiPayloadMessage, getFriendlyApiErrorMessage, logClientError } from "./client-error";
 
 const CURRENT_USER_KEY = "clinic_current_user"
 const SESSION_UPDATED_AT_KEY = "clinic_session_updated_at"
@@ -86,7 +86,6 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
   if (!response.ok) {
     if (response.status === 401) clearLocalSessionForRequest(requestStartedAt)
     const payloadMessage = getApiPayloadMessage(payload)
-    const requestId = getApiRequestId(payload)
 
     const message = getFriendlyApiErrorMessage({
       method,
@@ -107,7 +106,7 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
       path,
       status: response.status,
     })
-    throw new Error(message + (requestId ? ` (Request ID: ${requestId})` : ""))
+    throw new Error(message)
   }
 
   return payload as T

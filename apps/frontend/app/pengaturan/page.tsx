@@ -105,7 +105,8 @@ export default function PengaturanPage() {
       })
       .catch((error) => {
         if (!isMounted) return
-        setSettingsError((error as Error).message || "Gagal memuat pengaturan klinik.")
+        console.error("Gagal memuat pengaturan klinik:", error)
+        setSettingsError("Pengaturan klinik belum dapat dimuat. Muat ulang halaman atau coba beberapa saat lagi.")
       })
       .finally(() => {
         if (isMounted) {
@@ -129,9 +130,10 @@ export default function PengaturanPage() {
         description: "Informasi profil klinik telah berhasil diperbarui.",
       });
     } catch (error) {
+      console.error("Gagal menyimpan pengaturan klinik:", error);
       toast({
         title: "Gagal Menyimpan",
-        description: error instanceof Error ? error.message : "Gagal menyimpan pengaturan klinik.",
+        description: "Pengaturan klinik belum dapat disimpan. Periksa kembali isian lalu coba lagi.",
         variant: "destructive",
       });
     }
@@ -144,9 +146,10 @@ export default function PengaturanPage() {
       const updated = await updateClinicSetting(settingsId, DEFAULT_SETTINGS)
       setSettings(toPayload(updated))
     } catch (error) {
+      console.error("Gagal mengembalikan pengaturan default:", error);
       toast({
         title: "Gagal Reset",
-        description: error instanceof Error ? error.message : "Gagal mengembalikan pengaturan default.",
+        description: "Pengaturan default belum dapat diterapkan. Coba lagi beberapa saat.",
         variant: "destructive",
       });
     }
@@ -186,7 +189,8 @@ export default function PengaturanPage() {
       // Ini adalah solusi sederhana tanpa state management global.
       router.refresh();
     } catch (error) {
-      toast({ title: "Gagal Mengubah Foto", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+      console.error("Gagal mengubah foto profil:", error);
+      toast({ title: "Gagal Mengubah Foto", description: "Foto profil belum dapat diunggah. Pastikan format dan ukuran file sesuai lalu coba lagi.", variant: "destructive" });
     } finally {
       setIsUploadingAvatar(false);
     }
@@ -215,7 +219,8 @@ export default function PengaturanPage() {
         window.location.href = "/login"; // Full redirect untuk membersihkan state
       }, 2000);
     } catch (error) {
-      setPasswordError(error instanceof Error ? error.message : "Password saat ini salah atau terjadi kesalahan lain.");
+      console.error("Gagal mengubah password:", error);
+      setPasswordError("Password belum dapat diubah. Pastikan password saat ini benar lalu coba lagi.");
     } finally {
       setIsChangingPassword(false);
     }

@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
+import { useToast } from "@/hooks/use-toast";
 import type { Appointment, MedicalRecord, Patient } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import {
@@ -64,6 +65,7 @@ import { useEffect, useState } from "react";
 
 export default function PasienPage() {
   const router = useRouter()
+  const { toast } = useToast()
   const { data: patients, loading, error, refetch } = useClinicData<Patient>("patients")
   const [searchTerm, setSearchTerm] = useState("")
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -121,7 +123,11 @@ export default function PasienPage() {
       resetForm()
     } catch (error) {
       console.error("Error saving patient:", error)
-      alert(`Error: ${error instanceof Error ? error.message : "Unknown error"}`)
+      toast({
+        title: "Gagal Menyimpan Pasien",
+        description: "Data pasien belum dapat disimpan. Periksa kembali isian lalu coba lagi.",
+        variant: "destructive",
+      })
     } finally {
       setIsSubmitting(false)
     }
@@ -176,10 +182,17 @@ export default function PasienPage() {
     try {
       await deletePatient(deletingPatient.id);
       await refetch();
-      alert(`Pasien ${deletingPatient.name} berhasil dihapus.`);
+      toast({
+        title: "Pasien Dihapus",
+        description: `Pasien ${deletingPatient.name} berhasil dihapus.`,
+      });
     } catch (error) {
       console.error("Error deleting patient:", error);
-      alert(`Error: ${error instanceof Error ? error.message : "Unknown error"}`);
+      toast({
+        title: "Gagal Menghapus Pasien",
+        description: "Data pasien belum dapat dihapus. Muat ulang data lalu coba lagi.",
+        variant: "destructive",
+      });
     } finally {
       setIsDeleteDialogOpen(false);
       setDeletingPatient(null);

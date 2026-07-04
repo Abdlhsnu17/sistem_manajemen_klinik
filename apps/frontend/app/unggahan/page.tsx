@@ -96,9 +96,10 @@ export default function UnggahanPage() {
       })
       await loadDocuments()
     } catch (err) {
+      console.error("Gagal menghapus unggahan:", err)
       toast({
         title: "Gagal menghapus unggahan",
-        description: err instanceof Error ? err.message : "Tidak dapat menghapus dokumen.",
+        description: "Dokumen belum dapat dihapus. Muat ulang daftar lalu coba lagi.",
         variant: "destructive",
       })
     } finally {
@@ -142,7 +143,8 @@ export default function UnggahanPage() {
       })
       await loadDocuments()
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Unggahan gagal. Coba lagi.")
+      console.error("Gagal mengunggah dokumen:", err)
+      setUploadError("Dokumen belum dapat diunggah. Pastikan file sesuai ketentuan lalu coba lagi.")
     } finally {
       setIsUploading(false)
     }
@@ -327,13 +329,14 @@ export default function UnggahanPage() {
                                   size="icon" 
                                   variant="ghost"
                                   onClick={() =>
-                                    openWithAuth(viewUrl(document.id)).catch((error) =>
+                                    openWithAuth(viewUrl(document.id)).catch((error) => {
+                                      console.error("Gagal membuka dokumen:", error)
                                       toast({
                                         title: "Gagal membuka dokumen",
-                                        description: error instanceof Error ? error.message : undefined,
+                                        description: "Dokumen belum dapat dibuka. Coba unduh atau muat ulang daftar dokumen.",
                                         variant: "destructive",
                                       })
-                                    )
+                                    })
                                   }
                                 >
                                   <Eye className="size-4" />
@@ -354,12 +357,14 @@ export default function UnggahanPage() {
                                   variant="ghost"
                                   onClick={() =>
                                     downloadWithAuth(downloadUrl(document.id), document.originalName).catch(
-                                      (error) =>
+                                      (error) => {
+                                        console.error("Gagal mengunduh dokumen:", error)
                                         toast({
                                           title: "Gagal mengunduh dokumen",
-                                          description: error instanceof Error ? error.message : undefined,
+                                          description: "Dokumen belum dapat diunduh. Muat ulang daftar lalu coba lagi.",
                                           variant: "destructive",
                                         })
+                                      }
                                     )
                                   }
                                 >

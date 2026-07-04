@@ -1,6 +1,7 @@
-import { medicineRepository } from './medicine.repository';
 import type { Medicine, NewMedicinePayload } from '@sistem-klinik/types';
 import { generateId } from '@sistem-klinik/utils';
+import { createHttpError } from '../../utils/httpError';
+import { medicineRepository } from './medicine.repository';
 
 /**
  * Creates a new medicine record.
@@ -30,7 +31,7 @@ const create = async (payload: NewMedicinePayload): Promise<Medicine> => {
     
     const createdMedicine = await medicineRepository.findById(newMedicine.id);
     if (!createdMedicine) {
-        throw new Error('Failed to create or retrieve medicine after creation.');
+        throw new Error('Gagal membuat atau mengambil data obat setelah proses simpan.');
     }
 
     return createdMedicine;
@@ -45,7 +46,7 @@ const create = async (payload: NewMedicinePayload): Promise<Medicine> => {
 const update = async (id: string, payload: Partial<Medicine>): Promise<Medicine> => {
     const existingMedicine = await medicineRepository.findById(id);
     if (!existingMedicine) {
-        throw new Error('Medicine not found.');
+        throw createHttpError(404, 'Obat tidak ditemukan.');
     }
 
     const updateData: Partial<Medicine> = {
@@ -69,7 +70,7 @@ const update = async (id: string, payload: Partial<Medicine>): Promise<Medicine>
 
     const updatedMedicine = await medicineRepository.findById(id);
     if (!updatedMedicine) {
-        throw new Error('Failed to retrieve medicine after update.');
+        throw new Error('Gagal mengambil data obat setelah proses pembaruan.');
     }
     
     return updatedMedicine;

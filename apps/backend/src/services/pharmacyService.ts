@@ -1,7 +1,8 @@
-import type { MedicalRecord, PharmacyRequest } from "../types";
-import { now } from "../utils";
 import { medicineRepository } from "../modules/medicine/medicine.repository";
 import { medicineService } from "../modules/medicine/medicine.service";
+import type { MedicalRecord, PharmacyRequest } from "../types";
+import { now } from "../utils";
+import { createHttpError } from "../utils/httpError";
 import { CollectionService } from "./collectionService";
 
 const DISPENSED_STATUSES: PharmacyRequest["status"][] = ["dispensed", "fulfilled"]
@@ -91,10 +92,10 @@ export class PharmacyService {
       const medicine = await medicineRepository.findById(item.medicineId);
 
       if (!medicine) {
-        throw new Error(`Obat ${item.medicineName} tidak ditemukan.`)
+        throw createHttpError(404, `Obat ${item.medicineName} tidak ditemukan.`)
       }
       if (medicine.stock < item.quantity) {
-        throw new Error(`Stok ${medicine.name} tidak cukup. Tersedia: ${medicine.stock}, diminta: ${item.quantity}.`)
+        throw createHttpError(409, `Stok ${medicine.name} tidak cukup. Tersedia: ${medicine.stock}, diminta: ${item.quantity}.`)
       }
       const nextStock = medicine.stock - item.quantity
       await medicineService.update(medicine.id, {

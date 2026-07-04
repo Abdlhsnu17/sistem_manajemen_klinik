@@ -1,7 +1,5 @@
 // API Client untuk komunikasi dengan backend
-import { buildApiBaseUrl } from "./api-base"
-import { clearLocalSessionForRequest, getAuthToken } from "./auth-utils"
-import { getApiPayloadMessage, getApiRequestId, getFriendlyApiErrorMessage, logClientError } from "./client-error"
+import { buildApiBaseUrl } from "./api-base";
 import type {
     Appointment,
     AuditLog,
@@ -26,7 +24,9 @@ import type {
     PharmacyRequest,
     SatisfactionSurvey,
     Service,
-} from "./auth-types"
+} from "./auth-types";
+import { clearLocalSessionForRequest, getAuthToken } from "./auth-utils";
+import { getApiPayloadMessage, getApiRequestId, getFriendlyApiErrorMessage, logClientError } from "./client-error";
 
 const API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
 
@@ -102,7 +102,6 @@ class ApiClient {
         if (sessionCleared && typeof window !== "undefined") window.location.href = "/login"
       }
       const payloadMessage = getApiPayloadMessage(payload)
-      const requestId = getApiRequestId(payload)
 
       const message = getFriendlyApiErrorMessage({
         method,
@@ -119,7 +118,7 @@ class ApiClient {
         path,
         status: response.status,
       })
-      throw new Error(message + (requestId ? ` (Request ID: ${requestId})` : ""))
+      throw new Error(message)
     }
 
     return payload as T

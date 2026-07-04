@@ -1,6 +1,7 @@
 import db from "../config/mysqlClient";
 import type { PasswordResetRequest, User } from "../types";
 import { generateId, now } from "../utils";
+import { createHttpError } from "../utils/httpError";
 
 type CreateUserPayload = Pick<User, "username" | "password" | "name" | "email" | "role">
 type UserProfileUpdatePayload = Partial<Pick<User, "name" | "email" | "role" | "password" | "avatarUrl">>
@@ -56,7 +57,7 @@ export class AuthService {
   static async createUserWithPassword(payload: CreateUserPayload, hashedPassword: string): Promise<User> {
     const exists = await this.userExists(payload.username, payload.email)
     if (exists) {
-      throw new Error("Username atau email sudah terdaftar")
+      throw createHttpError(409, "Username atau email sudah terdaftar")
     }
 
     const user: User = {

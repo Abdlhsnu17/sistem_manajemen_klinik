@@ -1,5 +1,6 @@
 import type { Bed, DoctorVisitNote, InpatientAdmission } from "../types";
 import { now } from "../utils";
+import { createHttpError } from "../utils/httpError";
 import { CollectionService } from "./collectionService";
 
 export class HospitalService {
@@ -17,7 +18,7 @@ export class HospitalService {
 
   static async createAdmission(data: Partial<InpatientAdmission>) {
     if (!data.patientId) {
-      throw new Error("Informasi pasien wajib diisi untuk admisi.")
+      throw createHttpError(400, "Informasi pasien wajib diisi untuk admisi.")
     }
 
     const admissionStatus = data.status ?? "pending"
@@ -25,15 +26,15 @@ export class HospitalService {
     // 1. Validasi bed jika pasien langsung masuk rawat inap
     if (admissionStatus === "ongoing") {
       if (!data.bedId) {
-        throw new Error("Bed wajib dipilih jika pasien masuk rawat inap.")
+        throw createHttpError(400, "Bed wajib dipilih jika pasien masuk rawat inap.")
       }
 
       const bed = await CollectionService.findById("beds", data.bedId)
       if (!bed) {
-        throw new Error(`Bed dengan ID ${data.bedId} tidak ditemukan.`)
+        throw createHttpError(404, `Bed dengan ID ${data.bedId} tidak ditemukan.`)
       }
       if (bed.status !== "available") {
-        throw new Error(`Bed ${bed.bedNumber} tidak tersedia (status: ${bed.status}).`)
+        throw createHttpError(409, `Bed ${bed.bedNumber} tidak tersedia (status: ${bed.status}).`)
       }
     }
 
@@ -61,10 +62,10 @@ export class HospitalService {
     if (desiredBedId && desiredBedId !== admission.bedId) {
       const targetBed = await CollectionService.findById("beds", desiredBedId)
       if (!targetBed) {
-        throw new Error("Tempat tidur tidak ditemukan")
+        throw createHttpError(404, "Tempat tidur tidak ditemukan")
       }
       if (targetBed.status !== "available") {
-        throw new Error("Tempat tidur tidak tersedia")
+        throw createHttpError(409, "Tempat tidur tidak tersedia")
       }
     }
 

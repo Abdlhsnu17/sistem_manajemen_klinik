@@ -240,9 +240,10 @@ export default function RawatInapPage() {
       await refresh();
       setIsAdmissionFormDirty(false);
     } catch (error) {
+      console.error("Gagal menyimpan admisi:", error);
       toast({
         title: "Gagal Menyimpan Admisi",
-        description: error instanceof Error ? error.message : "Terjadi kesalahan saat menyimpan data.",
+        description: "Admisi pasien belum dapat disimpan. Periksa pilihan bed dan data assessment lalu coba lagi.",
         variant: "destructive",
       });
       // Jika gagal, bed yang sudah dialokasikan di backend harus dilepaskan.
@@ -289,7 +290,8 @@ export default function RawatInapPage() {
        }
        await refresh();
      } catch (error) {
-       toast({ title: "Gagal Menghapus", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+       console.error("Gagal menghapus data rawat inap:", error);
+       toast({ title: "Gagal Menghapus", description: "Data rawat inap belum dapat dihapus. Muat ulang data lalu coba lagi.", variant: "destructive" });
      }
    };
 
@@ -346,7 +348,11 @@ export default function RawatInapPage() {
   const handleDeleteVisitNote = async (noteId: string) => {
     if (!noteId) {
       console.warn("ID catatan visit dokter tidak tersedia.")
-      window.alert("Tidak dapat menghapus catatan visit karena ID tidak ditemukan.")
+      toast({
+        title: "Catatan Tidak Ditemukan",
+        description: "Catatan CPPT tidak dapat dihapus karena ID data tidak tersedia.",
+        variant: "destructive",
+      })
       return
     }
 
@@ -366,7 +372,8 @@ export default function RawatInapPage() {
        }
        await refresh();
      } catch (error) {
-       toast({ title: "Gagal Menghapus", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+       console.error("Gagal menghapus catatan CPPT:", error);
+       toast({ title: "Gagal Menghapus", description: "Catatan CPPT belum dapat dihapus. Muat ulang data lalu coba lagi.", variant: "destructive" });
      }
    };
 
@@ -389,7 +396,8 @@ export default function RawatInapPage() {
        toast({ title: "Status Pasien Diperbarui", description: `Pasien telah ditandai sebagai ${statusLabels[data.disposition]}.` });
        await refresh();
      } catch (error) {
-       toast({ title: "Gagal Memulangkan Pasien", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+       console.error("Gagal memulangkan pasien:", error);
+       toast({ title: "Gagal Memulangkan Pasien", description: "Status pasien belum dapat diperbarui. Pastikan data pasien masih tersedia lalu coba lagi.", variant: "destructive" });
      } finally {
        setDischargingAdmissionId(null);
      }
