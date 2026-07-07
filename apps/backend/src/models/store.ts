@@ -247,6 +247,18 @@ const createTableStatements = [
     updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
     PRIMARY KEY (id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS stock_movements (
+    id bigint NOT NULL AUTO_INCREMENT,
+    medicineId varchar(64) NOT NULL,
+    quantityChange int NOT NULL,
+    reason varchar(32) NOT NULL,
+    referenceId varchar(64) DEFAULT NULL,
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_stock_movements_medicineId (medicineId),
+    KEY idx_stock_movements_createdAt (createdAt)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
   `CREATE TABLE IF NOT EXISTS medical_equipments (
     id varchar(64) NOT NULL,
     code varchar(32) NOT NULL,

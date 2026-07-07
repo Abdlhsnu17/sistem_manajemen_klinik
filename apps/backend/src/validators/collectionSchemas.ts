@@ -51,7 +51,7 @@ export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationC
   payments: [
     body("medicalRecordId").isString().trim().notEmpty(),
     body("patientId").isString().trim().notEmpty(),
-    body("amount").isNumeric(),
+    body("amount").isFloat({ gt: 0 }),
     body("method").isIn(["tunai", "transfer-himbara", "qris", "asuransi-swasta", "asuransi-bumn", "asuransi-syariah", "bpjs"]),
   ],
   billingRecords: [

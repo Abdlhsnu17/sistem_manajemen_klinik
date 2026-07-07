@@ -21,6 +21,20 @@ import { useToast } from "@/hooks/use-toast"
 
 const API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
 
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  tunai: "Tunai",
+  qris: "QRIS",
+  "transfer-himbara": "Transfer Bank",
+  "asuransi-swasta": "Asuransi Swasta",
+  "asuransi-bumn": "Asuransi BUMN",
+  "asuransi-syariah": "Asuransi Syariah",
+  bpjs: "BPJS",
+}
+
+function formatCurrency(amount: number) {
+  return `Rp ${amount.toLocaleString("id-ID")}`
+}
+
 function DownloadPdfButton({ href, filename, label }: { href: string; filename: string; label: string }) {
   const { toast } = useToast()
   return (
@@ -103,7 +117,7 @@ export default function LaporanPage() {
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-bold">
-              Rp {(financial?.totalRevenue ?? 0).toLocaleString("id-ID")}
+              {formatCurrency(financial?.totalRevenue ?? 0)}
             </p>
             <CardDescription>Termasuk klaim & tunai</CardDescription>
           </CardContent>
@@ -207,7 +221,7 @@ export default function LaporanPage() {
                     <TableRow key={entry.doctorId}>
                       <TableCell>{entry.doctorName}</TableCell>
                       <TableCell className="text-right">
-                        Rp {entry.revenue.toLocaleString("id-ID")}
+                        {formatCurrency(entry.revenue)}
                       </TableCell>
                     </TableRow>
                   ))
@@ -225,41 +239,81 @@ export default function LaporanPage() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Metode Pembayaran</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Metode</TableHead>
-                  <TableHead className="text-right">Pendapatan</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {financial?.byMethod?.length ? (
-                  financial.byMethod.map((entry) => (
-                    <TableRow key={entry.method}>
-                      <TableCell>{entry.method}</TableCell>
-                      <TableCell className="text-right">
-                        Rp {entry.revenue.toLocaleString("id-ID")}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Pendapatan Layanan</CardTitle>
+            <CardDescription>Alokasi pendapatan sesuai harga layanan</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Layanan</TableHead>
+                    <TableHead className="text-right">Pendapatan</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {financial?.byService?.length ? (
+                    financial.byService.map((entry) => (
+                      <TableRow key={entry.serviceId}>
+                        <TableCell>{entry.serviceName}</TableCell>
+                        <TableCell className="text-right">
+                          {formatCurrency(entry.revenue)}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={2} className="text-center py-4">
+                        Belum ada data layanan
                       </TableCell>
                     </TableRow>
-                  ))
-                ) : (
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Metode Pembayaran</CardTitle>
+            <CardDescription>Distribusi pendapatan berdasarkan kanal bayar</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={2} className="text-center py-4">
-                      Belum ada data keuangan
-                    </TableCell>
+                    <TableHead>Metode</TableHead>
+                    <TableHead className="text-right">Pendapatan</TableHead>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+                </TableHeader>
+                <TableBody>
+                  {financial?.byMethod?.length ? (
+                    financial.byMethod.map((entry) => (
+                      <TableRow key={entry.method}>
+                        <TableCell>{PAYMENT_METHOD_LABELS[entry.method] ?? entry.method}</TableCell>
+                        <TableCell className="text-right">
+                          {formatCurrency(entry.revenue)}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={2} className="text-center py-4">
+                        Belum ada data keuangan
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }

@@ -24,6 +24,7 @@ import type {
     PharmacyRequest,
     SatisfactionSurvey,
     Service,
+    StockMovement,
 } from "./auth-types";
 import { clearLocalSessionForRequest, getAuthToken } from "./auth-utils";
 import { getApiPayloadMessage, getApiRequestId, getFriendlyApiErrorMessage, logClientError } from "./client-error";
@@ -380,6 +381,10 @@ class ApiClient {
 
   async getMedicine(id: string): Promise<Medicine> {
     return this.request(`/medicines/${id}`)
+  }
+
+  async getStockMovements(limit = 100): Promise<StockMovement[]> {
+    return this.request(`/medicines/stock-movements?limit=${encodeURIComponent(String(limit))}`)
   }
 
   async createMedicine(medicine: Omit<Medicine, "id" | "createdAt" | "updatedAt">): Promise<Medicine> {

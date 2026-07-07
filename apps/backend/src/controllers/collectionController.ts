@@ -17,6 +17,10 @@ export class CollectionController {
       return res.json(users.map(sanitizeUser))
     }
 
+    if (collection === "billingRecords") {
+      await BillingService.syncAll()
+    }
+
     const data = await CollectionService.list(collection)
     return res.json(data)
   }
@@ -44,14 +48,14 @@ export class CollectionController {
       const createPayload = collection === "medicalRecords"
         ? { status: "completed", ...req.body }
         : req.body
-      const item = await CollectionService.createItem(collection, createPayload)
+      const item =
+        collection === "payments"
+          ? await BillingService.recordPayment(createPayload as Partial<PaymentRecord>)
+          : await CollectionService.createItem(collection, createPayload)
       if (collection === "medicalRecords") {
         await PharmacyService.createFromMedicalRecord(item as MedicalRecord)
         await LabOrderService.syncFromMedicalRecord(item as MedicalRecord)
         await BillingService.syncFromMedicalRecord(item as MedicalRecord)
-      }
-      if (collection === "payments") {
-        await BillingService.syncByRecordId((item as PaymentRecord).medicalRecordId)
       }
       await AuditService.record({
         collection,
@@ -107,6 +111,8 @@ export class CollectionController {
               req.body.status as PharmacyRequest["status"],
               req.body.verificationNotes ?? req.body.dispensingNotes,
             )) as Awaited<ReturnType<typeof CollectionService.updateItem<K>>>)
+          : collection === "payments"
+            ? ((await BillingService.updatePayment(req.params.id, updatePayload as Partial<PaymentRecord>)) as Awaited<ReturnType<typeof CollectionService.updateItem<K>>>)
           : await CollectionService.updateItem(collection, req.params.id, updatePayload)
       if (!updated) return res.status(404).json({ message: "Item tidak ditemukan" })
 
@@ -114,10 +120,6 @@ export class CollectionController {
         await PharmacyService.syncFromMedicalRecord(updated as MedicalRecord)
         await LabOrderService.syncFromMedicalRecord(updated as MedicalRecord)
         await BillingService.syncFromMedicalRecord(updated as MedicalRecord)
-      }
-
-      if (collection === "payments") {
-        await BillingService.syncByRecordId((updated as PaymentRecord).medicalRecordId)
       }
 
       await AuditService.record({

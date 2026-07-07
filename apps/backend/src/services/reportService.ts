@@ -90,16 +90,20 @@ export class ReportService {
 
     const totalRevenue = payments.reduce((sum, payment) => sum + payment.amount, 0)
 
-    // Gunakan Map untuk pencarian yang lebih efisien dan kode yang lebih bersih
     const recordMap = new Map(records.map(r => [r.appointmentId, r]))
-    const paymentMap = new Map(payments.map(p => [p.medicalRecordId, p]))
+    const paymentTotalByRecord = new Map<string, number>()
+    payments.forEach((payment) => {
+      paymentTotalByRecord.set(
+        payment.medicalRecordId,
+        (paymentTotalByRecord.get(payment.medicalRecordId) ?? 0) + payment.amount,
+      )
+    })
 
     const byDoctor = doctors.map((doctor) => {
       const doctorAppointments = appointments.filter((appt) => appt.doctorId === doctor.id)
       const revenue = doctorAppointments.reduce((sum, appt) => {
         const record = recordMap.get(appt.id)
-        const payment = record ? paymentMap.get(record.id) : undefined
-        return sum + (payment?.amount ?? 0)
+        return sum + (record ? (paymentTotalByRecord.get(record.id) ?? 0) : 0)
       }, 0)
       return { doctorId: doctor.id, doctorName: doctor.name, revenue }
     })
@@ -108,10 +112,21 @@ export class ReportService {
     payments.forEach((payment) => {
       const record = records.find(r => r.id === payment.medicalRecordId)
       const appointment = record ? appointments.find(a => a.id === record.appointmentId) : undefined
-      const serviceIds = appointment?.serviceIds ?? []
+      const serviceIds = appointment?.serviceIds?.length
+        ? appointment.serviceIds
+        : appointment?.serviceId
+          ? [appointment.serviceId]
+          : []
       if (serviceIds.length > 0) {
-        const share = payment.amount / serviceIds.length
+        const totalServicePrice = serviceIds.reduce((sum, serviceId) => {
+          const service = services.find((item) => item.id === serviceId)
+          return sum + (service?.price ?? 0)
+        }, 0)
         serviceIds.forEach((serviceId) => {
+          const service = services.find((item) => item.id === serviceId)
+          const share = totalServicePrice > 0
+            ? payment.amount * ((service?.price ?? 0) / totalServicePrice)
+            : payment.amount / serviceIds.length
           serviceRevenueMap[serviceId] = (serviceRevenueMap[serviceId] ?? 0) + share
         })
       }

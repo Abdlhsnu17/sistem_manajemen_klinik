@@ -25,6 +25,7 @@ import type {
     PharmacyRequest,
     SatisfactionSurvey,
     Service,
+    StockMovement,
 } from "./auth-types";
 
 // Cache untuk mengurangi API calls (optional optimization)
@@ -41,6 +42,7 @@ class DataCache {
   private appointments: CacheEntry<Appointment[]> | null = null
   private medicalRecords: CacheEntry<MedicalRecord[]> | null = null
   private medicines: CacheEntry<Medicine[]> | null = null
+  private stockMovements: CacheEntry<StockMovement[]> | null = null
   private equipments: CacheEntry<MedicalEquipment[]> | null = null
   private payments: CacheEntry<PaymentRecord[]> | null = null
   private billingRecords: CacheEntry<BillingRecord[]> | null = null
@@ -85,6 +87,7 @@ class DataCache {
       this.appointments = null
       this.medicalRecords = null
       this.medicines = null
+      this.stockMovements = null
       this.equipments = null
       this.payments = null
       this.billingRecords = null
@@ -554,21 +557,32 @@ export async function getMedicine(id: string): Promise<Medicine> {
   return apiClient.getMedicine(id)
 }
 
+export async function getStockMovements(limit = 100): Promise<StockMovement[]> {
+  const cached = cache.get("stockMovements")
+  if (cached) return cached.slice(0, limit)
+  const data = await apiClient.getStockMovements(limit)
+  cache.set("stockMovements", data)
+  return data
+}
+
 export async function createMedicine(medicine: Omit<Medicine, "id" | "createdAt" | "updatedAt">): Promise<Medicine> {
   const newMedicine = await apiClient.createMedicine(medicine)
   cache.clear("medicines")
+  cache.clear("stockMovements")
   return newMedicine
 }
 
 export async function updateMedicine(id: string, medicine: Partial<Medicine>): Promise<Medicine> {
   const updated = await apiClient.updateMedicine(id, medicine)
   cache.clear("medicines")
+  cache.clear("stockMovements")
   return updated
 }
 
 export async function deleteMedicine(id: string): Promise<void> {
   await apiClient.deleteMedicine(id)
   cache.clear("medicines")
+  cache.clear("stockMovements")
 }
 
 export async function generateMedicineCode(): Promise<string> {
@@ -665,6 +679,7 @@ export async function updatePharmacyRequest(id: string, payload: Partial<Pharmac
   const updated = await apiClient.updatePharmacyRequest(id, payload)
   cache.clear("pharmacyRequests")
   cache.clear("medicines")
+  cache.clear("stockMovements")
   cache.clear("auditLogs")
   return updated
 }

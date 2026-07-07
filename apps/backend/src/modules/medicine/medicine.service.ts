@@ -1,4 +1,4 @@
-import type { Medicine, NewMedicinePayload } from '@sistem-klinik/types';
+import type { Medicine, NewMedicinePayload, StockMovement } from '@sistem-klinik/types';
 import { generateId } from '@sistem-klinik/utils';
 import { createHttpError } from '../../utils/httpError';
 import { medicineRepository } from './medicine.repository';
@@ -83,6 +83,10 @@ const getAll = async (): Promise<Medicine[]> => {
     return medicineRepository.findAll();
 }
 
+const getStockMovements = async (limit?: number): Promise<StockMovement[]> => {
+    return medicineRepository.findStockMovements(limit);
+}
+
 /**
  * Deletes a medicine.
  * @param id The ID of the medicine to delete.
@@ -98,4 +102,4 @@ const remove = async (id: string): Promise<void> => {
     }
 };
 
-export const medicineService = { create, getAll, update, remove };
+export const medicineService = { create, getAll, getStockMovements, update, remove };

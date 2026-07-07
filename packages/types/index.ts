@@ -297,6 +297,19 @@ export interface Medicine {
   stockOpnameNotes?: string
 }
 
+export type StockMovementReason = "dispense" | "adjustment" | "stock-opname"
+
+export interface StockMovement {
+  id: string
+  medicineId: string
+  medicineName?: string
+  quantityChange: number
+  reason: StockMovementReason
+  referenceId?: string | null
+  notes?: string | null
+  createdAt: string
+}
+
 export type MedicineCategory = Medicine["category"]
 export type MedicineForm = Medicine["form"]
 

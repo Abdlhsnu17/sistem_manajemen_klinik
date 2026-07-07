@@ -23,11 +23,12 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import type {
-    Bed, Doctor, DoctorVisitNote,
+    Bed,
+    BillingRecord,
+    Doctor,
+    DoctorVisitNote,
     InpatientAdmission,
-    Patient,
-    PaymentRecord,
-    PaymentSummary
+    Patient
 } from "@/lib/auth-types";
 import {
     createVisitNote,
@@ -49,9 +50,11 @@ const getInitialRawatInapTab = (): RawatInapTab => {
   return rawatInapTabs.includes(tab as RawatInapTab) ? (tab as RawatInapTab) : "bed"
 }
 
-const admissionHasOutstandingBill = (admission: InpatientAdmission, outstandingSummaries: PaymentSummary[]) => {
-  // This is a simplified check. A robust implementation would link bills directly to an admission episode.
-  return outstandingSummaries.some(summary => summary.patientId === admission.patientId);
+const admissionHasOutstandingBill = (admission: InpatientAdmission, outstandingBillings: BillingRecord[]) => {
+  if (admission.medicalRecordId) {
+    return outstandingBillings.some((billing) => billing.medicalRecordId === admission.medicalRecordId);
+  }
+  return outstandingBillings.some((billing) => billing.patientId === admission.patientId);
 };
 
 const statusLabels: Record<InpatientAdmission["status"], string> = {
@@ -119,8 +122,7 @@ export default function RawatInapPage() {
   const { data: notes = [], loading: notesLoading, error: notesError, refetch: refetchNotes } = useClinicData<DoctorVisitNote>("doctor-visit-notes")
   const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
   const { data: doctors = [] } = useClinicData<Doctor>("doctors");
-  const { data: paymentSummaries = [], loading: summariesLoading, error: summariesError, refetch: refetchSummaries } = useClinicData<PaymentSummary>("payment-summaries");
-  const { data: paymentRecords = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments");
+  const { data: billingRecords = [], loading: billingsLoading, error: billingsError, refetch: refetchBillings } = useClinicData<BillingRecord>("billing-records");
   const { toast } = useToast();
 
   const [dischargingAdmissionId, setDischargingAdmissionId] = useState<string | null>(null)
@@ -167,15 +169,16 @@ export default function RawatInapPage() {
       refetchAdmissions(),
       refetchNotes(),
       refetchPatients(),
-      refetchSummaries(),
-      refetchPayments(),
+      refetchBillings(),
     ])
   }
   
-  const outstandingSummaries = useMemo(() => {
-    const paidRecordIds = new Set(paymentRecords.map((payment) => payment.medicalRecordId));
-    return paymentSummaries.filter((summary) => !paidRecordIds.has(summary.id));
-  }, [paymentSummaries, paymentRecords]);
+  const outstandingBillings = useMemo(() => {
+    return billingRecords.filter((billing) => {
+      const remaining = Math.max(0, billing.total - billing.paidAmount)
+      return remaining > 0 && !["paid", "cancelled"].includes(billing.status)
+    })
+  }, [billingRecords]);
 
   const handleSelectPending = (admission: InpatientAdmission) => {
     setEditingAdmissionId(admission.id);
@@ -469,17 +472,16 @@ export default function RawatInapPage() {
     }
   }
 
-  const isLoading = bedsLoading || admissionsLoading || notesLoading || patientsLoading || summariesLoading || paymentsLoading || !doctors;
-  const combinedError = bedsError || admissionsError || notesError || patientsError || summariesError || paymentsError;
+  const isLoading = bedsLoading || admissionsLoading || notesLoading || patientsLoading || billingsLoading || !doctors;
+  const combinedError = bedsError || admissionsError || notesError || patientsError || billingsError;
 
   const handleRetry = useCallback(() => {
     if (bedsError) refetchBeds()
     if (admissionsError) refetchAdmissions()
     if (notesError) refetchNotes()
     if (patientsError) refetchPatients()
-    if (summariesError) refetchSummaries();
-    if (paymentsError) refetchPayments();
-  }, [bedsError, refetchBeds, admissionsError, refetchAdmissions, notesError, refetchNotes, patientsError, refetchPatients])
+    if (billingsError) refetchBillings();
+  }, [bedsError, refetchBeds, admissionsError, refetchAdmissions, notesError, refetchNotes, patientsError, refetchPatients, billingsError, refetchBillings])
 
   if (isLoading) {
     return <DataLoading message="Memuat data rawat inap..." />
@@ -1000,7 +1002,7 @@ export default function RawatInapPage() {
                         <TableCell>{admission.attendingDoctorName ?? "-"}</TableCell>
                         <TableCell>{admission.notes ?? "-"}</TableCell>
                         <TableCell className="space-y-2">
-                          {admissionHasOutstandingBill(admission, outstandingSummaries) ? (
+                          {admissionHasOutstandingBill(admission, outstandingBillings) ? (
                             <TooltipProvider>
                               <Tooltip>
                                 <TooltipTrigger asChild>
@@ -1019,7 +1021,7 @@ export default function RawatInapPage() {
                               variant="outline"
                               size="sm"
                               onClick={() => handleDischarge(admission.id, "discharged")}
-                              disabled={dischargingAdmissionId === admission.id || admissionHasOutstandingBill(admission, outstandingSummaries)}
+                              disabled={dischargingAdmissionId === admission.id || admissionHasOutstandingBill(admission, outstandingBillings)}
                             >
                               Pulangkan
                             </Button>
@@ -1027,7 +1029,7 @@ export default function RawatInapPage() {
                               variant="outline"
                               size="sm"
                               onClick={() => handleDischarge(admission.id, "referred")}
-                              disabled={dischargingAdmissionId === admission.id || admissionHasOutstandingBill(admission, outstandingSummaries)}
+                              disabled={dischargingAdmissionId === admission.id || admissionHasOutstandingBill(admission, outstandingBillings)}
                             >
                               Rujuk
                             </Button>
@@ -1035,7 +1037,7 @@ export default function RawatInapPage() {
                               variant="outline"
                               size="sm"
                               onClick={() => handleDischarge(admission.id, "deceased")}
-                              disabled={dischargingAdmissionId === admission.id || admissionHasOutstandingBill(admission, outstandingSummaries)}
+                              disabled={dischargingAdmissionId === admission.id || admissionHasOutstandingBill(admission, outstandingBillings)}
                             >
                               Meninggal
                             </Button>

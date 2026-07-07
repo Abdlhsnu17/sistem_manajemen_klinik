@@ -29,6 +29,7 @@ export type {
   Prescription,
   SatisfactionSurvey,
   Service,
+  StockMovement,
   User,
   UserRole,
   VitalSigns,

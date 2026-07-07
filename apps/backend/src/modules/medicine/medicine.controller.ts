@@ -29,6 +29,16 @@ const getAllMedicines = async (_req: Request, res: Response, next: NextFunction)
     }
 };
 
+const getStockMovements = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const limit = req.query.limit ? Number(req.query.limit) : undefined;
+    const movements = await medicineService.getStockMovements(limit);
+    res.status(200).json(movements);
+  } catch (error) {
+    next(error);
+  }
+};
+
 const updateMedicine = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const updatedMedicine = await medicineService.update(req.params.id, req.body);
@@ -50,6 +60,7 @@ const deleteMedicine = async (req: Request, res: Response, next: NextFunction) =
 export const medicineController = {
   createMedicine,
   getAllMedicines,
+  getStockMovements,
   updateMedicine,
   deleteMedicine,
 };

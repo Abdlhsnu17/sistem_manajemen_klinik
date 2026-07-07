@@ -1,4 +1,4 @@
-import type { Medicine } from "@sistem-klinik/types";
+import type { Medicine, StockMovement } from "@sistem-klinik/types";
 import db from "@sistem-klinik/database";
 
 type StockMovementPayload = {
@@ -43,4 +43,25 @@ const recordStockMovement = async (payload: StockMovementPayload): Promise<void>
   );
 };
 
-export const medicineRepository = { findById, findAll, create, update, remove, recordStockMovement };
+const findStockMovements = async (limit = 100): Promise<StockMovement[]> => {
+  const safeLimit = Math.max(1, Math.min(limit, 500));
+  const [rows] = await db.query(
+    `SELECT
+       sm.id,
+       sm.medicineId,
+       m.name as medicineName,
+       sm.quantityChange,
+       sm.reason,
+       sm.referenceId,
+       sm.notes,
+       sm.createdAt
+     FROM stock_movements sm
+     LEFT JOIN medicines m ON m.id = sm.medicineId
+     ORDER BY sm.createdAt DESC, sm.id DESC
+     LIMIT ?`,
+    [safeLimit],
+  );
+  return rows as StockMovement[];
+};
+
+export const medicineRepository = { findById, findAll, create, update, remove, recordStockMovement, findStockMovements };
