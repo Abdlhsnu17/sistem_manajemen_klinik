@@ -57,6 +57,7 @@ import {
     Edit,
     Play,
     Plus,
+    Search,
     Stethoscope,
     Timer,
     Trash2,
@@ -138,6 +139,7 @@ export default function AntrianPage() {
   const { data: doctors = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors")
   const { data: services = [], loading: servicesLoading, error: servicesError, refetch: refetchServices } = useClinicData<Service>("services")
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0])
+  const [queueSearchTerm, setQueueSearchTerm] = useState("")
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isQuickPatientDialogOpen, setIsQuickPatientDialogOpen] = useState(false)
   const [formData, setFormData] = useState<AppointmentForm>(createEmptyForm())
@@ -201,6 +203,32 @@ export default function AntrianPage() {
   const todayAppointments = appointments
     .filter((a) => a.date === selectedDate)
     .sort((a, b) => a.queueNumber - b.queueNumber)
+
+  const normalizedQueueSearch = queueSearchTerm.trim().toLowerCase()
+
+  const filteredAppointments = todayAppointments.filter((appointment) => {
+    if (!normalizedQueueSearch) return true
+
+    const queueText = appointment.queueNumber.toString()
+    const searchable = [
+      appointment.patientName,
+      appointment.doctorName,
+      appointment.serviceName,
+      ...(appointment.serviceNames ?? []),
+      queueText,
+      appointment.status,
+    ]
+      .join(" ")
+      .toLowerCase()
+
+    return searchable.includes(normalizedQueueSearch)
+  })
+
+  const waitingAppointments = filteredAppointments.filter((a) => a.status === "Menunggu")
+  const progressAppointments = filteredAppointments.filter(
+    (a) => a.status === "Dipanggil" || a.status === "Diperiksa",
+  )
+  const completedAppointments = filteredAppointments.filter((a) => a.status === "Selesai")
 
   const waitingCount = todayAppointments.filter((a) => a.status === "Menunggu").length
   const inProgressCount = todayAppointments.filter(
@@ -460,27 +488,27 @@ export default function AntrianPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Pendaftaran & Antrian</h1>
+          <h1 className="text-2xl font-bold text-foreground">Modul Pendaftaran Pasien</h1>
           <p className="text-muted-foreground text-sm">
-            Daftarkan kunjungan pasien, pilih layanan, dan pantau alur pemeriksaan
+            Satu modul untuk tambah pasien baru, pendaftaran kunjungan, dan pemantauan antrian
           </p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={handleDialogOpenChange}>
           <DialogTrigger asChild>
             <Button onClick={() => openCreateDialog()}>
               <Plus className="w-4 h-4 mr-2" />
-              Daftar Kunjungan
+              Mulai Pendaftaran
             </Button>
           </DialogTrigger>
           <DialogContent className="w-full max-w-3xl rounded-[1.75rem] border border-border/70 bg-background/90 p-6 shadow-[0_30px_60px_rgba(15,23,42,0.25)] backdrop-blur">
             <DialogHeader>
               <DialogTitle>
-                {editingAppointment ? "Edit Kunjungan" : "Pendaftaran Kunjungan"}
+                {editingAppointment ? "Edit Data Pendaftaran" : "Form Pendaftaran Pasien"}
               </DialogTitle>
               <DialogDescription>
                 {editingAppointment
                   ? "Perbarui detail pasien dan layanan yang dijadwalkan."
-                  : "Pilih pasien, dokter, dan layanan sebagai dasar pemeriksaan"}
+                  : "Pilih pasien, dokter, dan layanan untuk membuat pendaftaran kunjungan"}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -716,31 +744,44 @@ export default function AntrianPage() {
       {/* Queue Table */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Daftar Antrian</CardTitle>
-          <CardDescription>
-            Antrian kunjungan untuk tanggal {formatDate(selectedDate)}
-          </CardDescription>
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
+              <CardTitle className="text-base">Daftar Antrian</CardTitle>
+              <CardDescription>
+                Antrian kunjungan untuk tanggal {formatDate(selectedDate)}
+              </CardDescription>
+            </div>
+            <div className="relative w-full md:w-80">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={queueSearchTerm}
+                onChange={(event) => setQueueSearchTerm(event.target.value)}
+                placeholder="Cari pasien, dokter, layanan, no. antrian"
+                className="pl-9"
+              />
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="all">
             <TabsList className="mb-4">
               <TabsTrigger value="all">
-                Semua ({todayAppointments.length})
+                Semua ({filteredAppointments.length})
               </TabsTrigger>
               <TabsTrigger value="waiting">
-                Menunggu ({waitingCount})
+                Menunggu ({waitingAppointments.length})
               </TabsTrigger>
               <TabsTrigger value="progress">
-                Proses ({inProgressCount})
+                Proses ({progressAppointments.length})
               </TabsTrigger>
               <TabsTrigger value="done">
-                Selesai ({completedCount})
+                Selesai ({completedAppointments.length})
               </TabsTrigger>
             </TabsList>
 
             <TabsContent value="all">
               <QueueTable
-                appointments={todayAppointments}
+                appointments={filteredAppointments}
                 onUpdateStatus={updateStatus}
                 getNextStatus={getNextStatus}
                 onOpenTriage={openTriageDialog}
@@ -750,7 +791,7 @@ export default function AntrianPage() {
             </TabsContent>
             <TabsContent value="waiting">
               <QueueTable
-                appointments={todayAppointments.filter((a) => a.status === "Menunggu")}
+                appointments={waitingAppointments}
                 onUpdateStatus={updateStatus}
                 getNextStatus={getNextStatus}
                 onOpenTriage={openTriageDialog}
@@ -760,9 +801,7 @@ export default function AntrianPage() {
             </TabsContent>
             <TabsContent value="progress">
               <QueueTable
-                appointments={todayAppointments.filter(
-                  (a) => a.status === "Dipanggil" || a.status === "Diperiksa"
-                )}
+                appointments={progressAppointments}
                 onUpdateStatus={updateStatus}
                 getNextStatus={getNextStatus}
                 onOpenTriage={openTriageDialog}
@@ -772,7 +811,7 @@ export default function AntrianPage() {
             </TabsContent>
             <TabsContent value="done">
               <QueueTable
-                appointments={todayAppointments.filter((a) => a.status === "Selesai")}
+                appointments={completedAppointments}
                 onUpdateStatus={updateStatus}
                 getNextStatus={getNextStatus}
                 onOpenTriage={openTriageDialog}

@@ -47,15 +47,13 @@ import {
     updatePatient,
 } from "@/lib/clinic-utils";
 import {
-    CalendarClock,
-    CalendarPlus,
     AlertTriangle,
+    CalendarClock,
     Edit,
     Eye,
     FileText,
     Plus,
     Search,
-    Stethoscope,
     Trash2,
     UserPlus,
     Users
@@ -166,10 +164,6 @@ export default function PasienPage() {
     setPatientRecords(records)
     setPatientAppointments(appointments)
     setIsViewDialogOpen(true)
-  }
-
-  const handleCreateAppointment = (patient: Patient) => {
-    router.push(`/antrian?patientId=${encodeURIComponent(patient.id)}`)
   }
 
   const openDeleteDialog = (patient: Patient) => {
@@ -510,14 +504,6 @@ export default function PasienPage() {
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => router.push(`/antrian?action=daftar&patientId=${patient.id}`)}
-                          >
-                            <Stethoscope className="w-4 h-4 mr-2" />
-                            Daftarkan Kunjungan
-                          </Button>
-                          <Button
                             variant="ghost"
                             size="icon"
                             onClick={() => handleView(patient)}
@@ -641,17 +627,8 @@ export default function PasienPage() {
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <h4 className="font-medium flex items-center gap-2">
                     <CalendarClock className="w-4 h-4" />
-                    Pendaftaran & Antrian ({patientAppointments.length})
+                    Riwayat Pendaftaran & Antrian ({patientAppointments.length})
                   </h4>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleCreateAppointment(viewingPatient)}
-                  >
-                    <CalendarPlus className="w-4 h-4" />
-                    Daftar Kunjungan
-                  </Button>
                 </div>
                 {patientAppointments.length === 0 ? (
                   <p className="text-sm text-muted-foreground">

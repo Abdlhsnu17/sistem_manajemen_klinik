@@ -5,20 +5,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import type {
-  Appointment,
-  Bed,
-  Doctor,
-  InpatientAdmission,
-  LabResult,
-  Patient,
-  PatientNotification,
-  PaymentRecord,
-  PharmacyRequest,
-  User,
+    Appointment,
+    Bed,
+    Doctor,
+    InpatientAdmission,
+    LabResult,
+    Patient,
+    PatientNotification,
+    PaymentRecord,
+    PharmacyRequest,
+    User,
 } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import { getAllowedModuleSections } from "@/lib/module-registry";
-import { getAllowedModuleHrefs, loadRoleAccessSettings, ROLE_ACCESS_CHANGED_EVENT, canRoleReadCollection } from "@/lib/role-access";
+import { canRoleReadCollection, getAllowedModuleHrefs, loadRoleAccessSettings, ROLE_ACCESS_CHANGED_EVENT } from "@/lib/role-access";
 
 import {
     Activity,
@@ -301,16 +301,16 @@ const dashboardQuickAccessByRole: Partial<Record<User["role"], string[]>> = {
     "/laporan",
   ],
   admin: [
-    "/pasien",
     "/antrian",
+    "/pasien",
     "/pemeriksaan",
     "/farmasi",
     "/pembayaran",
     "/laporan",
   ],
   "admin-ruangan": [
-    "/pasien",
     "/antrian",
+    "/pasien",
     "/rawat-inap",
     "/pemeriksaan",
     "/laboratorium",
@@ -319,7 +319,7 @@ const dashboardQuickAccessByRole: Partial<Record<User["role"], string[]>> = {
   dokter: ["/antrian", "/pemeriksaan", "/laboratorium", "/pasien"],
   perawat: ["/antrian", "/rawat-inap", "/pemeriksaan", "/laboratorium", "/pasien"],
   bidan: ["/antrian", "/pemeriksaan", "/laboratorium", "/pasien"],
-  resepsionis: ["/pasien", "/antrian", "/pembayaran", "/asuransi", "/komunikasi"],
+  resepsionis: ["/antrian", "/pembayaran", "/asuransi", "/komunikasi"],
   apoteker: ["/farmasi", "/depo-farmasi", "/pembayaran"],
   "analis-lab": ["/laboratorium"],
   kasir: ["/pembayaran"],

@@ -44,7 +44,7 @@ export const moduleSections: ModuleSection[] = [
   {
     id: "menu-utama",
     label: "Menu Utama",
-    hint: "Ringkasan, antrian, dan data pasien",
+    hint: "Ringkasan dan alur pendaftaran kunjungan",
     items: [
       {
         title: "Dashboard",
@@ -55,19 +55,19 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-primary/10 text-primary",
       },
       {
-        title: "Antrian",
-        description: "Pantau jadwal, nomor antrian, dan status pelayanan.",
+        title: "Pendaftaran",
+        description: "Satu pintu untuk input pasien baru, pendaftaran kunjungan, dan antrian.",
         href: "/antrian",
         icon: CalendarDays,
         roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan", "resepsionis"],
         toneClassName: "bg-chart-4/15 text-chart-4",
       },
       {
-        title: "Pasien",
-        description: "Kelola data identitas dan kontak pasien.",
+        title: "Master Pasien",
+        description: "Kelola data identitas dan kontak pasien untuk kebutuhan administrasi lanjutan.",
         href: "/pasien",
         icon: Users,
-        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan", "resepsionis"],
+        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan"],
         toneClassName: "bg-chart-1/10 text-chart-1",
       },
     ],
