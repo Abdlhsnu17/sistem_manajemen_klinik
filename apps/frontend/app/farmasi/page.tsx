@@ -31,10 +31,13 @@ import { useEffect, useMemo, useState } from "react";
 
 const pharmacyStatusOptions: { value: PharmacyRequest['status']; label: string }[] = [
   { value: "requested", label: "Diminta" },
+  { value: "verified", label: "Diverifikasi" },
   { value: "processing", label: "Diproses" },
-  { value: "fulfilled", label: "Selesai Diberikan" },
+  { value: "dispensed", label: "Diserahkan" },
   { value: "cancelled", label: "Dibatalkan" },
 ]
+
+const isDispensedStatus = (status: PharmacyRequest["status"]) => status === "dispensed" || status === "fulfilled"
 
 const createEmptyEditForm = (): Partial<
   Pick<PharmacyRequest, "doctorName" | "status" | "verificationNotes" | "dispensingNotes">
@@ -84,7 +87,7 @@ export default function FarmasiPage() {
   const summary = useMemo(() => {
     const requested = requests.filter((request) => request.status === "requested").length
     const processing = requests.filter((request) => request.status === "processing").length
-    const fulfilled = requests.filter((request) => request.status === "fulfilled").length
+    const fulfilled = requests.filter((request) => isDispensedStatus(request.status)).length
     return { requested, processing, fulfilled }
   }, [requests])
 
@@ -101,7 +104,7 @@ export default function FarmasiPage() {
       // Logika pengurangan stok harus ditangani secara atomik di backend
       // untuk menghindari race condition dan memastikan konsistensi data.
       // Frontend hanya perlu memanggil endpoint yang tepat.
-      if (status === 'fulfilled' && request.status !== 'fulfilled') {
+      if (status === 'dispensed' && !isDispensedStatus(request.status)) {
         // Panggil endpoint khusus yang akan mengubah status permintaan DAN mengurangi stok obat
         // dalam satu transaksi di backend.
         updated = await fulfillPharmacyRequest(request.id);
@@ -312,9 +315,11 @@ export default function FarmasiPage() {
                           className={
                             request.status === "requested"
                               ? "bg-yellow-500/10 text-yellow-700"
+                              : request.status === "verified"
+                                ? "bg-indigo-500/10 text-indigo-700"
                               : request.status === "processing"
                                 ? "bg-sky-500/10 text-sky-700"
-                                : request.status === "fulfilled"
+                                : isDispensedStatus(request.status)
                                   ? "bg-emerald-500/10 text-emerald-700"
                                   : "bg-red-500/10 text-red-700"
                           }
@@ -331,6 +336,14 @@ export default function FarmasiPage() {
                             size="sm"
                             variant="outline"
                             disabled={request.status !== "requested" || actionLoading === request.id}
+                            onClick={() => void handleUpdateStatus(request, "verified")}
+                          >
+                            Verifikasi
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={request.status !== "verified" || actionLoading === request.id}
                             onClick={() => void handleUpdateStatus(request, "processing")}
                           >
                             <RotateCw className="mr-1 h-4 w-4" />
@@ -340,7 +353,7 @@ export default function FarmasiPage() {
                             size="sm"
                             variant="secondary"
                             disabled={request.status !== "processing" || actionLoading === request.id}
-                            onClick={() => void handleUpdateStatus(request, "fulfilled")}
+                            onClick={() => void handleUpdateStatus(request, "dispensed")}
                           >
                             <Package className="mr-1 h-4 w-4" />
                             Serahkan
@@ -348,7 +361,7 @@ export default function FarmasiPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            disabled={request.status !== "fulfilled" || actionLoading === request.id}
+                            disabled={!isDispensedStatus(request.status) || actionLoading === request.id}
                             onClick={() => void handleReturnRequest(request)}
                           >
                             Retur Obat

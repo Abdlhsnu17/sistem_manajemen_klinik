@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
     Table,
     TableBody,
@@ -20,7 +21,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
-import type { LabResult, Patient, Service, User } from "@/lib/auth-types";
+import type { LabOrder, LabResult, Patient, Service, User } from "@/lib/auth-types";
 import { getCurrentUser, hasAdminAccess, hasRole, isAuthenticated } from "@/lib/auth-utils";
 import { createLabResult, deleteLabResult, formatDate } from "@/lib/clinic-utils";
 import { AlertTriangle, FlaskConical, Trash2 } from "lucide-react";
@@ -31,11 +32,13 @@ import { PatientCombobox } from "./patient-combobox";
 export default function LaboratoriumPage() {
   const router = useRouter();
   const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients");
+  const { data: labOrders = [], loading: labOrdersLoading, error: labOrdersError, refetch: refetchLabOrders } = useClinicData<LabOrder>("lab-orders");
   const { data: labResults = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results");
   const { data: services = [], loading: servicesLoading, error: servicesError, refetch: refetchLabServices } = useClinicData<Service>("services");
 
   const [activeTests, setActiveTests] = useState<string[]>([])
   const [selectedPatientId, setSelectedPatientId] = useState("")
+  const [selectedOrderId, setSelectedOrderId] = useState("")
   const [testValues, setTestValues] = useState<Record<string, string>>({})
   const [labNotes, setLabNotes] = useState("")
   const { toast } = useToast()
@@ -96,6 +99,19 @@ export default function LaboratoriumPage() {
         .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())
   }, [labResults, selectedPatientId])
 
+  const activeLabOrders = useMemo(
+    () =>
+      labOrders
+        .filter((order) => !["completed", "reviewed", "cancelled"].includes(order.status))
+        .sort((a, b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime()),
+    [labOrders],
+  )
+
+  const selectedOrder = useMemo(
+    () => labOrders.find((order) => order.id === selectedOrderId),
+    [labOrders, selectedOrderId],
+  )
+
   const labServices = useMemo(
     () => services.filter((service) => service.category === "Laboratorium" && service.status === "Aktif"),
     [services],
@@ -103,6 +119,16 @@ export default function LaboratoriumPage() {
 
   const handleResultChange = (test: string, value: string) => {
     setTestValues((prev) => ({ ...prev, [test]: value }))
+  }
+
+  const handleOrderChange = (orderId: string) => {
+    const order = labOrders.find((item) => item.id === orderId)
+    setSelectedOrderId(orderId)
+    if (!order) return
+    setSelectedPatientId(order.patientId)
+    setActiveTests(order.tests)
+    setLabNotes(order.notes ?? "")
+    setTestValues({})
   }
 
   const handleSaveResults = async () => {
@@ -142,9 +168,10 @@ export default function LaboratoriumPage() {
     const notes = labNotes.trim() || undefined;
 
     try {
-      const creationPromises = entries.map((entry, index) => 
+      const creationPromises = entries.map((entry) =>
         createLabResult({
           patientId: selectedPatientId,
+          labOrderId: selectedOrderId || undefined,
           testName: entry.test,
           resultValue: entry.value,
           notes: notes, // Attach notes to all entries for consistency
@@ -152,6 +179,9 @@ export default function LaboratoriumPage() {
         })
       );
       const createdResults = await Promise.all(creationPromises);
+      if (selectedOrderId) {
+        await refetchLabOrders()
+      }
 
       await refetchLabResults();
       toast({
@@ -173,6 +203,7 @@ export default function LaboratoriumPage() {
     setLabNotes("")
     setTestValues({})
     setActiveTests([])
+    setSelectedOrderId("")
   }
 
   const openDeleteDialog = (resultId: string) => {
@@ -202,14 +233,15 @@ export default function LaboratoriumPage() {
     }
   };
 
-  const combinedError = patientsError || labResultsError || servicesError;
+  const combinedError = patientsError || labOrdersError || labResultsError || servicesError;
   const handleRetry = () => {
     if (patientsError) refetchPatients();
+    if (labOrdersError) refetchLabOrders();
     if (labResultsError) refetchLabResults();
     if (servicesError) refetchLabServices();
   };
 
-  const isLoading = patientsLoading || labResultsLoading || servicesLoading;
+  const isLoading = patientsLoading || labOrdersLoading || labResultsLoading || servicesLoading;
   if (isLoading) return <DataLoading message="Memuat data laboratorium..." />;
   if (combinedError) return <DataError error={combinedError} onRetry={handleRetry} />;
 
@@ -241,6 +273,34 @@ export default function LaboratoriumPage() {
                 emptyMessage="Pasien tidak ditemukan."
               />
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="lab-order-select">Order Laboratorium</Label>
+              <Select value={selectedOrderId} onValueChange={handleOrderChange}>
+                <SelectTrigger id="lab-order-select">
+                  <SelectValue placeholder="Pilih order aktif dari dokter" />
+                </SelectTrigger>
+                <SelectContent>
+                  {activeLabOrders.map((order) => (
+                    <SelectItem key={order.id} value={order.id}>
+                      {order.patientName} - {order.tests.join(", ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {activeLabOrders.length} order aktif menunggu hasil.
+              </p>
+            </div>
+          </div>
+          {selectedOrder ? (
+            <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
+              <p className="font-medium text-foreground">Order aktif: {selectedOrder.tests.join(", ")}</p>
+              <p className="text-muted-foreground">
+                Dokter {selectedOrder.doctorName || "-"} - status {selectedOrder.status}
+              </p>
+            </div>
+          ) : null}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="rounded-2xl border border-border bg-transparent p-4 space-y-2">
               <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Catatan EMR</p>
               <p className="text-sm text-foreground">
@@ -411,7 +471,7 @@ export default function LaboratoriumPage() {
             variant="secondary"
             size="sm"
             className="gap-2"
-            onClick={() => router.push("/rekam-medis")}
+            onClick={() => router.push("/pemeriksaan")}
           >
             Buka Ruang Pemeriksaan
           </Button>

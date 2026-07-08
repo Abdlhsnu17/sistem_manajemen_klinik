@@ -43,8 +43,22 @@ export class CollectionService {
       return appointment as ItemOf<K>
     }
 
-    if (["patients", "medicines", "medicalRecords"].includes(collection)) {
+    if (["patients", "medicines", "medicalRecords", "radiologyOrders", "clinicalDocuments"].includes(collection)) {
       ;(normalized as ItemOf<K> & { updatedAt?: string }).updatedAt = now()
+    }
+
+    if (collection === "radiologyOrders") {
+      Object.assign(normalized, {
+        priority: (normalized as any).priority ?? "routine",
+        status: (normalized as any).status ?? "requested",
+        requestedAt: (normalized as any).requestedAt ?? now(),
+      })
+    }
+
+    if (collection === "clinicalDocuments") {
+      Object.assign(normalized, {
+        status: (normalized as any).status ?? "draft",
+      })
     }
 
     return normalized

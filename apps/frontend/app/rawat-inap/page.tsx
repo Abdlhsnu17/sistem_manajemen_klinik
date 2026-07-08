@@ -87,6 +87,14 @@ const initialVisitForm: Partial<Omit<DoctorVisitNote, 'note'>> = {
 };
 
 type SoapData = { subjective: string; objective: string; assessment: string; plan: string };
+type MonitoringData = {
+  bloodPressure: string
+  heartRate: string
+  temperature: string
+  respiratoryRate: string
+  fluidBalance: string
+  notes: string
+}
 
 const initialSoapForm: SoapData = {
   subjective: "",
@@ -94,6 +102,15 @@ const initialSoapForm: SoapData = {
   assessment: "",
   plan: "",
 };
+
+const initialMonitoringForm: MonitoringData = {
+  bloodPressure: "",
+  heartRate: "",
+  temperature: "",
+  respiratoryRate: "",
+  fluidBalance: "",
+  notes: "",
+}
 
 const initialAssessmentForm = {
   keluhanUtama: "",
@@ -130,6 +147,7 @@ export default function RawatInapPage() {
   const [assessmentForm, setAssessmentForm] = useState(initialAssessmentForm)
   const [visitForm, setVisitForm] = useState(initialVisitForm)
   const [soapForm, setSoapForm] = useState<SoapData>(initialSoapForm)
+  const [monitoringForm, setMonitoringForm] = useState<MonitoringData>(initialMonitoringForm)
   const [transferringAdmission, setTransferringAdmission] = useState<InpatientAdmission | null>(null);
   const [selectedNewBedId, setSelectedNewBedId] = useState<string>("");
   const [editingAdmissionId, setEditingAdmissionId] = useState<string | null>(null)
@@ -326,6 +344,32 @@ export default function RawatInapPage() {
     await refresh()
   }
 
+  const handleMonitoringNote = async () => {
+    if (!visitForm.admissionId) return
+
+    const hasMonitoringValue = Object.values(monitoringForm).some((value) => value.trim())
+    if (!hasMonitoringValue) {
+      toast({
+        title: "Monitoring Belum Diisi",
+        description: "Isi minimal satu tanda vital, balans cairan, atau catatan perawat.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    await createVisitNote({
+      admissionId: visitForm.admissionId,
+      doctorName: visitForm.doctorName?.trim() || "Perawat Jaga",
+      date: new Date().toISOString().split("T")[0],
+      note: JSON.stringify({
+        type: "nursing-monitoring",
+        ...monitoringForm,
+      }),
+    })
+    setMonitoringForm(initialMonitoringForm)
+    await refresh()
+  }
+
   const handleEditVisitNote = (note: DoctorVisitNote) => {
     setEditingVisitNoteId(note.id)
     try {
@@ -457,7 +501,22 @@ export default function RawatInapPage() {
 
   const SoapNoteDisplay = ({ note }: { note: string }) => {
     try {
-      const soap: SoapData = JSON.parse(note)
+      const parsed = JSON.parse(note)
+      if (parsed?.type === "nursing-monitoring") {
+        const monitoring = parsed as MonitoringData & { type: string }
+        return (
+          <div className="space-y-1 text-xs max-w-md">
+            <p className="font-medium text-foreground">Monitoring Perawat</p>
+            {monitoring.bloodPressure && <p><strong>TD:</strong> {monitoring.bloodPressure}</p>}
+            {monitoring.heartRate && <p><strong>Nadi:</strong> {monitoring.heartRate}</p>}
+            {monitoring.temperature && <p><strong>Suhu:</strong> {monitoring.temperature}</p>}
+            {monitoring.respiratoryRate && <p><strong>RR:</strong> {monitoring.respiratoryRate}</p>}
+            {monitoring.fluidBalance && <p><strong>Balans:</strong> {monitoring.fluidBalance}</p>}
+            {monitoring.notes && <p><strong>Catatan:</strong> {monitoring.notes}</p>}
+          </div>
+        )
+      }
+      const soap: SoapData = parsed
       return (
         <div className="space-y-1 text-xs max-w-md">
           {soap.subjective && <p><strong>S:</strong> {soap.subjective}</p>}
@@ -901,13 +960,71 @@ export default function RawatInapPage() {
             </div>
           )}
 
-          <Alert>
-            <FileText className="h-4 w-4" />
-            <AlertTitle>Monitoring Perawat</AlertTitle>
-            <AlertDescription>
-              Selain CPPT/SOAP dari dokter, perawat dapat melakukan monitoring berkala (tanda vital, balans cairan, dll). Fitur ini dapat ditambahkan di masa mendatang untuk melengkapi timeline perawatan.
-            </AlertDescription>
-          </Alert>
+          {visitForm.admissionId && (
+            <div className="space-y-4 rounded-lg border p-4">
+              <div>
+                <h3 className="font-medium text-foreground">Monitoring Perawat</h3>
+                <p className="text-sm text-muted-foreground">
+                  Catat tanda vital, balans cairan, dan observasi berkala pasien rawat inap.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="space-y-1">
+                  <Label>Tekanan Darah</Label>
+                  <Input
+                    value={monitoringForm.bloodPressure}
+                    onChange={(event) => setMonitoringForm({ ...monitoringForm, bloodPressure: event.target.value })}
+                    placeholder="120/80 mmHg"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Nadi</Label>
+                  <Input
+                    value={monitoringForm.heartRate}
+                    onChange={(event) => setMonitoringForm({ ...monitoringForm, heartRate: event.target.value })}
+                    placeholder="72 bpm"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Suhu</Label>
+                  <Input
+                    value={monitoringForm.temperature}
+                    onChange={(event) => setMonitoringForm({ ...monitoringForm, temperature: event.target.value })}
+                    placeholder="36.5 C"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>RR</Label>
+                  <Input
+                    value={monitoringForm.respiratoryRate}
+                    onChange={(event) => setMonitoringForm({ ...monitoringForm, respiratoryRate: event.target.value })}
+                    placeholder="16/menit"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <Label>Balans Cairan</Label>
+                  <Input
+                    value={monitoringForm.fluidBalance}
+                    onChange={(event) => setMonitoringForm({ ...monitoringForm, fluidBalance: event.target.value })}
+                    placeholder="Intake 1200 ml / output 900 ml"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Catatan Perawat</Label>
+                  <Textarea
+                    value={monitoringForm.notes}
+                    onChange={(event) => setMonitoringForm({ ...monitoringForm, notes: event.target.value })}
+                    placeholder="Observasi nyeri, respon terapi, instruksi lanjut"
+                  />
+                </div>
+              </div>
+              <Button type="button" variant="secondary" onClick={handleMonitoringNote}>
+                Simpan Monitoring
+              </Button>
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <Table>

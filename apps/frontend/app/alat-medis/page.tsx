@@ -42,7 +42,6 @@ import { hasRole, isAuthenticated } from "@/lib/auth-utils";
 import {
     createMedicalEquipment,
     deleteMedicalEquipment,
-    generateEquipmentCode,
     updateMedicalEquipment
 } from "@/lib/clinic-utils";
 import {

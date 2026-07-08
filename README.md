@@ -177,8 +177,11 @@ Backend mengekspos API utama melalui prefix `/api`, di antaranya:
 - `/api/medical-records`
 - `/api/medicines`
 - `/api/medical-equipments`
+- `/api/lab-orders`
 - `/api/lab-results`
+- `/api/pharmacy-requests`
 - `/api/payments`
+- `/api/billing-records`
 - `/api/reports`
 - `/api/insurance`
 - `/api/hospital`
@@ -199,7 +202,10 @@ Role yang digunakan pada aplikasi saat ini antara lain:
 - `apoteker`
 - `analis-lab`
 - `resepsionis`
+- `kasir`
+- `manajemen`
 - `pasien`
+- `super-admin`
 
 Tidak semua menu tersedia untuk seluruh role. Sidebar frontend memfilter menu berdasarkan role pengguna yang sedang login.
 

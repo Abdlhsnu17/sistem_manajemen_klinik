@@ -106,9 +106,38 @@ export type ClinicalDecision =
   | "outpatient-discharge"
   | "prescription"
   | "lab-required"
+  | "radiology-required"
   | "referral"
   | "observation"
   | "inpatient-required"
+
+export interface SoapNote {
+  subjective?: string
+  objective?: string
+  assessment?: string
+  plan?: string
+}
+
+export interface DiagnosisCode {
+  code: string
+  label: string
+  type?: "primary" | "secondary" | "differential"
+}
+
+export interface ProcedureCode {
+  code: string
+  label: string
+  category?: "ICD-9-CM" | "internal" | "other"
+}
+
+export interface ClinicalHistory {
+  pastIllness?: string
+  familyHistory?: string
+  currentMedication?: string
+  allergyNotes?: string
+  immunizationHistory?: string
+  riskFactors?: string
+}
 
 export interface MedicalRecord {
   id: string
@@ -120,6 +149,10 @@ export interface MedicalRecord {
   diagnosis: string
   symptoms: string
   treatment: string
+  soap?: SoapNote
+  diagnosisCodes?: DiagnosisCode[]
+  procedureCodes?: ProcedureCode[]
+  clinicalHistory?: ClinicalHistory
   prescription?: Prescription[]
   equipmentsUsed?: EquipmentUsage[]
   vitalSigns?: VitalSigns
@@ -134,6 +167,21 @@ export interface MedicalRecord {
   updatedAt?: string
 }
 
+export interface ClinicalDocument {
+  id: string
+  patientId: string
+  patientName: string
+  medicalRecordId?: string
+  type: "medical-resume" | "referral-letter" | "informed-consent" | "control-letter" | "sick-letter"
+  title: string
+  content: string
+  status: "draft" | "final"
+  signedBy?: string
+  signedAt?: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface LabOrder {
   id: string
   patientId: string
@@ -145,6 +193,29 @@ export interface LabOrder {
   priority: "routine" | "urgent"
   status: "requested" | "sample_taken" | "processing" | "completed" | "reviewed" | "cancelled"
   notes?: string
+  reviewedAt?: string
+  reviewedByDoctorId?: string
+  reviewedByDoctorName?: string
+  requestedAt: string
+  updatedAt: string
+}
+
+export interface RadiologyOrder {
+  id: string
+  patientId: string
+  patientName: string
+  medicalRecordId: string
+  doctorId: string
+  doctorName: string
+  study: string
+  priority: "routine" | "urgent"
+  status: "requested" | "scheduled" | "performed" | "reported" | "reviewed" | "cancelled"
+  indication?: string
+  findings?: string
+  impression?: string
+  reviewedAt?: string
+  reviewedByDoctorId?: string
+  reviewedByDoctorName?: string
   requestedAt: string
   updatedAt: string
 }
@@ -157,6 +228,9 @@ export interface LabResult {
   resultValue: string
   unit?: string
   notes?: string
+  reviewedAt?: string
+  reviewedByDoctorId?: string
+  reviewedByDoctorName?: string
   performedAt: string
   createdAt: string
 }
@@ -217,6 +291,10 @@ export interface DocumentUpload {
   originalName: string
   mimeType: string
   size: number
+  patientId?: string
+  medicalRecordId?: string
+  labOrderId?: string
+  insuranceClaimId?: string
   uploadedAt: string
   uploader?: string
   createdAt: string
@@ -361,6 +439,7 @@ export interface PharmacyRequest {
   verificationNotes?: string
   dispensingNotes?: string
   requestedAt: string
+  fulfilledAt?: string
   updatedAt: string
 }
 

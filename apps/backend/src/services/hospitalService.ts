@@ -1,6 +1,7 @@
 import type { Bed, DoctorVisitNote, InpatientAdmission } from "../types";
 import { now } from "../utils";
 import { createHttpError } from "../utils/httpError";
+import { BillingService } from "./billingService";
 import { CollectionService } from "./collectionService";
 
 export class HospitalService {
@@ -51,6 +52,8 @@ export class HospitalService {
       await CollectionService.updateItem("beds", newAdmission.bedId, { status: "occupied", assignedPatientId: newAdmission.patientId })
     }
 
+    await this.syncBillingForAdmission(newAdmission)
+
     return newAdmission
   }
 
@@ -89,6 +92,8 @@ export class HospitalService {
       bedId: desiredBedId,
     })
 
+    await this.syncBillingForAdmission(updatedAdmission)
+
     return { admission: updatedAdmission, bed: updatedBed }
   }
 
@@ -113,6 +118,8 @@ export class HospitalService {
       })
     }
 
+    await this.syncBillingForAdmission(updatedAdmission)
+
     return { admission: updatedAdmission, bed: updatedBed }
   }
 
@@ -126,6 +133,8 @@ export class HospitalService {
         assignedPatientId: null,
       })
     }
+
+    await this.syncBillingForAdmission(admission)
 
     return CollectionService.deleteItem("inpatientAdmissions", admissionId)
   }
@@ -156,5 +165,14 @@ export class HospitalService {
   static async listVisitNotes(admissionId?: string) {
     const notes = await CollectionService.list("doctorVisitNotes")
     return admissionId ? notes.filter((note) => note.admissionId === admissionId) : notes
+  }
+
+  private static async syncBillingForAdmission(admission: InpatientAdmission | null | undefined) {
+    if (!admission) return
+    if (admission.medicalRecordId) {
+      await BillingService.syncByRecordId(admission.medicalRecordId)
+      return
+    }
+    await BillingService.syncByPatientId(admission.patientId)
   }
 }

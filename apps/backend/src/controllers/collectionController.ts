@@ -1,13 +1,15 @@
 import bcrypt from "bcryptjs";
 import type { NextFunction, Request, Response } from "express";
 import type { CollectionName } from "../models/defaultData";
-import { AuthService } from "../services/authService";
 import { AuditService } from "../services/auditService";
+import { AuthService } from "../services/authService";
 import { BillingService } from "../services/billingService";
 import { CollectionService } from "../services/collectionService";
 import { LabOrderService } from "../services/labOrderService";
+import { LabResultService } from "../services/labResultService";
+import { MedicalEquipmentService } from "../services/medicalEquipmentService";
 import { PharmacyService } from "../services/pharmacyService";
-import type { MedicalRecord, PaymentRecord, PharmacyRequest } from "../types";
+import type { LabResult, MedicalRecord, PaymentRecord, PharmacyRequest } from "../types";
 import { sanitizeUser } from "../utils";
 
 export class CollectionController {
@@ -56,6 +58,10 @@ export class CollectionController {
         await PharmacyService.createFromMedicalRecord(item as MedicalRecord)
         await LabOrderService.syncFromMedicalRecord(item as MedicalRecord)
         await BillingService.syncFromMedicalRecord(item as MedicalRecord)
+        await MedicalEquipmentService.syncFromMedicalRecord(item as MedicalRecord)
+      }
+      if (collection === "labResults") {
+        await LabResultService.syncFromResult(item as LabResult)
       }
       await AuditService.record({
         collection,
@@ -120,6 +126,15 @@ export class CollectionController {
         await PharmacyService.syncFromMedicalRecord(updated as MedicalRecord)
         await LabOrderService.syncFromMedicalRecord(updated as MedicalRecord)
         await BillingService.syncFromMedicalRecord(updated as MedicalRecord)
+        await MedicalEquipmentService.syncFromMedicalRecord(updated as MedicalRecord, before as MedicalRecord)
+      }
+      if (collection === "labResults") {
+        await LabResultService.syncFromResult(updated as LabResult)
+        const previousOrderId = (before as { labOrderId?: string }).labOrderId
+        const currentOrderId = (updated as { labOrderId?: string }).labOrderId
+        if (previousOrderId && previousOrderId !== currentOrderId) {
+          await LabResultService.syncFromOrderId(previousOrderId)
+        }
       }
 
       await AuditService.record({
@@ -155,6 +170,15 @@ export class CollectionController {
     if (!deleted) return res.status(404).json({ message: "Item tidak ditemukan" })
     if (collection === "payments") {
       await BillingService.syncByRecordId((before as PaymentRecord).medicalRecordId)
+    }
+    if (collection === "labResults") {
+      const orderId = (before as { labOrderId?: string }).labOrderId
+      if (orderId) {
+        await LabResultService.syncFromOrderId(orderId)
+      }
+    }
+    if (collection === "medicalRecords") {
+      await MedicalEquipmentService.releaseFromMedicalRecord(before as MedicalRecord)
     }
     await AuditService.record({
       collection,

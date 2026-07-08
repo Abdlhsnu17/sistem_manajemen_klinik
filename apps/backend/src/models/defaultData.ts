@@ -4,6 +4,7 @@ import type {
   Bed,
   BillingRecord,
   ClinicSetting,
+  ClinicalDocument,
   Doctor,
   DoctorVisitNote,
   DocumentUpload,
@@ -19,6 +20,7 @@ import type {
   PaymentRecord,
   PharmacyRequest,
   PatientNotification,
+  RadiologyOrder,
   SatisfactionSurvey,
   Service,
   User,
@@ -67,6 +69,8 @@ const defaultSatisfactionSurveys: SatisfactionSurvey[] = []
 const defaultDocuments: DocumentUpload[] = []
 const defaultClinicSettings: ClinicSetting[] = []
 const defaultAuditLogs: AuditLog[] = []
+const defaultRadiologyOrders: RadiologyOrder[] = []
+const defaultClinicalDocuments: ClinicalDocument[] = []
 
 export const defaultData = {
   users: defaultUsers,
@@ -93,6 +97,8 @@ export const defaultData = {
   documents: defaultDocuments,
   clinicSettings: defaultClinicSettings,
   auditLogs: defaultAuditLogs,
+  radiologyOrders: defaultRadiologyOrders,
+  clinicalDocuments: defaultClinicalDocuments,
 }
 
 export type DefaultData = typeof defaultData

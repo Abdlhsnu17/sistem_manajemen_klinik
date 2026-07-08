@@ -36,11 +36,11 @@ export default [
       "**/node_modules/**",
       "**/coverage/**",
       "**/*.d.ts",
-      "packages/backend/uploads/**",
+      "apps/backend/uploads/**",
     ],
   },
   {
-    files: ["packages/backend/**/*.ts", "packages/frontend/**/*.{ts,tsx}"],
+    files: ["apps/backend/**/*.ts", "apps/frontend/**/*.{ts,tsx}", "packages/**/*.ts"],
     languageOptions: {
       parser: tsParser,
       parserOptions: {

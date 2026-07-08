@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import type { BillingRecord, Patient, PaymentMethod, PaymentRecord } from "@/lib/auth-types";
-import { createPayment, formatCurrency, formatDate } from "@/lib/clinic-utils";
+import { createPayment, formatCurrency } from "@/lib/clinic-utils";
 import { Banknote, CheckCircle, CircleDollarSign, FileText, History, ReceiptText, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 

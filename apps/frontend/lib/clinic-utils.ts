@@ -384,6 +384,10 @@ export async function uploadDocument(payload: {
   description?: string
   file: File
   uploader?: string
+  patientId?: string
+  medicalRecordId?: string
+  labOrderId?: string
+  insuranceClaimId?: string
 }): Promise<DocumentUpload> {
   const formData = new FormData()
   formData.append("title", payload.title)
@@ -393,6 +397,18 @@ export async function uploadDocument(payload: {
   }
   if (payload.uploader) {
     formData.append("uploader", payload.uploader)
+  }
+  if (payload.patientId) {
+    formData.append("patientId", payload.patientId)
+  }
+  if (payload.medicalRecordId) {
+    formData.append("medicalRecordId", payload.medicalRecordId)
+  }
+  if (payload.labOrderId) {
+    formData.append("labOrderId", payload.labOrderId)
+  }
+  if (payload.insuranceClaimId) {
+    formData.append("insuranceClaimId", payload.insuranceClaimId)
   }
   formData.append("file", payload.file)
   return apiClient.uploadDocument(formData)
@@ -685,7 +701,7 @@ export async function updatePharmacyRequest(id: string, payload: Partial<Pharmac
 }
 
 export async function fulfillPharmacyRequest(id: string): Promise<PharmacyRequest> {
-  return updatePharmacyRequest(id, { status: "fulfilled" })
+  return updatePharmacyRequest(id, { status: "dispensed" })
 }
 
 export async function returnPharmacyRequest(id: string): Promise<PharmacyRequest> {

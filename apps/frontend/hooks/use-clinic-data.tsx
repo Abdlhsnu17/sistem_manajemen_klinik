@@ -211,6 +211,7 @@ export function useClinicData<T extends DataType>(
       const result = await getFetcher()()
       setData(result)
     } catch (err) {
+      console.error(`Gagal memuat data ${collection}:`, err)
       setError(err instanceof Error ? err : new Error(String(err)))
     } finally {
       setLoading(false)
@@ -241,7 +242,7 @@ export function DataLoading({ message = "Memuat data..." }: { message?: string }
 }
 
 export function DataError({
-  error,
+  error: _error,
   onRetry,
 }: {
   error: Error
@@ -252,7 +253,7 @@ export function DataError({
       <Alert variant="destructive">
         <AlertDescription>
           <div className="flex w-full flex-col gap-3">
-            <p>{error.message || "Gagal memuat data."}</p>
+            <p>Data belum dapat dimuat. Muat ulang halaman atau coba beberapa saat lagi.</p>
             {onRetry ? (
               <Button type="button" variant="outline" size="sm" onClick={() => void onRetry()}>
                 <RefreshCw className="h-4 w-4" />

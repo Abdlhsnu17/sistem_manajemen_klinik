@@ -5,7 +5,7 @@ import { requireNonEmptyBody, validate } from "../middlewares/validate";
 import { HospitalService } from "../services/hospitalService";
 
 export const hospitalRouter = Router()
-const requireHospitalAccess = requireRole("admin", "admin-ruangan", "perawat")
+const requireHospitalAccess = requireRole("admin", "admin-ruangan", "perawat", "dokter", "bidan")
 
 /**
  * @openapi
@@ -222,7 +222,7 @@ hospitalRouter.post(
   validate([
     body("admissionId").isString().trim().notEmpty(),
     body("doctorName").isString().trim().notEmpty(),
-    body("notes").isString().trim().notEmpty(),
+    body("note").isString().trim().notEmpty(),
   ]),
   async (req, res, next) => {
     try {

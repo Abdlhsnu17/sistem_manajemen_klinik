@@ -651,6 +651,10 @@ export interface VisitCounts {
 
 export interface FinancialSummary {
   totalRevenue: number
+  totalBilled?: number
+  outstandingBalance?: number
+  insuranceClaims?: number
+  byBillingStatus?: { status: string; total: number }[]
   byDoctor: { doctorId: string; doctorName: string; revenue: number }[]
   byService: { serviceId: string; serviceName: string; revenue: number }[]
   byMethod: { method: string; revenue: number }[]

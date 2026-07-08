@@ -1,7 +1,7 @@
-import { access, unlink } from "fs/promises"
-import type { Request, Response, NextFunction } from "express"
-import { DocumentService } from "../services/documentService"
-import type { DocumentCategory } from "../types"
+import type { NextFunction, Request, Response } from "express";
+import { access, unlink } from "fs/promises";
+import { DocumentService } from "../services/documentService";
+import type { DocumentCategory } from "../types";
 
 const DOCUMENT_CATEGORIES: DocumentCategory[] = [
   "laporan-barang-masuk",
@@ -76,7 +76,7 @@ export class DocumentController {
         return res.status(400).json({ message: "File diperlukan" })
       }
 
-      const { title, category, description, uploader } = req.body
+      const { title, category, description, uploader, patientId, medicalRecordId, labOrderId, insuranceClaimId } = req.body
       if (!title || typeof title !== "string" || !title.trim()) {
         await cleanupUploadedFile(file)
         return res.status(400).json({ message: "Judul dokumen diperlukan" })
@@ -96,6 +96,10 @@ export class DocumentController {
         mimeType: file.mimetype,
         size: file.size,
         uploader: typeof uploader === "string" ? uploader.trim() : undefined,
+        patientId: typeof patientId === "string" ? patientId.trim() : undefined,
+        medicalRecordId: typeof medicalRecordId === "string" ? medicalRecordId.trim() : undefined,
+        labOrderId: typeof labOrderId === "string" ? labOrderId.trim() : undefined,
+        insuranceClaimId: typeof insuranceClaimId === "string" ? insuranceClaimId.trim() : undefined,
       })
 
       res.status(201).json(document)

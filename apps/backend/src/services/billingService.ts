@@ -1,13 +1,24 @@
-import type { BillingRecord, MedicalRecord, PaymentRecord } from "../types"
-import { now } from "../utils"
-import { createHttpError } from "../utils/httpError"
-import { CollectionService } from "./collectionService"
+import type { BillingRecord, MedicalRecord, PaymentRecord, PharmacyRequest } from "../types";
+import { now } from "../utils";
+import { createHttpError } from "../utils/httpError";
+import { CollectionService } from "./collectionService";
+
+const DEFAULT_INPATIENT_DAILY_RATE = 250000
+const MS_PER_DAY = 24 * 60 * 60 * 1000
 
 function calculateBillingStatus(total: number, paidAmount: number, hasInsurance = false): BillingRecord["status"] {
   if (total <= 0) return "calculated"
   if (paidAmount >= total) return "paid"
   if (paidAmount > 0) return "partially_paid"
   return hasInsurance ? "claimed_to_insurance" : "waiting_payment"
+}
+
+function calculateAdmissionDays(admittedAt?: string, dischargedAt?: string) {
+  if (!admittedAt) return 0
+  const start = new Date(admittedAt).getTime()
+  const end = dischargedAt ? new Date(dischargedAt).getTime() : Date.now()
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return 1
+  return Math.max(1, Math.ceil((end - start) / MS_PER_DAY))
 }
 
 export class BillingService {
@@ -27,13 +38,16 @@ export class BillingService {
   }
 
   static async syncFromMedicalRecord(record: MedicalRecord) {
-    const [patients, appointments, services, medicines, payments, insuranceProfiles] = await Promise.all([
+    const [patients, appointments, services, medicines, payments, pharmacyRequests, insuranceProfiles, admissions, equipments] = await Promise.all([
       CollectionService.list("patients"),
       CollectionService.list("appointments"),
       CollectionService.list("services"),
       CollectionService.list("medicines"),
       CollectionService.list("payments"),
+      CollectionService.list("pharmacyRequests"),
       CollectionService.list("insuranceProfiles"),
+      CollectionService.list("inpatientAdmissions"),
+      CollectionService.list("medicalEquipments"),
     ])
 
     const patient = patients.find((item) => item.id === record.patientId)
@@ -55,16 +69,38 @@ export class BillingService {
       return sum + (service.price ?? 0)
     }, 0)
 
-    const medicineCost = (record.prescription ?? []).reduce((sum, prescription) => {
+    const pharmacyRequest = (pharmacyRequests as PharmacyRequest[]).find((request) => request.medicalRecordId === record.id)
+    const dispensedItems = pharmacyRequest && ["dispensed", "fulfilled"].includes(pharmacyRequest.status)
+      ? pharmacyRequest.items ?? pharmacyRequest.prescription ?? []
+      : []
+    const medicineSource = dispensedItems.length > 0 ? dispensedItems : record.prescription ?? []
+    const medicineCost = medicineSource.reduce((sum, prescription) => {
       const medicine = medicines.find((item) => item.id === prescription.medicineId)
       return sum + ((medicine?.sellPrice ?? medicine?.price ?? 0) * (prescription.quantity ?? 0))
+    }, 0)
+
+    const equipmentCost = (record.equipmentsUsed ?? []).reduce((sum, usage) => {
+      const equipment = equipments.find((item) => item.id === usage.equipmentId)
+      const unitCost = Number((equipment as any)?.usageCost ?? (equipment as any)?.price ?? 0)
+      return sum + (Number.isFinite(unitCost) ? unitCost : 0)
+    }, 0)
+
+    const linkedAdmissions = admissions.filter((admission) =>
+      admission.medicalRecordId
+        ? admission.medicalRecordId === record.id
+        : admission.patientId === record.patientId && record.clinicalDecision === "inpatient-required",
+    )
+    const inpatientCost = linkedAdmissions.reduce((sum, admission) => {
+      const dailyRate = Number((admission as any).dailyRate ?? (admission as any).roomRate ?? DEFAULT_INPATIENT_DAILY_RATE)
+      const days = calculateAdmissionDays(admission.admittedAt, admission.dischargedAt)
+      return sum + (Number.isFinite(dailyRate) ? dailyRate : DEFAULT_INPATIENT_DAILY_RATE) * days
     }, 0)
 
     const paidAmount = payments
       .filter((payment) => payment.medicalRecordId === record.id)
       .reduce((sum, payment) => sum + payment.amount, 0)
     const insurance = insuranceProfiles.find((item) => item.patientId === record.patientId)
-    const grossTotal = serviceCost + medicineCost + labCost
+    const grossTotal = serviceCost + medicineCost + labCost + inpatientCost + equipmentCost
     const insuranceCoverage = insurance ? Math.max(0, grossTotal * (1 - Math.min(insurance.rateMultiplier, 1))) : 0
     const total = Math.max(0, grossTotal - insuranceCoverage)
 
@@ -75,8 +111,8 @@ export class BillingService {
       serviceCost,
       medicineCost,
       labCost,
-      inpatientCost: 0,
-      equipmentCost: 0,
+      inpatientCost,
+      equipmentCost,
       adminCost: 0,
       discount: 0,
       insuranceCoverage,
@@ -101,6 +137,16 @@ export class BillingService {
     const record = await CollectionService.findById("medicalRecords", medicalRecordId)
     if (!record) return null
     return this.syncFromMedicalRecord(record)
+  }
+
+  static async syncByPatientId(patientId: string) {
+    const records = await CollectionService.list("medicalRecords")
+    const synced = []
+    for (const record of records.filter((item) => item.patientId === patientId)) {
+      const billing = await this.syncFromMedicalRecord(record)
+      if (billing) synced.push(billing)
+    }
+    return synced
   }
 
   static async recordPayment(payload: Partial<PaymentRecord>) {

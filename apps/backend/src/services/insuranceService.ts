@@ -1,6 +1,7 @@
-import { CollectionService } from "./collectionService"
-import { now } from "../utils"
-import type { InsuranceProfile, InsuranceBridgeMember } from "../types"
+import type { InsuranceProfile } from "../types";
+import { now } from "../utils";
+import { BillingService } from "./billingService";
+import { CollectionService } from "./collectionService";
 
 export class InsuranceService {
   static async listProfiles() {
@@ -14,18 +15,33 @@ export class InsuranceService {
       createdAt: data.createdAt ?? now(),
       updatedAt: now(),
     }
-    return CollectionService.createItem("insuranceProfiles", payload)
+    const created = await CollectionService.createItem("insuranceProfiles", payload)
+    await BillingService.syncByPatientId(created.patientId)
+    return created
   }
 
   static async updateProfile(id: string, data: Partial<InsuranceProfile>) {
-    return CollectionService.updateItem("insuranceProfiles", id, {
+    const existing = await CollectionService.findById("insuranceProfiles", id)
+    const updated = await CollectionService.updateItem("insuranceProfiles", id, {
       ...data,
       updatedAt: now(),
     })
+    if (existing?.patientId) {
+      await BillingService.syncByPatientId(existing.patientId)
+    }
+    if (updated?.patientId && updated.patientId !== existing?.patientId) {
+      await BillingService.syncByPatientId(updated.patientId)
+    }
+    return updated
   }
 
   static async deleteProfile(id: string) {
-    return CollectionService.deleteItem("insuranceProfiles", id)
+    const existing = await CollectionService.findById("insuranceProfiles", id)
+    const deleted = await CollectionService.deleteItem("insuranceProfiles", id)
+    if (deleted && existing?.patientId) {
+      await BillingService.syncByPatientId(existing.patientId)
+    }
+    return deleted
   }
 
   static async listBridgeMembers() {

@@ -27,7 +27,7 @@ const CLINICAL_READERS: Role[] = [
 
 export const collectionPermissions: Record<CollectionName, CollectionPermission> = {
   users: { read: ["admin", "super-admin"], write: ["admin", "super-admin"] },
-  documents: { read: ["admin", "admin-ruangan", "resepsionis", "manajemen"], write: ["admin", "admin-ruangan"] },
+  documents: { read: ["admin", "admin-ruangan", "super-admin"], write: ["admin", "admin-ruangan", "super-admin"] },
   patients: { read: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "analis-lab", "resepsionis", "kasir", "manajemen"], write: ["admin", "admin-ruangan", "resepsionis", "dokter", "bidan", "perawat"] },
   doctors: { read: [...CLINICAL_READERS, "pasien"], write: ["admin"] },
   services: { read: [...CLINICAL_READERS, "pasien"], write: ["admin"] },
@@ -51,6 +51,14 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
   labResults: {
     read: ["admin", "admin-ruangan", "analis-lab", "dokter", "bidan", "perawat", "manajemen"],
     write: ["admin", "admin-ruangan", "analis-lab"],
+  },
+  radiologyOrders: {
+    read: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "manajemen"],
+    write: ["admin", "admin-ruangan", "dokter", "bidan", "perawat"],
+  },
+  clinicalDocuments: {
+    read: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "resepsionis", "manajemen"],
+    write: ["admin", "admin-ruangan", "dokter", "bidan", "resepsionis"],
   },
   payments: { read: CLINICAL_READERS, write: ["admin", "admin-ruangan", "resepsionis", "kasir"] },
   billingRecords: {

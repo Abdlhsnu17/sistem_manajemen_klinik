@@ -64,6 +64,10 @@ export default function UnggahanPage() {
 
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
+  const [patientId, setPatientId] = useState("")
+  const [medicalRecordId, setMedicalRecordId] = useState("")
+  const [labOrderId, setLabOrderId] = useState("")
+  const [insuranceClaimId, setInsuranceClaimId] = useState("")
   const [category, setCategory] = useState<DocumentCategory>(DOCUMENT_CATEGORIES[0].value)
   const [file, setFile] = useState<File | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
@@ -112,6 +116,10 @@ export default function UnggahanPage() {
   const resetForm = () => {
     setTitle("")
     setDescription("")
+    setPatientId("")
+    setMedicalRecordId("")
+    setLabOrderId("")
+    setInsuranceClaimId("")
     setCategory(DOCUMENT_CATEGORIES[0].value)
     setFile(null)
     setUploadError(null)
@@ -132,6 +140,10 @@ export default function UnggahanPage() {
         title: title.trim(),
         category,
         description: description.trim() || undefined,
+        patientId: patientId.trim() || undefined,
+        medicalRecordId: medicalRecordId.trim() || undefined,
+        labOrderId: labOrderId.trim() || undefined,
+        insuranceClaimId: insuranceClaimId.trim() || undefined,
         file,
         uploader: user?.name ?? user?.username,
       })
@@ -211,6 +223,23 @@ export default function UnggahanPage() {
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder="Misal: Dokumen diterima dari gudang pusat pada 14 Februari 2026."
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="document_patient_id">ID Pasien (opsional)</Label>
+              <Input id="document_patient_id" value={patientId} onChange={(event) => setPatientId(event.target.value)} placeholder="patient-..." />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="document_medical_record_id">ID Rekam Medis (opsional)</Label>
+              <Input id="document_medical_record_id" value={medicalRecordId} onChange={(event) => setMedicalRecordId(event.target.value)} placeholder="medical-record-..." />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="document_lab_order_id">ID Order Lab (opsional)</Label>
+              <Input id="document_lab_order_id" value={labOrderId} onChange={(event) => setLabOrderId(event.target.value)} placeholder="lab-order-..." />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="document_insurance_claim_id">ID Klaim Asuransi (opsional)</Label>
+              <Input id="document_insurance_claim_id" value={insuranceClaimId} onChange={(event) => setInsuranceClaimId(event.target.value)} placeholder="claim-..." />
             </div>
 
             <div className="space-y-2 md:col-span-2">

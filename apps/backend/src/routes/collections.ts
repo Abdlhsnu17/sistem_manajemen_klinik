@@ -32,6 +32,8 @@ const pathMap: Record<GenericCollectionName, string> = {
   satisfactionSurveys: "satisfaction-surveys",
   clinicSettings: "clinic-settings",
   auditLogs: "audit-logs",
+  radiologyOrders: "radiology-orders",
+  clinicalDocuments: "clinical-documents",
 }
 
 function createCollectionRouter<K extends CollectionName>(collection: K) {

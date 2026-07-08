@@ -3,9 +3,11 @@ import { medicineService } from "../modules/medicine/medicine.service";
 import type { MedicalRecord, PharmacyRequest } from "../types";
 import { now } from "../utils";
 import { createHttpError } from "../utils/httpError";
+import { BillingService } from "./billingService";
 import { CollectionService } from "./collectionService";
 
 const DISPENSED_STATUSES: PharmacyRequest["status"][] = ["dispensed", "fulfilled"]
+const TERMINAL_STATUSES: PharmacyRequest["status"][] = ["dispensed", "fulfilled", "cancelled"]
 
 export class PharmacyService {
   static async list() {
@@ -69,9 +71,16 @@ export class PharmacyService {
   static async updateStatus(id: string, status: PharmacyRequest["status"], notes?: string) {
     const existing = await CollectionService.findById("pharmacyRequests", id)
     if (!existing) return null
+    const isReturnFromDispensed = status === "cancelled" && DISPENSED_STATUSES.includes(existing.status)
+    if (TERMINAL_STATUSES.includes(existing.status) && existing.status !== status && !isReturnFromDispensed) {
+      throw createHttpError(409, "Status permintaan farmasi sudah final dan tidak dapat diubah.")
+    }
 
     if (DISPENSED_STATUSES.includes(status) && !DISPENSED_STATUSES.includes(existing.status)) {
       await this.dispenseStock(existing)
+    }
+    if (isReturnFromDispensed) {
+      await this.returnStock(existing)
     }
 
     const payload: Partial<PharmacyRequest> = {
@@ -79,8 +88,13 @@ export class PharmacyService {
       updatedAt: now(),
     }
     if (status === "verified" || status === "processing") payload.verificationNotes = notes
-    if (status === "dispensed" || status === "fulfilled") payload.dispensingNotes = notes
-    return CollectionService.updateItem("pharmacyRequests", id, payload)
+    if (status === "dispensed" || status === "fulfilled") {
+      payload.dispensingNotes = notes
+      payload.fulfilledAt = now()
+    }
+    const updated = await CollectionService.updateItem("pharmacyRequests", id, payload)
+    await BillingService.syncByRecordId(existing.medicalRecordId)
+    return updated
   }
 
   private static async dispenseStock(request: PharmacyRequest) {
@@ -109,6 +123,30 @@ export class PharmacyService {
         referenceId: request.id,
         notes: `Dispensed for patient: ${request.patientName}`,
       });
+    }
+  }
+
+  private static async returnStock(request: PharmacyRequest) {
+    const items = request.items ?? request.prescription ?? []
+    for (const item of items) {
+      const medicine = await medicineRepository.findById(item.medicineId)
+
+      if (!medicine) {
+        throw createHttpError(404, `Obat ${item.medicineName} tidak ditemukan.`)
+      }
+
+      const nextStock = medicine.stock + item.quantity
+      await medicineService.update(medicine.id, {
+        stock: nextStock,
+      })
+
+      await medicineRepository.recordStockMovement({
+        medicineId: item.medicineId,
+        quantityChange: item.quantity,
+        reason: "adjustment",
+        referenceId: request.id,
+        notes: `Returned from pharmacy request for patient: ${request.patientName}`,
+      })
     }
   }
 }

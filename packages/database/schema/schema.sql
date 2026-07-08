@@ -239,6 +239,10 @@ CREATE TABLE `documents` (
   `originalName` varchar(255) NOT NULL,
   `mimeType` varchar(128) NOT NULL,
   `size` bigint(20) NOT NULL,
+  `patientId` varchar(64) DEFAULT NULL,
+  `medicalRecordId` varchar(64) DEFAULT NULL,
+  `labOrderId` varchar(64) DEFAULT NULL,
+  `insuranceClaimId` varchar(64) DEFAULT NULL,
   `uploadedAt` datetime NOT NULL DEFAULT current_timestamp(),
   `uploader` varchar(128) DEFAULT NULL,
   `createdAt` datetime NOT NULL DEFAULT current_timestamp(),
@@ -315,6 +319,9 @@ CREATE TABLE `lab_orders` (
   `priority` enum('routine','urgent') NOT NULL DEFAULT 'routine',
   `status` enum('requested','sample_taken','processing','completed','reviewed','cancelled') NOT NULL DEFAULT 'requested',
   `notes` text DEFAULT NULL,
+  `reviewedAt` datetime DEFAULT NULL,
+  `reviewedByDoctorId` varchar(64) DEFAULT NULL,
+  `reviewedByDoctorName` varchar(128) DEFAULT NULL,
   `requestedAt` datetime NOT NULL DEFAULT current_timestamp(),
   `updatedAt` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -333,6 +340,9 @@ CREATE TABLE `lab_results` (
   `resultValue` varchar(128) NOT NULL,
   `unit` varchar(32) DEFAULT NULL,
   `notes` text DEFAULT NULL,
+  `reviewedAt` datetime DEFAULT NULL,
+  `reviewedByDoctorId` varchar(64) DEFAULT NULL,
+  `reviewedByDoctorName` varchar(128) DEFAULT NULL,
   `performedAt` datetime NOT NULL,
   `createdAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

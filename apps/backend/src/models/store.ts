@@ -31,6 +31,8 @@ const tableMap: Record<CollectionName, string> = {
   documents: "documents",
   clinicSettings: "clinic_settings",
   auditLogs: "audit_logs",
+  radiologyOrders: "radiology_orders",
+  clinicalDocuments: "clinical_documents",
 }
 
 const tableColumns: Record<CollectionName, string[]> = {
@@ -39,11 +41,11 @@ const tableColumns: Record<CollectionName, string[]> = {
   doctors: ["id", "name", "specialization", "phone", "email", "status", "createdAt"],
   services: ["id", "name", "category", "price", "duration", "description", "status"],
   appointments: ["id", "patientId", "patientName", "doctorId", "doctorName", "serviceId", "serviceName", "date", "time", "status", "queueNumber", "notes", "createdAt"],
-  medicalRecords: ["id", "patientId", "appointmentId", "doctorId", "doctorName", "date", "diagnosis", "symptoms", "treatment", "clinicalDecision", "referralDestination", "observationNotes", "status", "lockedAt", "lockedBy", "notes", "createdAt", "updatedAt"],
+  medicalRecords: ["id", "patientId", "appointmentId", "doctorId", "doctorName", "date", "diagnosis", "symptoms", "treatment", "soap", "diagnosisCodes", "procedureCodes", "clinicalHistory", "clinicalDecision", "referralDestination", "observationNotes", "status", "lockedAt", "lockedBy", "notes", "createdAt", "updatedAt"],
   medicines: ["id", "code", "name", "genericName", "brandName", "category", "form", "strength", "unit", "group", "stock", "minStock", "maxStock", "price", "buyPrice", "sellPrice", "manufacturer", "supplier", "batchNumber", "expiryDate", "location", "barcode", "description", "status", "isActive", "requiresPrescription", "lastStockOpname", "stockOpnameNotes", "createdAt", "updatedAt"],
   medicalEquipments: ["id", "code", "name", "category", "brand", "model", "quantity", "condition", "location", "purchaseDate", "lastMaintenanceDate", "nextMaintenanceDate", "notes", "status", "createdAt", "updatedAt"],
-  labOrders: ["id", "patientId", "patientName", "medicalRecordId", "doctorId", "doctorName", "priority", "status", "notes", "requestedAt", "updatedAt"],
-  labResults: ["id", "patientId", "labOrderId", "testName", "resultValue", "unit", "notes", "performedAt", "createdAt"],
+  labOrders: ["id", "patientId", "patientName", "medicalRecordId", "doctorId", "doctorName", "priority", "status", "notes", "reviewedAt", "reviewedByDoctorId", "reviewedByDoctorName", "requestedAt", "updatedAt"],
+  labResults: ["id", "patientId", "labOrderId", "testName", "resultValue", "unit", "notes", "reviewedAt", "reviewedByDoctorId", "reviewedByDoctorName", "performedAt", "createdAt"],
   payments: ["id", "medicalRecordId", "patientId", "amount", "method", "notes", "createdAt", "paidAt"],
   billingRecords: ["id", "medicalRecordId", "patientId", "patientName", "serviceCost", "medicineCost", "labCost", "inpatientCost", "equipmentCost", "adminCost", "discount", "insuranceCoverage", "total", "paidAmount", "status", "notes", "createdAt", "updatedAt"],
   passwordResetRequests: ["id", "userId", "email", "token", "expiresAt", "used", "createdAt"],
@@ -58,6 +60,8 @@ const tableColumns: Record<CollectionName, string[]> = {
   documents: ["id", "title", "category", "description", "filename", "originalName", "mimeType", "size", "uploadedAt", "uploader", "createdAt", "updatedAt"],
   clinicSettings: ["id", "name", "address", "phone", "email", "operationalHours", "description", "createdAt", "updatedAt"],
   auditLogs: ["id", "collection", "itemId", "action", "userId", "username", "role", "beforeSnapshot", "afterSnapshot", "reason", "createdAt"],
+  radiologyOrders: ["id", "patientId", "patientName", "medicalRecordId", "doctorId", "doctorName", "study", "priority", "status", "indication", "findings", "impression", "reviewedAt", "reviewedByDoctorId", "reviewedByDoctorName", "requestedAt", "updatedAt"],
+  clinicalDocuments: ["id", "patientId", "patientName", "medicalRecordId", "type", "title", "content", "status", "signedBy", "signedAt", "createdAt", "updatedAt"],
 }
 
 const detailTables: Partial<Record<CollectionName, string[]>> = {
@@ -173,6 +177,10 @@ const createTableStatements = [
     diagnosis text NOT NULL,
     symptoms text NOT NULL,
     treatment text NOT NULL,
+    soap longtext DEFAULT NULL,
+    diagnosisCodes longtext DEFAULT NULL,
+    procedureCodes longtext DEFAULT NULL,
+    clinicalHistory longtext DEFAULT NULL,
     clinicalDecision varchar(64) DEFAULT NULL,
     referralDestination varchar(256) DEFAULT NULL,
     observationNotes text DEFAULT NULL,
@@ -288,6 +296,9 @@ const createTableStatements = [
     priority varchar(32) NOT NULL DEFAULT 'routine',
     status varchar(32) NOT NULL DEFAULT 'requested',
     notes text DEFAULT NULL,
+    reviewedAt datetime DEFAULT NULL,
+    reviewedByDoctorId varchar(64) DEFAULT NULL,
+    reviewedByDoctorName varchar(128) DEFAULT NULL,
     requestedAt datetime NOT NULL DEFAULT current_timestamp(),
     updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
     PRIMARY KEY (id)
@@ -306,6 +317,9 @@ const createTableStatements = [
     resultValue varchar(128) NOT NULL,
     unit varchar(32) DEFAULT NULL,
     notes text DEFAULT NULL,
+    reviewedAt datetime DEFAULT NULL,
+    reviewedByDoctorId varchar(64) DEFAULT NULL,
+    reviewedByDoctorName varchar(128) DEFAULT NULL,
     performedAt datetime NOT NULL,
     createdAt datetime NOT NULL DEFAULT current_timestamp(),
     PRIMARY KEY (id)
@@ -474,6 +488,10 @@ const createTableStatements = [
     originalName varchar(255) NOT NULL,
     mimeType varchar(128) NOT NULL,
     size bigint NOT NULL,
+    patientId varchar(64) DEFAULT NULL,
+    medicalRecordId varchar(64) DEFAULT NULL,
+    labOrderId varchar(64) DEFAULT NULL,
+    insuranceClaimId varchar(64) DEFAULT NULL,
     uploadedAt datetime NOT NULL DEFAULT current_timestamp(),
     uploader varchar(128) DEFAULT NULL,
     createdAt datetime NOT NULL DEFAULT current_timestamp(),
@@ -506,6 +524,41 @@ const createTableStatements = [
     createdAt datetime NOT NULL DEFAULT current_timestamp(),
     PRIMARY KEY (id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS radiology_orders (
+    id varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    patientName varchar(128) NOT NULL,
+    medicalRecordId varchar(64) NOT NULL,
+    doctorId varchar(64) NOT NULL,
+    doctorName varchar(128) DEFAULT NULL,
+    study varchar(128) NOT NULL,
+    priority varchar(32) NOT NULL DEFAULT 'routine',
+    status varchar(32) NOT NULL DEFAULT 'requested',
+    indication text DEFAULT NULL,
+    findings text DEFAULT NULL,
+    impression text DEFAULT NULL,
+    reviewedAt datetime DEFAULT NULL,
+    reviewedByDoctorId varchar(64) DEFAULT NULL,
+    reviewedByDoctorName varchar(128) DEFAULT NULL,
+    requestedAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS clinical_documents (
+    id varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    patientName varchar(128) NOT NULL,
+    medicalRecordId varchar(64) DEFAULT NULL,
+    type varchar(64) NOT NULL,
+    title varchar(160) NOT NULL,
+    content longtext NOT NULL,
+    status varchar(32) NOT NULL DEFAULT 'draft',
+    signedBy varchar(128) DEFAULT NULL,
+    signedAt datetime DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
 ]
 
 const requiredColumns: Record<string, Record<string, string>> = {
@@ -514,6 +567,10 @@ const requiredColumns: Record<string, Record<string, string>> = {
     serviceName: "varchar(128) DEFAULT NULL",
   },
   medical_records: {
+    soap: "longtext DEFAULT NULL",
+    diagnosisCodes: "longtext DEFAULT NULL",
+    procedureCodes: "longtext DEFAULT NULL",
+    clinicalHistory: "longtext DEFAULT NULL",
     status: "varchar(32) DEFAULT NULL",
     lockedAt: "datetime DEFAULT NULL",
     lockedBy: "varchar(64) DEFAULT NULL",
@@ -580,6 +637,21 @@ const requiredColumns: Record<string, Record<string, string>> = {
     patientName: "varchar(128) NOT NULL DEFAULT ''",
     submittedAt: "datetime NOT NULL DEFAULT current_timestamp()",
   },
+  radiology_orders: {
+    patientName: "varchar(128) NOT NULL DEFAULT ''",
+    doctorName: "varchar(128) DEFAULT NULL",
+    priority: "varchar(32) NOT NULL DEFAULT 'routine'",
+    status: "varchar(32) NOT NULL DEFAULT 'requested'",
+    reviewedAt: "datetime DEFAULT NULL",
+    reviewedByDoctorId: "varchar(64) DEFAULT NULL",
+    reviewedByDoctorName: "varchar(128) DEFAULT NULL",
+  },
+  clinical_documents: {
+    medicalRecordId: "varchar(64) DEFAULT NULL",
+    status: "varchar(32) NOT NULL DEFAULT 'draft'",
+    signedBy: "varchar(128) DEFAULT NULL",
+    signedAt: "datetime DEFAULT NULL",
+  },
 }
 
 function toMysqlDatetime(value?: unknown) {
@@ -617,10 +689,22 @@ function normalizeValue(value: unknown) {
   return value
 }
 
+const JSON_COLUMNS = new Set(["soap", "diagnosisCodes", "procedureCodes", "clinicalHistory"])
+
+function parseJsonColumn(value: unknown) {
+  if (typeof value !== "string" || value.length === 0) return value
+  try {
+    return JSON.parse(value)
+  } catch {
+    return value
+  }
+}
+
 function normalizeRow(row: Row) {
   const normalized: Row = {}
   for (const [key, value] of Object.entries(row)) {
-    normalized[key] = normalizeValue(value)
+    const normalizedValue = normalizeValue(value)
+    normalized[key] = JSON_COLUMNS.has(key) ? parseJsonColumn(normalizedValue) : normalizedValue
   }
   return normalized
 }
@@ -638,6 +722,10 @@ function pickColumns(collection: CollectionName, item: Row) {
     }
     if (item[column] === undefined) continue
     const value = item[column]
+    if (JSON_COLUMNS.has(column)) {
+      picked[column] = value === null ? null : JSON.stringify(value)
+      continue
+    }
     picked[column] = column.endsWith("At") || column.endsWith("Date") || column === "date" || column === "paidAt" || column === "performedAt" || column === "validUntil"
       ? toMysqlDatetime(value)
       : value
@@ -744,7 +832,6 @@ async function deleteDetails(collection: CollectionName, id?: string) {
 
 async function hydrateDetails(collection: CollectionName, rows: Row[]) {
   if (rows.length === 0) return rows
-  const ids = rows.map((row) => row.id)
 
   if (collection === "doctors") {
     const [details] = await db.query("SELECT doctorId, day, startTime, endTime FROM doctor_schedules")
