@@ -10,7 +10,7 @@ import { PharmacyService } from "./pharmacyService";
 
 type AppointmentStatus = Appointment["status"]
 
-const STARTABLE_APPOINTMENT_STATUS: AppointmentStatus[] = ["Menunggu", "Dipanggil"]
+const STARTABLE_APPOINTMENT_STATUS: AppointmentStatus[] = ["Dipanggil"]
 const FINISHABLE_APPOINTMENT_STATUS: AppointmentStatus[] = ["Diperiksa"]
 
 const buildDoctorName = (doctor: { name?: string | null } | null | undefined) => doctor?.name ?? "Dokter"

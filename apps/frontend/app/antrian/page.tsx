@@ -435,6 +435,10 @@ export default function AntrianPage() {
     }
   }
 
+  const handleContinueExamination = (appointmentId: string) => {
+    router.push(`/pemeriksaan?appointmentId=${appointmentId}`)
+  }
+
   const openTriageDialog = (appointment: Appointment) => {
     setTriageAppointment(appointment)
     setTriageForm({
@@ -504,10 +508,6 @@ export default function AntrianPage() {
     switch (current) {
       case "Menunggu":
         return "Dipanggil"
-      case "Dipanggil":
-        return "Diperiksa"
-      case "Diperiksa":
-        return "Selesai"
       default:
         return null
     }
@@ -996,6 +996,7 @@ export default function AntrianPage() {
                 onOpenTriage={openTriageDialog}
                 onEdit={openEditDialog}
                 onStartExamination={handleStartExamination}
+                onContinueExamination={handleContinueExamination}
                 onDelete={handleDeleteAppointment}
               />
             </TabsContent>
@@ -1007,6 +1008,7 @@ export default function AntrianPage() {
                 onOpenTriage={openTriageDialog}
                 onEdit={openEditDialog}
                 onStartExamination={handleStartExamination}
+                onContinueExamination={handleContinueExamination}
                 onDelete={handleDeleteAppointment}
               />
             </TabsContent>
@@ -1018,6 +1020,7 @@ export default function AntrianPage() {
                 onOpenTriage={openTriageDialog}
                 onEdit={openEditDialog}
                 onStartExamination={handleStartExamination}
+                onContinueExamination={handleContinueExamination}
                 onDelete={handleDeleteAppointment}
               />
             </TabsContent>
@@ -1029,6 +1032,7 @@ export default function AntrianPage() {
                 onOpenTriage={openTriageDialog}
                 onEdit={openEditDialog}
                 onStartExamination={handleStartExamination}
+                onContinueExamination={handleContinueExamination}
                 onDelete={handleDeleteAppointment}
               />
             </TabsContent>
@@ -1114,6 +1118,7 @@ function QueueTable({
   onOpenTriage,
   onEdit,
   onStartExamination,
+  onContinueExamination,
   onDelete,
 }: {
   appointments: Appointment[]
@@ -1122,6 +1127,7 @@ function QueueTable({
   onOpenTriage: (appointment: Appointment) => void
   onEdit: (appointment: Appointment) => void
   onStartExamination: (appointmentId: string) => void
+  onContinueExamination: (appointmentId: string) => void
   onDelete: (id: string) => void
 }) {
   return (
@@ -1201,6 +1207,17 @@ function QueueTable({
                       </Button>
                     )}
 
+                    {appt.status === "Diperiksa" && (
+                      <Button
+                        size="sm"
+                        variant="default"
+                        onClick={() => onContinueExamination(appt.id)}
+                      >
+                        <Stethoscope className="w-3 h-3 mr-1" />
+                        Lanjut Periksa
+                      </Button>
+                    )}
+
                     {appt.status !== "Dipanggil" && getNextStatus(appt.status) && (
                       <Button
                         size="sm"
@@ -1214,12 +1231,6 @@ function QueueTable({
                           <>
                             <Play className="w-3 h-3 mr-1" />
                             Panggil
-                          </>
-                        )}
-                        {appt.status === "Diperiksa" && (
-                          <>
-                            <CheckCircle2 className="w-3 h-3 mr-1" />
-                            Selesai
                           </>
                         )}
                       </Button>

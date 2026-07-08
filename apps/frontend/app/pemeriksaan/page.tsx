@@ -71,6 +71,7 @@ import { useCallback, useEffect, useState } from "react";
 const clinicalDecisionLabels: Record<ClinicalDecision, string> = {
   "prescription": "Pulang + Resep",
   "lab-required": "Perlu Laboratorium",
+  "radiology-required": "Perlu Radiologi",
   "referral": "Rujukan",
   "observation": "Observasi",
   "inpatient-required": "Perlu Rawat Inap",
@@ -181,12 +182,11 @@ export default function RekamMedisPage() {
 
   }, [router, currentUser, appointments, records, handleAppointmentSelect])
 
-  // Tampilkan kunjungan yang sudah dipanggil/masuk pemeriksaan dan belum punya rekam medis.
-  const eligibleAppointmentStatuses = new Set(["Dipanggil", "Diperiksa", "Selesai"])
+  // Hasil pemeriksaan hanya dapat dicatat untuk kunjungan yang sudah dimulai.
   const unrecordedAppointments = appointments.filter((appointment) => {
     const normalizedStatus = appointment.status.trim()
     return (
-      eligibleAppointmentStatuses.has(normalizedStatus) &&
+      normalizedStatus === "Diperiksa" &&
       !records.some((record) => record.appointmentId === appointment.id)
     )
   })
@@ -569,7 +569,7 @@ export default function RekamMedisPage() {
             <DialogDescription>
               {isEditMode
                 ? "Sesuaikan detail pemeriksaan yang sudah tersimpan"
-                : "Pilih kunjungan yang sudah selesai untuk membuat hasil pemeriksaan"}
+                : "Pilih kunjungan berstatus Diperiksa untuk mencatat hasil pemeriksaan"}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-6">
