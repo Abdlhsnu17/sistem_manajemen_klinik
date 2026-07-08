@@ -39,7 +39,7 @@ import {
     updateVisitNote
 } from "@/lib/clinic-utils";
 import { AlertCircle, AlertTriangle, BedDouble, FileText } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useReducer, useState } from "react";
 
 const rawatInapTabs = ["bed", "admisi", "perawatan", "pemulangan", "riwayat"] as const
 type RawatInapTab = (typeof rawatInapTabs)[number]
@@ -66,6 +66,27 @@ const statusLabels: Record<InpatientAdmission["status"], string> = {
 }
 
 const terminalAdmissionStatuses: InpatientAdmission["status"][] = ["discharged", "referred", "deceased"]
+
+type AdmissionFormState = Partial<InpatientAdmission> & { patientNoRM?: string }
+
+const initialAdmissionForm: AdmissionFormState = {
+  patientId: "",
+  patientName: "",
+  bedId: "",
+  ward: "",
+  attendingDoctorName: "",
+  attendingDoctorId: "",
+  notes: "",
+  status: "pending",
+  patientNoRM: "",
+}
+
+const initialAssessmentForm = {
+  keluhanUtama: "",
+  riwayatPenyakit: "",
+  riwayatAlergi: "",
+  pemeriksaanFisik: "",
+}
 
 type AdmissionFormReducerState = {
   form: AdmissionFormState;
@@ -104,20 +125,6 @@ function admissionFormReducer(state: AdmissionFormReducerState, action: Admissio
   }
 }
 
-type AdmissionFormState = Partial<InpatientAdmission> & { patientNoRM?: string }
-
-const initialAdmissionForm: AdmissionFormState = {
-  patientId: "",
-  patientName: "",
-  bedId: "",
-  ward: "",
-  attendingDoctorName: "",
-  attendingDoctorId: "",
-  notes: "",
-  status: "pending",
-  patientNoRM: "",
-}
-
 const initialVisitForm: Partial<Omit<DoctorVisitNote, 'note'>> = {
   admissionId: "",
   doctorName: "",
@@ -147,13 +154,6 @@ const initialMonitoringForm: MonitoringData = {
   respiratoryRate: "",
   fluidBalance: "",
   notes: "",
-}
-
-const initialAssessmentForm = {
-  keluhanUtama: "",
-  riwayatPenyakit: "",
-  riwayatAlergi: "",
-  pemeriksaanFisik: "",
 }
 
 const calculateAgeYears = (birthDate?: string) => {
@@ -273,7 +273,7 @@ export default function RawatInapPage() {
     const bed = beds.find((item) => item.id === admissionState.form.bedId);
 
     // patientNoRM is a form-only field, exclude it from the payload
-    const { patientNoRM: _, ...restForm } = admissionForm
+    const { patientNoRM: _, ...restForm } = admissionState.form
     const payload: Partial<InpatientAdmission> = {
       ...restForm,
       notes: combinedNotes,
