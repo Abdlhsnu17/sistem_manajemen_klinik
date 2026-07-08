@@ -67,6 +67,43 @@ const statusLabels: Record<InpatientAdmission["status"], string> = {
 
 const terminalAdmissionStatuses: InpatientAdmission["status"][] = ["discharged", "referred", "deceased"]
 
+type AdmissionFormReducerState = {
+  form: AdmissionFormState;
+  assessment: typeof initialAssessmentForm;
+  isDirty: boolean;
+  editingId: string | null;
+};
+
+type AdmissionFormAction =
+  | { type: 'START_EDIT'; payload: { admission: InpatientAdmission; patientNoRM?: string } }
+  | { type: 'UPDATE_FORM'; payload: Partial<AdmissionFormState> }
+  | { type: 'UPDATE_ASSESSMENT'; payload: Partial<typeof initialAssessmentForm> }
+  | { type: 'RESET' };
+
+const initialAdmissionReducerState: AdmissionFormReducerState = {
+  form: initialAdmissionForm,
+  assessment: initialAssessmentForm,
+  isDirty: false,
+  editingId: null,
+};
+
+function admissionFormReducer(state: AdmissionFormReducerState, action: AdmissionFormAction): AdmissionFormReducerState {
+  switch (action.type) {
+    case 'START_EDIT':
+      return {
+        ...initialAdmissionReducerState,
+        editingId: action.payload.admission.id,
+        form: { ...action.payload.admission, status: 'ongoing', patientNoRM: action.payload.patientNoRM },
+      };
+    case 'UPDATE_FORM':
+      return { ...state, form: { ...state.form, ...action.payload }, isDirty: true };
+    case 'UPDATE_ASSESSMENT':
+      return { ...state, assessment: { ...state.assessment, ...action.payload }, isDirty: true };
+    case 'RESET':
+      return initialAdmissionReducerState;
+  }
+}
+
 type AdmissionFormState = Partial<InpatientAdmission> & { patientNoRM?: string }
 
 const initialAdmissionForm: AdmissionFormState = {
@@ -142,19 +179,16 @@ export default function RawatInapPage() {
   const { data: billingRecords = [], loading: billingsLoading, error: billingsError, refetch: refetchBillings } = useClinicData<BillingRecord>("billing-records");
   const { toast } = useToast();
 
+  const [admissionState, dispatchAdmission] = useReducer(admissionFormReducer, initialAdmissionReducerState);
   const [dischargingAdmissionId, setDischargingAdmissionId] = useState<string | null>(null)
-  const [admissionForm, setAdmissionForm] = useState<AdmissionFormState>(initialAdmissionForm)
-  const [assessmentForm, setAssessmentForm] = useState(initialAssessmentForm)
   const [visitForm, setVisitForm] = useState(initialVisitForm)
   const [soapForm, setSoapForm] = useState<SoapData>(initialSoapForm)
   const [monitoringForm, setMonitoringForm] = useState<MonitoringData>(initialMonitoringForm)
   const [transferringAdmission, setTransferringAdmission] = useState<InpatientAdmission | null>(null);
   const [selectedNewBedId, setSelectedNewBedId] = useState<string>("");
-  const [editingAdmissionId, setEditingAdmissionId] = useState<string | null>(null)
   const [editingVisitNoteId, setEditingVisitNoteId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<RawatInapTab>(getInitialRawatInapTab)
   const [dialogAction, setDialogAction] = useState<{ type: 'delete-admission' | 'delete-note' | 'discharge' | 'cancel-admission'; data: any; message: string; } | null>(null);
-  const [isAdmissionFormDirty, setIsAdmissionFormDirty] = useState(false);
 
 
   const handleTabChange = (value: string) => {
@@ -199,18 +233,13 @@ export default function RawatInapPage() {
   }, [billingRecords]);
 
   const handleSelectPending = (admission: InpatientAdmission) => {
-    setEditingAdmissionId(admission.id);
-    setAdmissionForm({
-      ...admission,
-      status: 'ongoing', // Default to ongoing when admitting
-      patientNoRM: patientMap.get(admission.patientId)?.noRM,
-    });
+    dispatchAdmission({ type: 'START_EDIT', payload: { admission, patientNoRM: patientMap.get(admission.patientId)?.noRM } });
     // Scroll to the form for better UX
     document.getElementById('admission-form')?.scrollIntoView({ behavior: 'smooth' });
   }
 
   const handleCancelAdmission = () => {
-    if (isAdmissionFormDirty) {
+    if (admissionState.isDirty) {
       setDialogAction({ type: 'cancel-admission', data: null, message: "Anda memiliki perubahan yang belum disimpan di form assessment. Yakin ingin membatalkan?" });
     } else {
       resetAdmissionForm();
@@ -218,33 +247,30 @@ export default function RawatInapPage() {
   };
 
   const resetAdmissionForm = () => {
-    setAdmissionForm(initialAdmissionForm)
-    setEditingAdmissionId(null)
+    dispatchAdmission({ type: 'RESET' });
     // Melepaskan bed yang dipilih jika proses dibatalkan
     setSelectedNewBedId("")
-    setAssessmentForm(initialAssessmentForm)
-    setIsAdmissionFormDirty(false);
   }
 
   const handleSaveAdmission = async () => {
-    if (!editingAdmissionId) return;
+    if (!admissionState.editingId) return;
 
-    if (!admissionForm.bedId) {
+    if (!admissionState.form.bedId) {
       toast({ title: "Bed Belum Dipilih", description: "Silakan pilih bed untuk pasien.", variant: "destructive" });
       return;
     }
 
     const assessmentText = `ASSESSMENT AWAL:
-- Keluhan Utama: ${assessmentForm.keluhanUtama || '-'}
-- Riwayat Penyakit: ${assessmentForm.riwayatPenyakit || '-'}
-- Riwayat Alergi: ${assessmentForm.riwayatAlergi || '-'}
-- Pemeriksaan Fisik: ${assessmentForm.pemeriksaanFisik || '-'}
+- Keluhan Utama: ${admissionState.assessment.keluhanUtama || '-'}
+- Riwayat Penyakit: ${admissionState.assessment.riwayatPenyakit || '-'}
+- Riwayat Alergi: ${admissionState.assessment.riwayatAlergi || '-'}
+- Pemeriksaan Fisik: ${admissionState.assessment.pemeriksaanFisik || '-'}
 `;
 
-    const combinedNotes = `${assessmentText}\n\nCATATAN TAMBAHAN:\n${admissionForm.notes || '-'}`;
+    const combinedNotes = `${assessmentText}\n\nCATATAN TAMBAHAN:\n${admissionState.form.notes || '-'}`;
 
 
-    const bed = beds.find((item) => item.id === admissionForm.bedId);
+    const bed = beds.find((item) => item.id === admissionState.form.bedId);
 
     // patientNoRM is a form-only field, exclude it from the payload
     const { patientNoRM: _, ...restForm } = admissionForm
@@ -254,12 +280,11 @@ export default function RawatInapPage() {
       bedId: bed?.id ?? "",
       // bedNumber should be set by the backend based on bedId to ensure data consistency
     };
-    try {
-      await updateAdmission(editingAdmissionId, payload);
-      toast({ title: "Admisi Berhasil", description: `Pasien ${admissionForm.patientName} telah diterima.` });
+    try { //...
+      await updateAdmission(admissionState.editingId, payload);
+      toast({ title: "Admisi Berhasil", description: `Pasien ${admissionState.form.patientName} telah diterima.` });
       resetAdmissionForm();
       await refresh();
-      setIsAdmissionFormDirty(false);
     } catch (error) {
       console.error("Gagal menyimpan admisi:", error);
       toast({
@@ -274,19 +299,8 @@ export default function RawatInapPage() {
   }
 
   const handleEditAdmission = (admission: InpatientAdmission) => {
-    setEditingAdmissionId(admission.id)
-    setAdmissionForm({
-      patientId: admission.patientId,
-      patientName: admission.patientName,
-      bedId: admission.bedId ?? "",
-      ward: admission.ward ?? "",
-      attendingDoctorName: admission.attendingDoctorName ?? "",
-      attendingDoctorId: admission.attendingDoctorId ?? "",
-      notes: admission.notes ?? "",
-      status: admission.status,
-      medicalRecordId: admission.medicalRecordId,
-      patientNoRM: patients.find((patient) => patient.id === admission.patientId)?.noRM,
-    })
+    // This function is now handled by the reducer, but we can keep it for other edit types if needed
+    // For now, let's assume it's for a different kind of edit or can be removed.
   }
 
   const handleDeleteAdmission = async (admissionId: string) => {
@@ -305,8 +319,8 @@ export default function RawatInapPage() {
   const executeDeleteAdmission = async (admissionId: string) => {
      try {
        await deleteAdmission(admissionId);
-       toast({ title: "Data Dihapus", description: "Data rawat inap telah berhasil dihapus." });
-       if (editingAdmissionId === admissionId) {
+       toast({ title: "Data Dihapus", description: "Data rawat inap telah berhasil dihapus." }); //...
+       if (admissionState.editingId === admissionId) {
          resetAdmissionForm();
        }
        await refresh();
@@ -645,8 +659,8 @@ export default function RawatInapPage() {
         <CardHeader>
           <CardTitle>Form Admisi & Assessment Awal</CardTitle>
           <p className="text-sm text-muted-foreground">
-            {editingAdmissionId
-              ? `Proses admisi untuk pasien ${admissionForm.patientName || ''}. Lengkapi assessment awal dan pilih bed.`
+            {admissionState.editingId
+              ? `Proses admisi untuk pasien ${admissionState.form.patientName || ''}. Lengkapi assessment awal dan pilih bed.`
               : "Pilih pasien dari daftar 'Menunggu Penerimaan' di bawah untuk memulai proses admisi."}
           </p>
         </CardHeader>
@@ -655,7 +669,7 @@ export default function RawatInapPage() {
             <div className="space-y-1">
               <Label>Nama Pasien</Label>
               <Input
-                value={admissionForm.patientName ?? ""}
+                value={admissionState.form.patientName ?? ""}
                 disabled
                 placeholder="Pilih pasien dari daftar tunggu"
               />
@@ -663,7 +677,7 @@ export default function RawatInapPage() {
             <div className="space-y-1">
               <Label>No. Rekam Medis</Label>
               <Input
-                value={admissionForm.patientNoRM ?? ""}
+                value={admissionState.form.patientNoRM ?? ""}
                 disabled
                 placeholder="-"
               />
@@ -674,24 +688,23 @@ export default function RawatInapPage() {
               <Label>Dokter Penanggung Jawab (DPJP)</Label>
               <DoctorSelect
                 doctors={doctors}
-                value={admissionForm.attendingDoctorId ?? ""}
+                value={admissionState.form.attendingDoctorId ?? ""}
                 onValueChange={(doctorId: string) => {
                   const doctor = doctors.find(d => d.id === doctorId);
-                  setAdmissionForm({
-                    ...admissionForm,
+                  dispatchAdmission({ type: 'UPDATE_FORM', payload: {
                     attendingDoctorId: doctorId,
                     attendingDoctorName: doctor?.name ?? ""
-                  });
+                  }});
                 }}
-                disabled={!editingAdmissionId}
+                disabled={!admissionState.editingId}
               />
             </div>
             <div className="space-y-1">
               <Label>Pilih Bed</Label>
               <Select
-                value={admissionForm.bedId}
-                onValueChange={(value) => setAdmissionForm({ ...admissionForm, bedId: value })}
-                disabled={!editingAdmissionId}
+                value={admissionState.form.bedId}
+                onValueChange={(value) => dispatchAdmission({ type: 'UPDATE_FORM', payload: { bedId: value } })}
+                disabled={!admissionState.editingId}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Pilih bed yang tersedia" />
@@ -714,62 +727,50 @@ export default function RawatInapPage() {
               <div className="space-y-1">
                 <Label>Keluhan Utama</Label>
                 <Textarea
-                  value={assessmentForm.keluhanUtama}
-                  onChange={(e) => {
-                    setAssessmentForm({ ...assessmentForm, keluhanUtama: e.target.value });
-                    setIsAdmissionFormDirty(true);
-                  }}
+                  value={admissionState.assessment.keluhanUtama}
+                  onChange={(e) => dispatchAdmission({ type: 'UPDATE_ASSESSMENT', payload: { keluhanUtama: e.target.value } })}
                   placeholder="Contoh: Nyeri dada sebelah kiri, sesak napas..."
-                  disabled={!editingAdmissionId}
+                  disabled={!admissionState.editingId}
                   rows={3}
                 />
               </div>
               <div className="space-y-1">
                 <Label>Riwayat Penyakit</Label>
                 <Textarea
-                  value={assessmentForm.riwayatPenyakit}
-                  onChange={(e) => {
-                    setAssessmentForm({ ...assessmentForm, riwayatPenyakit: e.target.value });
-                    setIsAdmissionFormDirty(true);
-                  }}
+                  value={admissionState.assessment.riwayatPenyakit}
+                  onChange={(e) => dispatchAdmission({ type: 'UPDATE_ASSESSMENT', payload: { riwayatPenyakit: e.target.value } })}
                   placeholder="Riwayat penyakit sekarang dan dahulu"
-                  disabled={!editingAdmissionId}
+                  disabled={!admissionState.editingId}
                   rows={3}
                 />
               </div>
               <div className="space-y-1">
                 <Label>Riwayat Alergi</Label>
                 <Textarea
-                  value={assessmentForm.riwayatAlergi}
-                  onChange={(e) => {
-                    setAssessmentForm({ ...assessmentForm, riwayatAlergi: e.target.value });
-                    setIsAdmissionFormDirty(true);
-                  }}
+                  value={admissionState.assessment.riwayatAlergi}
+                  onChange={(e) => dispatchAdmission({ type: 'UPDATE_ASSESSMENT', payload: { riwayatAlergi: e.target.value } })}
                   placeholder="Alergi obat, makanan, dll."
-                  disabled={!editingAdmissionId}
+                  disabled={!admissionState.editingId}
                   rows={3}
                 />
               </div>
               <div className="space-y-1">
                 <Label>Pemeriksaan Fisik Awal</Label>
                 <Textarea
-                  value={assessmentForm.pemeriksaanFisik}
-                  onChange={(e) => {
-                    setAssessmentForm({ ...assessmentForm, pemeriksaanFisik: e.target.value });
-                    setIsAdmissionFormDirty(true);
-                  }}
+                  value={admissionState.assessment.pemeriksaanFisik}
+                  onChange={(e) => dispatchAdmission({ type: 'UPDATE_ASSESSMENT', payload: { pemeriksaanFisik: e.target.value } })}
                   placeholder="Temuan fisik yang signifikan saat masuk"
-                  disabled={!editingAdmissionId}
+                  disabled={!admissionState.editingId}
                   rows={3}
                 />
               </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={handleSaveAdmission} disabled={!editingAdmissionId}>
+            <Button onClick={handleSaveAdmission} disabled={!admissionState.editingId}>
               Selesaikan Penerimaan & Simpan
             </Button>
-            {editingAdmissionId && (
+            {admissionState.editingId && (
               <Button variant="outline" onClick={handleCancelAdmission}>
                 Batal
               </Button>

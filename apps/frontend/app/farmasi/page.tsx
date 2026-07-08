@@ -1,5 +1,6 @@
 "use client"
 
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,7 +27,7 @@ import {
     returnPharmacyRequest,
     updatePharmacyRequest
 } from "@/lib/clinic-utils";
-import { Loader2, Package, RotateCw } from "lucide-react";
+import { AlertTriangle, Loader2, Package, RotateCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 const pharmacyStatusOptions: { value: PharmacyRequest['status']; label: string }[] = [
@@ -55,6 +56,7 @@ export default function FarmasiPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [editingRequestId, setEditingRequestId] = useState<string | null>(null)
   const [editForm, setEditForm] = useState(createEmptyEditForm)
+  const [dialogAction, setDialogAction] = useState<{ type: 'delete' | 'return'; data: any; title: string; message: string; } | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -184,10 +186,19 @@ export default function FarmasiPage() {
   }
 
   const handleDeleteRequest = async (requestId: string) => {
-    if (!window.confirm("Hapus permintaan farmasi ini?")) return
+    setDialogAction({
+      type: 'delete',
+      data: requestId,
+      title: 'Hapus Permintaan Farmasi?',
+      message: 'Tindakan ini akan menghapus data permintaan secara permanen dan tidak dapat dibatalkan.'
+    });
+  }
+
+  const executeDeleteRequest = async (requestId: string) => {
     setActionLoading(requestId)
     try {
       await deletePharmacyRequest(requestId)
+      toast({ title: "Permintaan Dihapus", description: "Permintaan farmasi telah berhasil dihapus." });
       setRequests((prev) => prev.filter((entry) => entry.id !== requestId))
       if (editingRequestId === requestId) {
         resetEditForm()
@@ -213,7 +224,15 @@ export default function FarmasiPage() {
   }
 
   const handleReturnRequest = async (request: PharmacyRequest) => {
-    if (!window.confirm("Tandai permintaan obat ini sebagai retur/dibatalkan?")) return;
+    setDialogAction({
+      type: 'return',
+      data: request,
+      title: 'Retur Permintaan Obat?',
+      message: 'Tindakan ini akan mengembalikan status permintaan dan menyesuaikan kembali stok obat. Lanjutkan?'
+    });
+  };
+
+  const executeReturnRequest = async (request: PharmacyRequest) => {
     setActionLoading(request.id);
     try {
       const updated = await returnPharmacyRequest(request.id);
@@ -221,6 +240,7 @@ export default function FarmasiPage() {
         prev.map((entry) => (entry.id === updated.id ? updated : entry))
       );
       setMedicines(await getMedicines());
+      toast({ title: "Retur Berhasil", description: `Permintaan untuk ${request.patientName} telah ditandai sebagai retur.` });
     } catch (error) {
       logClientError(error, {
         module: "farmasi",
@@ -239,6 +259,17 @@ export default function FarmasiPage() {
     } finally {
       setActionLoading(null);
     }
+  }
+
+  const handleDialogConfirm = () => {
+    if (!dialogAction) return;
+
+    if (dialogAction.type === 'delete') {
+      void executeDeleteRequest(dialogAction.data);
+    } else if (dialogAction.type === 'return') {
+      void executeReturnRequest(dialogAction.data);
+    }
+    setDialogAction(null);
   };
 
   if (loading) {
@@ -362,7 +393,7 @@ export default function FarmasiPage() {
                             size="sm"
                             variant="outline"
                             disabled={!isDispensedStatus(request.status) || actionLoading === request.id}
-                            onClick={() => void handleReturnRequest(request)}
+                            onClick={() => handleReturnRequest(request)}
                           >
                             Retur Obat
                           </Button>
@@ -516,5 +547,23 @@ export default function FarmasiPage() {
         </CardContent>
       </Card>
     </div>
+    <AlertDialog open={!!dialogAction} onOpenChange={(open) => !open && setDialogAction(null)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5 text-amber-500" />
+            {dialogAction?.title}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {dialogAction?.message}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Batal</AlertDialogCancel>
+          <AlertDialogAction onClick={handleDialogConfirm}>Lanjutkan</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   )
 }

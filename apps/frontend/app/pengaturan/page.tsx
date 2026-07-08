@@ -2,22 +2,24 @@
 
 import { useThemeMode, type ThemeMode } from "@/components/theme-mode-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useUser } from "@/contexts/user-context";
 import { useToast } from "@/hooks/use-toast";
-import type { ClinicSetting, SafeUser } from "@/lib/auth-types";
-import { changeUserPassword, getCurrentUser, hasAdminAccess, logout, updateUserAvatar } from "@/lib/auth-utils";
+import type { ClinicSetting } from "@/lib/auth-types";
+import { changeUserPassword, hasAdminAccess, logout, updateUserAvatar } from "@/lib/auth-utils";
 import {
     getClinicSettings,
     updateClinicSetting
 } from "@/lib/clinic-utils";
 import {
-    Building2,
     AlertTriangle,
+    Building2,
     Eye,
     EyeOff,
     KeyRound,
@@ -62,7 +64,7 @@ export default function PengaturanPage() {
   const [settingsId, setSettingsId] = useState<string | null>(null)
   const [settingsError, setSettingsError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [currentUser, setCurrentUser] = useState<(SafeUser & { avatarUrl?: string }) | null>(null);
+  const { currentUser, refetchUser } = useUser();
   const { theme, resolvedTheme, setTheme, isReady: isThemeReady } = useThemeMode()
   const { toast } = useToast();
 
@@ -79,15 +81,7 @@ export default function PengaturanPage() {
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
-
-  useEffect(() => {
-    const user = getCurrentUser();
-    if (!user) {
-      router.push("/login");
-    } else {
-      setCurrentUser(user as SafeUser & { avatarUrl?: string });
-    }
-  }, [router]);
+  const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
 
   useEffect(() => {
     if (!hasAdminAccess(currentUser)) return;
@@ -139,12 +133,13 @@ export default function PengaturanPage() {
     }
   }
 
-  const handleReset = async () => {
+  const executeReset = async () => {
     if (!settingsId) return
 
     try {
       const updated = await updateClinicSetting(settingsId, DEFAULT_SETTINGS)
       setSettings(toPayload(updated))
+      toast({ title: "Pengaturan Direset", description: "Profil klinik telah dikembalikan ke pengaturan default." });
     } catch (error) {
       console.error("Gagal mengembalikan pengaturan default:", error);
       toast({
@@ -153,6 +148,7 @@ export default function PengaturanPage() {
         variant: "destructive",
       });
     }
+    setIsResetDialogOpen(false);
   }
 
   const handleAvatarFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -180,14 +176,12 @@ export default function PengaturanPage() {
       // Ini memastikan bahwa cache di sisi klien sinkron dengan sumber kebenaran (backend),
       // dan tidak lagi menggabungkan dengan data lama yang mungkin sudah usang.
       localStorage.setItem('clinic_current_user', JSON.stringify(updatedUser));
-      setCurrentUser(updatedUser as SafeUser & { avatarUrl?: string });
 
       toast({ title: "Foto Profil Diperbarui", description: "Foto profil Anda berhasil diubah." });
       setAvatarFile(null);
       setAvatarPreview(null);
-      // Paksa refresh halaman untuk memperbarui UI di semua komponen (misal, header)
-      // Ini adalah solusi sederhana tanpa state management global.
-      router.refresh();
+      // Panggil refetchUser untuk memperbarui state global tanpa me-refresh halaman.
+      refetchUser();
     } catch (error) {
       console.error("Gagal mengubah foto profil:", error);
       toast({ title: "Gagal Mengubah Foto", description: "Foto profil belum dapat diunggah. Pastikan format dan ukuran file sesuai lalu coba lagi.", variant: "destructive" });
@@ -406,9 +400,7 @@ export default function PengaturanPage() {
               </Button>
               <Button
                 variant="outline"
-                onClick={() => {
-                  if (confirm("Apakah Anda yakin ingin mengembalikan ke pengaturan default?")) handleReset();
-                }}
+                onClick={() => setIsResetDialogOpen(true)}
                 disabled={isLoading || !settingsId}
               >
                 <RefreshCcw className="w-4 h-4 mr-2" />
@@ -482,6 +474,24 @@ export default function PengaturanPage() {
           </Card>
         )}
       </div>
+
+      <AlertDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Reset Pengaturan Klinik?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Tindakan ini akan mengembalikan semua informasi profil klinik ke pengaturan default. Apakah Anda yakin ingin melanjutkan?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={executeReset}>Ya, Reset</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
