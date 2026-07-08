@@ -233,6 +233,81 @@ class ApiClient {
     })
   }
 
+  async registerVisitWorkflow(payload: {
+    patientId: string
+    doctorId: string
+    date: string
+    time: string
+    serviceId?: string
+    serviceIds?: string[]
+    notes?: string
+  }): Promise<Appointment> {
+    return this.request("/workflows/visits/register", {
+      method: "POST",
+      body: payload,
+    })
+  }
+
+  async startVisitExamWorkflow(appointmentId: string): Promise<Appointment> {
+    return this.request(`/workflows/visits/${appointmentId}/start-exam`, {
+      method: "POST",
+    })
+  }
+
+  async finishVisitExamWorkflow(
+    appointmentId: string,
+    payload: {
+      diagnosis: string
+      symptoms: string
+      treatment: string
+      doctorId?: string
+      doctorName?: string
+      soap?: MedicalRecord["soap"]
+      diagnosisCodes?: MedicalRecord["diagnosisCodes"]
+      procedureCodes?: MedicalRecord["procedureCodes"]
+      clinicalHistory?: MedicalRecord["clinicalHistory"]
+      prescription?: MedicalRecord["prescription"]
+      equipmentsUsed?: MedicalRecord["equipmentsUsed"]
+      vitalSigns?: MedicalRecord["vitalSigns"]
+      clinicalDecision?: MedicalRecord["clinicalDecision"]
+      referralDestination?: string
+      observationNotes?: string
+      notes?: string
+    },
+  ): Promise<{ appointmentId: string; medicalRecord: MedicalRecord }> {
+    return this.request(`/workflows/visits/${appointmentId}/finish-exam`, {
+      method: "POST",
+      body: payload,
+    })
+  }
+
+  async finalizeMedicalRecordWorkflow(medicalRecordId: string, reason?: string): Promise<MedicalRecord> {
+    return this.request(`/workflows/medical-records/${medicalRecordId}/finalize`, {
+      method: "POST",
+      body: reason ? { reason } : {},
+    })
+  }
+
+  async syncBillingWorkflow(medicalRecordId: string): Promise<BillingRecord> {
+    return this.request(`/workflows/billing/sync/${medicalRecordId}`, {
+      method: "POST",
+    })
+  }
+
+  async createPaymentWorkflow(payment: {
+    medicalRecordId: string
+    patientId?: string
+    amount: number
+    method: PaymentRecord["method"]
+    notes?: string
+    paidAt?: string
+  }): Promise<PaymentRecord> {
+    return this.request("/workflows/payments", {
+      method: "POST",
+      body: payment,
+    })
+  }
+
   async updateAppointment(id: string, appointment: Partial<Appointment>): Promise<Appointment> {
     return this.request(`/appointments/${id}`, {
       method: "PUT",
@@ -472,6 +547,41 @@ class ApiClient {
     return this.request(`/pharmacy-requests/${id}`, {
       method: "PUT",
       body: payload,
+    })
+  }
+
+  async createPharmacyRequestWorkflow(medicalRecordId: string): Promise<PharmacyRequest> {
+    return this.request("/workflows/pharmacy/requests", {
+      method: "POST",
+      body: { medicalRecordId },
+    })
+  }
+
+  async verifyPharmacyRequestWorkflow(id: string, notes?: string): Promise<PharmacyRequest> {
+    return this.request(`/workflows/pharmacy/requests/${id}/verify`, {
+      method: "POST",
+      body: notes ? { notes } : {},
+    })
+  }
+
+  async processPharmacyRequestWorkflow(id: string, notes?: string): Promise<PharmacyRequest> {
+    return this.request(`/workflows/pharmacy/requests/${id}/process`, {
+      method: "POST",
+      body: notes ? { notes } : {},
+    })
+  }
+
+  async dispensePharmacyRequestWorkflow(id: string, notes?: string): Promise<PharmacyRequest> {
+    return this.request(`/workflows/pharmacy/requests/${id}/dispense`, {
+      method: "POST",
+      body: notes ? { notes } : {},
+    })
+  }
+
+  async cancelPharmacyRequestWorkflow(id: string, notes?: string): Promise<PharmacyRequest> {
+    return this.request(`/workflows/pharmacy/requests/${id}/cancel`, {
+      method: "POST",
+      body: notes ? { notes } : {},
     })
   }
 

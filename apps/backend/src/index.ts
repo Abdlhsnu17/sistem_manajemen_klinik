@@ -1,9 +1,9 @@
 import cors from "cors";
 import "dotenv/config";
 import express, { Router } from "express";
-import path from "path";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
+import path from "path";
 import swaggerUi from "swagger-ui-express";
 import { DEFAULT_PORT, FRONTEND_ORIGINS, FRONTEND_URL, NODE_ENV, buildBackendUrl } from "./config/appConfig";
 import { info, success } from "./config/logger";
@@ -17,9 +17,10 @@ import { communicationRouter } from "./routes/communication";
 import { documentsRouter } from "./routes/documents";
 import { hospitalRouter } from "./routes/hospital";
 import { insuranceRouter } from "./routes/insurance";
-import { reportsRouter } from "./routes/reports";
 import medicineRouter from "./routes/medicine.routes";
+import { reportsRouter } from "./routes/reports";
 import usersRouter from "./routes/users";
+import { workflowRouter } from "./routes/workflows";
 
 const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false })
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false })
@@ -55,6 +56,7 @@ export function createApp() {
   apiRouter.use("/communications", communicationRouter)
   apiRouter.use("/documents", documentsRouter)
   apiRouter.use("/medicines", medicineRouter)
+  apiRouter.use("/workflows", workflowRouter)
 
   app.use("/api", apiRouter)
   app.get("/health", (req, res) => res.json({ status: "ok", timestamp: new Date().toISOString() }))

@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
     Table,
     TableBody,
@@ -24,8 +23,10 @@ import {
     fulfillPharmacyRequest,
     getMedicines,
     getPharmacyRequests,
+    processPharmacyRequestWorkflow,
     returnPharmacyRequest,
-    updatePharmacyRequest
+    updatePharmacyRequest,
+    verifyPharmacyRequestWorkflow,
 } from "@/lib/clinic-utils";
 import { AlertTriangle, Loader2, Package, RotateCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -41,10 +42,9 @@ const pharmacyStatusOptions: { value: PharmacyRequest['status']; label: string }
 const isDispensedStatus = (status: PharmacyRequest["status"]) => status === "dispensed" || status === "fulfilled"
 
 const createEmptyEditForm = (): Partial<
-  Pick<PharmacyRequest, "doctorName" | "status" | "verificationNotes" | "dispensingNotes">
+  Pick<PharmacyRequest, "doctorName" | "verificationNotes" | "dispensingNotes">
 > => ({
   doctorName: "",
-  status: "requested",
   verificationNotes: "",
   dispensingNotes: "",
 })
@@ -103,21 +103,20 @@ export default function FarmasiPage() {
     try {
       let updated: PharmacyRequest;
 
-      // Logika pengurangan stok harus ditangani secara atomik di backend
-      // untuk menghindari race condition dan memastikan konsistensi data.
-      // Frontend hanya perlu memanggil endpoint yang tepat.
-      if (status === 'dispensed' && !isDispensedStatus(request.status)) {
-        // Panggil endpoint khusus yang akan mengubah status permintaan DAN mengurangi stok obat
-        // dalam satu transaksi di backend.
-        updated = await fulfillPharmacyRequest(request.id);
-
-        // Setelah berhasil, kita perlu refresh data obat untuk melihat stok terbaru.
-        // Ini lebih baik daripada mengasumsikan hasil kalkulasi di frontend.
-        const medicinesData = await getMedicines();
-        setMedicines(medicinesData);
+      if (status === 'verified') {
+        updated = await verifyPharmacyRequestWorkflow(request.id, request.verificationNotes)
+      } else if (status === 'processing') {
+        updated = await processPharmacyRequestWorkflow(request.id, request.verificationNotes)
+      } else if (status === 'dispensed') {
+        updated = await fulfillPharmacyRequest(request.id)
+        const medicinesData = await getMedicines()
+        setMedicines(medicinesData)
+      } else if (status === 'cancelled') {
+        updated = await returnPharmacyRequest(request.id)
+        const medicinesData = await getMedicines()
+        setMedicines(medicinesData)
       } else {
-        // Untuk status lain, cukup update status permintaan.
-        updated = await updatePharmacyRequest(request.id, { status });
+        throw new Error(`Status ${status} tidak didukung melalui workflow farmasi`)
       }
 
       setRequests((prev) =>
@@ -152,7 +151,6 @@ export default function FarmasiPage() {
     setEditingRequestId(request.id)
     setEditForm({
       doctorName: request.doctorName,
-      status: request.status,
       verificationNotes: request.verificationNotes ?? "",
       dispensingNotes: request.dispensingNotes ?? "",
     })
@@ -162,7 +160,12 @@ export default function FarmasiPage() {
     if (!editingRequestId) return
     setActionLoading(editingRequestId)
     try {
-      const updated = await updatePharmacyRequest(editingRequestId, editForm as Partial<PharmacyRequest>)
+      const { doctorName, verificationNotes, dispensingNotes } = editForm
+      const updated = await updatePharmacyRequest(editingRequestId, {
+        doctorName,
+        verificationNotes,
+        dispensingNotes,
+      })
       setRequests((prev) => prev.map((entry) => (entry.id === updated.id ? updated : entry)))
       resetEditForm()
     } catch (error) {
@@ -446,23 +449,7 @@ export default function FarmasiPage() {
               </div>
               <div className="space-y-1">
                 <Label>Status Permintaan</Label>
-                <Select
-                  value={editForm.status ?? "requested"}
-                  onValueChange={(value) =>
-                    setEditForm((prev) => ({ ...prev, status: value as PharmacyRequest["status"] }))
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {pharmacyStatusOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Input value="Status diubah lewat tombol aksi workflow" readOnly />
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -45,11 +45,10 @@ import { getCurrentUser } from "@/lib/auth-utils";
 import {
     calculateAge,
     createAdmission,
-    createMedicalRecord,
     deleteMedicalRecord,
+    finishVisitExamWorkflow,
     formatCurrency,
-    formatDate,
-    updateMedicalRecord
+    formatDate
 } from "@/lib/clinic-utils";
 import {
     Activity,
@@ -123,6 +122,30 @@ export default function RekamMedisPage() {
   const [observationNotes, setObservationNotes] = useState("")
   const currentUser = getCurrentUser()
 
+  const handleAppointmentSelect = useCallback((appointmentId: string, openDialog = false) => {
+    const appt = appointments.find((appointment) => appointment.id === appointmentId)
+    setSelectedAppointment(appt || null)
+    setFormData((currentFormData) => ({
+      ...currentFormData,
+      appointmentId,
+      // Otomatis isi keluhan dari data triase jika ada
+      symptoms: appt?.triage?.complaints ?? currentFormData.symptoms,
+    }))
+    if (appt?.triage?.vitalSigns) {
+      setVitalSigns({
+        bloodPressure: appt.triage.vitalSigns.bloodPressure ?? "",
+        heartRate: appt.triage.vitalSigns.heartRate ?? "",
+        temperature: appt.triage.vitalSigns.temperature ?? "",
+        weight: appt.triage.vitalSigns.weight ?? "",
+        height: appt.triage.vitalSigns.height ?? "",
+        respiratoryRate: appt.triage.vitalSigns.respiratoryRate ?? "",
+      })
+    }
+    if (openDialog) {
+      setIsDialogOpen(true)
+    }
+  }, [appointments])
+
   const loadData = useCallback(async () => {
     await Promise.all([
       refetchRecords(),
@@ -156,14 +179,17 @@ export default function RekamMedisPage() {
       }
     }
 
-  }, [router, currentUser])
+  }, [router, currentUser, appointments, records, handleAppointmentSelect])
 
-  // Get appointments that haven't been recorded yet
-  const unrecordedAppointments = appointments.filter(
-    (a) =>
-      a.status === "Selesai" &&
-      !records.some((r) => r.appointmentId === a.id)
-  )
+  // Tampilkan kunjungan yang sudah dipanggil/masuk pemeriksaan dan belum punya rekam medis.
+  const eligibleAppointmentStatuses = new Set(["Dipanggil", "Diperiksa", "Selesai"])
+  const unrecordedAppointments = appointments.filter((appointment) => {
+    const normalizedStatus = appointment.status.trim()
+    return (
+      eligibleAppointmentStatuses.has(normalizedStatus) &&
+      !records.some((record) => record.appointmentId === appointment.id)
+    )
+  })
 
   const selectedPatientLabResults = selectedAppointment
     ? labResults
@@ -221,20 +247,28 @@ export default function RekamMedisPage() {
     const patientId = selectedAppointment?.patientId ?? editingRecord?.patientId
     const doctorId = selectedAppointment?.doctorId ?? editingRecord?.doctorId
     const doctorName = selectedAppointment?.doctorName ?? editingRecord?.doctorName
-    const date = selectedAppointment?.date ?? editingRecord?.date ?? new Date().toISOString()
-
-    if (!appointmentId || !patientId || !doctorId || !doctorName) return
-
-    try {
-      const recordPayload: Omit<MedicalRecord, "id" | "createdAt"> = {
-        patientId,
+    if (!appointmentId || !patientId || !doctorId || !doctorName) {
+      console.error("Kunjungan tidak lengkap untuk penyimpanan pemeriksaan:", {
         appointmentId,
+        patientId,
         doctorId,
         doctorName,
-        date,
+      })
+      toast({
+        title: "Data Kunjungan Tidak Lengkap",
+        description: "Pasien atau dokter belum terhubung ke kunjungan. Pilih kembali pasien dari daftar pemeriksaan.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    try {
+      const recordPayload = {
         diagnosis: formData.diagnosis,
         symptoms: formData.symptoms,
         treatment: formData.treatment,
+        doctorId,
+        doctorName,
         prescription: prescriptions,
         equipmentsUsed: selectedEquipments,
         vitalSigns: vitalSigns,
@@ -244,12 +278,8 @@ export default function RekamMedisPage() {
         notes: formData.notes,
       }
 
-      let savedRecord: MedicalRecord;
-      if (isEditMode && editingRecord) {
-        savedRecord = await updateMedicalRecord(editingRecord.id, recordPayload)
-      } else {
-        savedRecord = await createMedicalRecord(recordPayload)
-      }
+      const workflowResult = await finishVisitExamWorkflow(appointmentId, recordPayload)
+      const savedRecord: MedicalRecord = workflowResult.medicalRecord
 
       let shouldOpenInpatientAdmission = false
 
@@ -273,11 +303,20 @@ export default function RekamMedisPage() {
 
       resetForm()
       await loadData()
+      toast({
+        title: "Pemeriksaan Tersimpan",
+        description: "Rekam medis pasien tersimpan dan status kunjungan berubah menjadi Selesai.",
+      })
       if (shouldOpenInpatientAdmission) {
         router.push("/rawat-inap?tab=penerimaan")
       }
     } catch (error) {
       console.error("Gagal menyimpan hasil pemeriksaan", error)
+      toast({
+        title: "Pemeriksaan Belum Tersimpan",
+        description: "Rekam medis atau status kunjungan gagal disimpan. Silakan coba kembali.",
+        variant: "destructive",
+      })
     }
   }
 
@@ -306,30 +345,6 @@ export default function RekamMedisPage() {
     setIsDialogOpen(false)
     setIsEditMode(false)
     setEditingRecord(null)
-  }
-
-  const handleAppointmentSelect = (appointmentId: string, openDialog = false) => {
-    const appt = appointments.find((a) => a.id === appointmentId)
-    setSelectedAppointment(appt || null)
-    setFormData({
-      ...formData,
-      appointmentId,
-      // Otomatis isi keluhan dari data triase jika ada
-      symptoms: appt?.triage?.complaints ?? formData.symptoms,
-    })
-    if (appt?.triage?.vitalSigns) {
-      setVitalSigns({
-        bloodPressure: appt.triage.vitalSigns.bloodPressure ?? "",
-        heartRate: appt.triage.vitalSigns.heartRate ?? "",
-        temperature: appt.triage.vitalSigns.temperature ?? "",
-        weight: appt.triage.vitalSigns.weight ?? "",
-        height: appt.triage.vitalSigns.height ?? "",
-        respiratoryRate: appt.triage.vitalSigns.respiratoryRate ?? "",
-      })
-    }
-    if (openDialog) {
-      setIsDialogOpen(true);
-    }
   }
 
   const handleView = (record: MedicalRecord) => {

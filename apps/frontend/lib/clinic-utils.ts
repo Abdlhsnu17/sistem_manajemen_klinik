@@ -260,6 +260,64 @@ export async function createAppointment(appointment: Omit<Appointment, "id" | "c
   return newAppointment
 }
 
+export async function registerVisitWorkflow(payload: {
+  patientId: string
+  doctorId: string
+  date: string
+  time: string
+  serviceId?: string
+  serviceIds?: string[]
+  notes?: string
+}): Promise<Appointment> {
+  const created = await apiClient.registerVisitWorkflow(payload)
+  cache.clear("appointments")
+  return created
+}
+
+export async function startVisitExamWorkflow(appointmentId: string): Promise<Appointment> {
+  const updated = await apiClient.startVisitExamWorkflow(appointmentId)
+  cache.clear("appointments")
+  return updated
+}
+
+export async function finishVisitExamWorkflow(
+  appointmentId: string,
+  payload: {
+    diagnosis: string
+    symptoms: string
+    treatment: string
+    doctorId?: string
+    doctorName?: string
+    soap?: MedicalRecord["soap"]
+    diagnosisCodes?: MedicalRecord["diagnosisCodes"]
+    procedureCodes?: MedicalRecord["procedureCodes"]
+    clinicalHistory?: MedicalRecord["clinicalHistory"]
+    prescription?: MedicalRecord["prescription"]
+    equipmentsUsed?: MedicalRecord["equipmentsUsed"]
+    vitalSigns?: MedicalRecord["vitalSigns"]
+    clinicalDecision?: MedicalRecord["clinicalDecision"]
+    referralDestination?: string
+    observationNotes?: string
+    notes?: string
+  },
+): Promise<{ appointmentId: string; medicalRecord: MedicalRecord }> {
+  const result = await apiClient.finishVisitExamWorkflow(appointmentId, payload)
+  cache.clear("appointments")
+  cache.clear("medicalRecords")
+  cache.clear("pharmacyRequests")
+  cache.clear("labOrders")
+  cache.clear("billingRecords")
+  cache.clear("auditLogs")
+  return result
+}
+
+export async function finalizeMedicalRecordWorkflow(medicalRecordId: string, reason?: string): Promise<MedicalRecord> {
+  const record = await apiClient.finalizeMedicalRecordWorkflow(medicalRecordId, reason)
+  cache.clear("medicalRecords")
+  cache.clear("auditLogs")
+  return record
+}
+
 export async function updateAppointment(id: string, appointment: Partial<Appointment>): Promise<Appointment> {
   const updated = await apiClient.updateAppointment(id, appointment)
   cache.clear("appointments")
@@ -432,7 +490,7 @@ export async function getPayment(id: string): Promise<PaymentRecord> {
 }
 
 export async function createPayment(payment: Omit<PaymentRecord, "id" | "createdAt">): Promise<PaymentRecord> {
-  const newPayment = await apiClient.createPayment(payment)
+  const newPayment = await apiClient.createPaymentWorkflow(payment)
   cache.clear("payments")
   cache.clear("billingRecords")
   return newPayment
@@ -701,14 +759,45 @@ export async function updatePharmacyRequest(id: string, payload: Partial<Pharmac
 }
 
 export async function fulfillPharmacyRequest(id: string): Promise<PharmacyRequest> {
-  return updatePharmacyRequest(id, { status: "dispensed" })
+  const updated = await apiClient.dispensePharmacyRequestWorkflow(id)
+  cache.clear("pharmacyRequests")
+  cache.clear("medicines")
+  cache.clear("stockMovements")
+  cache.clear("auditLogs")
+  cache.clear("billingRecords")
+  return updated
+}
+
+export async function processPharmacyRequestWorkflow(id: string, notes?: string): Promise<PharmacyRequest> {
+  const updated = await apiClient.processPharmacyRequestWorkflow(id, notes)
+  cache.clear("pharmacyRequests")
+  cache.clear("auditLogs")
+  return updated
+}
+
+export async function createPharmacyRequestWorkflow(medicalRecordId: string): Promise<PharmacyRequest> {
+  const created = await apiClient.createPharmacyRequestWorkflow(medicalRecordId)
+  cache.clear("pharmacyRequests")
+  cache.clear("billingRecords")
+  cache.clear("auditLogs")
+  return created
+}
+
+export async function verifyPharmacyRequestWorkflow(id: string, notes?: string): Promise<PharmacyRequest> {
+  const updated = await apiClient.verifyPharmacyRequestWorkflow(id, notes)
+  cache.clear("pharmacyRequests")
+  cache.clear("auditLogs")
+  return updated
 }
 
 export async function returnPharmacyRequest(id: string): Promise<PharmacyRequest> {
-  return updatePharmacyRequest(id, {
-    status: "cancelled",
-    dispensingNotes: "Retur obat ditandai dari modul farmasi.",
-  })
+  const updated = await apiClient.cancelPharmacyRequestWorkflow(id, "Retur obat ditandai dari modul farmasi.")
+  cache.clear("pharmacyRequests")
+  cache.clear("medicines")
+  cache.clear("stockMovements")
+  cache.clear("auditLogs")
+  cache.clear("billingRecords")
+  return updated
 }
 
 export async function deletePharmacyRequest(id: string): Promise<void> {

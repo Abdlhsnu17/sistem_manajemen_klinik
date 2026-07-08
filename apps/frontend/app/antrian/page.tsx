@@ -40,12 +40,13 @@ import { useToast } from "@/hooks/use-toast";
 import type { Appointment, Doctor, Patient, Service, VitalSigns } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import {
-    createAppointment,
     createPatient,
     deleteAppointment,
     formatDate,
     generateNoRM,
     getNextQueueNumber,
+    registerVisitWorkflow,
+    startVisitExamWorkflow,
     updateAppointment,
 } from "@/lib/clinic-utils";
 import {
@@ -333,20 +334,13 @@ export default function AntrianPage() {
           status: editingAppointment.status,
         })
       } else {
-        const queueNumber = await getNextQueueNumber(formData.date)
-        await createAppointment({
+        await registerVisitWorkflow({
           patientId: patient.id,
-          patientName: patient.name,
           doctorId: doctor.id,
-          doctorName: doctor.name,
           serviceId: primaryService.id,
-          serviceName: primaryService.name,
           serviceIds: selectedServices.map((service) => service.id),
-          serviceNames: selectedServices.map((service) => service.name),
           date: formData.date,
           time: formData.time,
-          status: "Menunggu",
-          queueNumber,
           notes: formData.notes || undefined,
         })
       }
@@ -413,15 +407,33 @@ export default function AntrianPage() {
   }
 
   const updateStatus = async (id: string, status: Appointment["status"]) => {
-    await updateAppointment(id, { status })
-    await loadData()
+    try {
+      await updateAppointment(id, { status })
+      await loadData()
+    } catch (error) {
+      console.error("Gagal memperbarui status kunjungan:", error)
+      toast({
+        title: "Status Kunjungan Belum Berubah",
+        description: "Perubahan status gagal disimpan. Silakan coba kembali.",
+        variant: "destructive",
+      })
+      throw error
+    }
   }
 
-  const handleStartExamination = (appointmentId: string) => {
-    // Update status to 'Diperiksa' and navigate to the examination page
-    void updateStatus(appointmentId, "Diperiksa");
-    router.push(`/pemeriksaan?appointmentId=${appointmentId}`);
-  };
+  const handleStartExamination = async (appointmentId: string) => {
+    try {
+      await startVisitExamWorkflow(appointmentId)
+      await loadData()
+      router.push(`/pemeriksaan?appointmentId=${appointmentId}`)
+    } catch {
+      toast({
+        title: "Gagal Memulai Pemeriksaan",
+        description: "Status kunjungan tidak dapat dipindahkan ke pemeriksaan.",
+        variant: "destructive",
+      })
+    }
+  }
 
   const openTriageDialog = (appointment: Appointment) => {
     setTriageAppointment(appointment)
@@ -446,25 +458,40 @@ export default function AntrianPage() {
     event.preventDefault()
     if (!triageAppointment) return
 
-    const currentUser = getCurrentUser()
-    await updateAppointment(triageAppointment.id, {
-      triage: {
-        vitalSigns: {
-          bloodPressure: triageForm.bloodPressure || undefined,
-          heartRate: triageForm.heartRate || undefined,
-          temperature: triageForm.temperature || undefined,
-          weight: triageForm.weight || undefined,
-          height: triageForm.height || undefined,
-          respiratoryRate: triageForm.respiratoryRate || undefined,
+    try {
+      const currentUser = getCurrentUser()
+      await updateAppointment(triageAppointment.id, {
+        // Asesmen perawat menandai pasien sudah dipanggil dan siap diteruskan ke dokter.
+        status: triageAppointment.status === "Menunggu" ? "Dipanggil" : triageAppointment.status,
+        triage: {
+          vitalSigns: {
+            bloodPressure: triageForm.bloodPressure || undefined,
+            heartRate: triageForm.heartRate || undefined,
+            temperature: triageForm.temperature || undefined,
+            weight: triageForm.weight || undefined,
+            height: triageForm.height || undefined,
+            respiratoryRate: triageForm.respiratoryRate || undefined,
+          },
+          complaints: triageForm.complaints || undefined,
+          notes: triageForm.notes || undefined,
+          nurseName: currentUser?.name,
+          recordedAt: new Date().toISOString(),
         },
-        complaints: triageForm.complaints || undefined,
-        notes: triageForm.notes || undefined,
-        nurseName: currentUser?.name,
-        recordedAt: new Date().toISOString(),
-      },
-    })
-    await loadData()
-    closeTriageDialog()
+      })
+      await loadData()
+      closeTriageDialog()
+      toast({
+        title: "Asesmen Awal Tersimpan",
+        description: `${triageAppointment.patientName} siap diteruskan ke pemeriksaan dokter.`,
+      })
+    } catch (error) {
+      console.error("Gagal menyimpan asesmen awal:", error)
+      toast({
+        title: "Asesmen Belum Tersimpan",
+        description: "Data pasien dan tanda vital belum berhasil disimpan. Silakan coba kembali.",
+        variant: "destructive",
+      })
+    }
   }
 
   const handleDeleteAppointment = async (id: string) => {
@@ -1174,7 +1201,7 @@ function QueueTable({
                       </Button>
                     )}
 
-                    {getNextStatus(appt.status) && (
+                    {appt.status !== "Dipanggil" && getNextStatus(appt.status) && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -1189,14 +1216,6 @@ function QueueTable({
                             Panggil
                           </>
                         )}
-                        {/* Tombol "Periksa" kini digantikan oleh "Mulai Periksa" yang lebih fungsional */}
-                        {/* Namun, kita tetap bisa menampilkannya sebagai alternatif jika diperlukan */}
-                        {appt.status === "Dipanggil" && appt.status !== "Dipanggil" && (
-                          <>
-                            <Stethoscope className="w-3 h-3 mr-1" />
-                            Periksa
-                          </>
-                        )} 
                         {appt.status === "Diperiksa" && (
                           <>
                             <CheckCircle2 className="w-3 h-3 mr-1" />
