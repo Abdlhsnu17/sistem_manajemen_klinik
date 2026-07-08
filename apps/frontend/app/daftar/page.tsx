@@ -79,7 +79,7 @@ export default function DaftarPage() {
               </p>
               <Button
                 asChild
-                className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-2.5 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+                className="w-full rounded-2xl bg-linear-to-r from-[#00969f] to-[#00c3c7] py-2.5 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
               >
                 <Link href="/login">Kembali ke Halaman Login</Link>
               </Button>
@@ -126,7 +126,7 @@ export default function DaftarPage() {
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     required
                     disabled={isLoading}
-                    className="rounded-[14px] border border-border bg-white/80 px-4 py-2 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                    className="rounded-xl border border-border bg-white/80 px-4 py-2 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                   />
                 </div>
               </div>
@@ -145,7 +145,7 @@ export default function DaftarPage() {
                     onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                     required
                     disabled={isLoading}
-                    className="rounded-[14px] border border-border bg-white/80 px-4 py-2 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                    className="rounded-xl border border-border bg-white/80 px-4 py-2 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                   />
                 </div>
               </div>
@@ -164,7 +164,7 @@ export default function DaftarPage() {
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     required
                     disabled={isLoading}
-                    className="rounded-[14px] border border-border bg-white/80 px-4 py-2 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                    className="rounded-xl border border-border bg-white/80 px-4 py-2 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                   />
                 </div>
               </div>
@@ -183,7 +183,7 @@ export default function DaftarPage() {
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     required
                     disabled={isLoading}
-                    className="rounded-[14px] border border-border bg-white/80 px-4 py-2 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                    className="rounded-xl border border-border bg-white/80 px-4 py-2 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                   />
                   <Button
                     type="button"
@@ -216,7 +216,7 @@ export default function DaftarPage() {
                     onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                     required
                     disabled={isLoading}
-                    className="rounded-[14px] border border-border bg-white/80 px-4 py-2 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
+                    className="rounded-xl border border-border bg-white/80 px-4 py-2 pl-11 pr-10 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"
                   />
                   <Button
                     type="button"
@@ -237,7 +237,7 @@ export default function DaftarPage() {
 
               <Button
                 type="submit"
-                className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-2.5 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+                className="w-full rounded-2xl bg-linear-to-r from-[#00969f] to-[#00c3c7] py-2.5 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
                 disabled={isLoading}
               >
                 {isLoading ? (

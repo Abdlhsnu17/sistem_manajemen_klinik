@@ -1,28 +1,10 @@
 "use client"
 
-import React from "react";
-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import {
     Table,
     TableBody,
@@ -31,63 +13,27 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
-import { useToast } from "@/hooks/use-toast";
 import type { Appointment, MedicalRecord, Patient } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import {
     calculateAge,
-    createPatient,
-    deletePatient,
     formatDate,
-    generateNoRM,
     getPatientAppointments,
-    getPatientMedicalRecords,
-    updatePatient,
+    getPatientMedicalRecords
 } from "@/lib/clinic-utils";
-import {
-    AlertTriangle,
-    CalendarClock,
-    Edit,
-    Eye,
-    FileText,
-    Plus,
-    Search,
-    Trash2,
-    UserPlus,
-    Users
-} from "lucide-react";
+import { CalendarClock, Eye, FileText, Plus, Search, UserPlus, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 export default function PasienPage() {
   const router = useRouter()
-  const { toast } = useToast()
   const { data: patients, loading, error, refetch } = useClinicData<Patient>("patients")
   const [searchTerm, setSearchTerm] = useState("")
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
-  const [editingPatient, setEditingPatient] = useState<Patient | null>(null)
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null)
-  const [deletingPatient, setDeletingPatient] = useState<Patient | null>(null);
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [patientRecords, setPatientRecords] = useState<MedicalRecord[]>([])
   const [patientAppointments, setPatientAppointments] = useState<Appointment[]>([])
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [formData, setFormData] = useState<Partial<Patient>>({
-    name: "",
-    nik: "",
-    birthDate: "",
-    gender: "Laki-laki",
-    address: "",
-    phone: "",
-    email: "",
-    bloodType: "",
-    allergies: "",
-    emergencyContact: "",
-    emergencyPhone: "",
-  })
 
   useEffect(() => {
     const user = getCurrentUser()
@@ -95,65 +41,6 @@ export default function PasienPage() {
       router.push("/login")
     }
   }, [router])
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsSubmitting(true)
-
-    try {
-      if (editingPatient) {
-        await updatePatient(editingPatient.id, formData)
-      } else {
-        const noRM = await generateNoRM()
-        await createPatient({
-          ...formData,
-          noRM,
-          name: formData.name || "",
-          nik: formData.nik || "",
-          birthDate: formData.birthDate || "",
-          gender: (formData.gender as "Laki-laki" | "Perempuan") || "Laki-laki",
-          address: formData.address || "",
-          phone: formData.phone || "",
-        })
-      }
-
-      await refetch()
-      resetForm()
-    } catch (error) {
-      console.error("Error saving patient:", error)
-      toast({
-        title: "Gagal Menyimpan Pasien",
-        description: "Data pasien belum dapat disimpan. Periksa kembali isian lalu coba lagi.",
-        variant: "destructive",
-      })
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  const resetForm = () => {
-    setFormData({
-      name: "",
-      nik: "",
-      birthDate: "",
-      gender: "Laki-laki",
-      address: "",
-      phone: "",
-      email: "",
-      bloodType: "",
-      allergies: "",
-      emergencyContact: "",
-      emergencyPhone: "",
-    })
-    setEditingPatient(null)
-    setIsDialogOpen(false)
-  }
-
-  const handleEdit = (patient: Patient) => {
-    setEditingPatient(patient)
-    setFormData(patient)
-    setIsDialogOpen(true)
-  }
 
   const handleView = async (patient: Patient) => {
     setViewingPatient(patient)
@@ -166,31 +53,8 @@ export default function PasienPage() {
     setIsViewDialogOpen(true)
   }
 
-  const openDeleteDialog = (patient: Patient) => {
-    setDeletingPatient(patient);
-    setIsDeleteDialogOpen(true);
-  };
-
-  const handleDelete = async () => {
-    if (!deletingPatient) return;
-    try {
-      await deletePatient(deletingPatient.id);
-      await refetch();
-      toast({
-        title: "Pasien Dihapus",
-        description: `Pasien ${deletingPatient.name} berhasil dihapus.`,
-      });
-    } catch (error) {
-      console.error("Error deleting patient:", error);
-      toast({
-        title: "Gagal Menghapus Pasien",
-        description: "Data pasien belum dapat dihapus. Muat ulang data lalu coba lagi.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsDeleteDialogOpen(false);
-      setDeletingPatient(null);
-    }
+  const handleRegisterToQueue = (patientId: string) => {
+    router.push(`/antrian?action=daftar&patientId=${patientId}`);
   }
 
   if (loading) return <DataLoading />
@@ -214,191 +78,6 @@ export default function PasienPage() {
             Kelola data pasien klinik
           </p>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={() => resetForm()}>
-              <Plus className="w-4 h-4 mr-2" />
-              Tambah Pasien
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>
-                {editingPatient ? "Edit Pasien" : "Tambah Pasien Baru"}
-              </DialogTitle>
-              <DialogDescription>
-                {editingPatient
-                  ? "Perbarui informasi pasien"
-                  : "Isi formulir untuk mendaftarkan pasien baru"}
-              </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Nama Lengkap *</Label>
-                  <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="nik">NIK *</Label>
-                  <Input
-                    id="nik"
-                    value={formData.nik}
-                    onChange={(e) =>
-                      setFormData({ ...formData, nik: e.target.value })
-                    }
-                    maxLength={16}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="birthDate">Tanggal Lahir *</Label>
-                  <Input
-                    id="birthDate"
-                    type="date"
-                    value={formData.birthDate}
-                    onChange={(e) =>
-                      setFormData({ ...formData, birthDate: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="gender">Jenis Kelamin *</Label>
-                  <Select
-                    value={formData.gender}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, gender: value as "Laki-laki" | "Perempuan" })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Laki-laki">Laki-laki</SelectItem>
-                      <SelectItem value="Perempuan">Perempuan</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone">No. Telepon *</Label>
-                  <Input
-                    id="phone"
-                    value={formData.phone}
-                    onChange={(e) =>
-                      setFormData({ ...formData, phone: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) =>
-                      setFormData({ ...formData, email: e.target.value })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="bloodType">Golongan Darah</Label>
-                  <Select
-                    value={formData.bloodType || ""}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, bloodType: value as Patient["bloodType"] })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Pilih golongan darah" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="A">A</SelectItem>
-                      <SelectItem value="B">B</SelectItem>
-                      <SelectItem value="AB">AB</SelectItem>
-                      <SelectItem value="O">O</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="allergies">Alergi</Label>
-                  <Input
-                    id="allergies"
-                    value={formData.allergies}
-                    onChange={(e) =>
-                      setFormData({ ...formData, allergies: e.target.value })
-                    }
-                    placeholder="Contoh: Penisilin, Kacang"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="address">Alamat *</Label>
-                <Textarea
-                  id="address"
-                  value={formData.address}
-                  onChange={(e) =>
-                    setFormData({ ...formData, address: e.target.value })
-                  }
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="emergencyContact">Kontak Darurat</Label>
-                  <Input
-                    id="emergencyContact"
-                    value={formData.emergencyContact}
-                    onChange={(e) =>
-                      setFormData({ ...formData, emergencyContact: e.target.value })
-                    }
-                    placeholder="Nama kontak darurat"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="emergencyPhone">No. Telepon Darurat</Label>
-                  <Input
-                    id="emergencyPhone"
-                    value={formData.emergencyPhone}
-                    onChange={(e) =>
-                      setFormData({ ...formData, emergencyPhone: e.target.value })
-                    }
-                  />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting 
-                    ? "Menyimpan..."
-                    : editingPatient 
-                    ? "Simpan Perubahan" 
-                    : "Daftarkan Pasien"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-        <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-destructive" />Hapus Pasien</DialogTitle>
-              <DialogDescription>
-                Apakah Anda yakin ingin menghapus data pasien <strong>{deletingPatient?.name}</strong>? Tindakan ini akan menghapus semua data terkait dan tidak dapat dibatalkan.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>Batal</Button>
-              <Button variant="destructive" onClick={handleDelete}>Ya, Hapus</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
       </div>
 
       {/* Stats */}
@@ -510,20 +189,6 @@ export default function PasienPage() {
                           >
                             <Eye className="w-4 h-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleEdit(patient)}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openDeleteDialog(patient)}
-                          >
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -597,6 +262,15 @@ export default function PasienPage() {
                 </div>
               </div>
 
+              <div className="border-t pt-4">
+                <h4 className="font-medium mb-3 flex items-center gap-2">
+                  <Plus className="w-4 h-4" />
+                  Tindakan Cepat
+                </h4>
+                <Button onClick={() => handleRegisterToQueue(viewingPatient.id)}>
+                  Daftarkan ke Antrian
+                </Button>
+              </div>
               {patientRecords.length > 0 && (
                 <div className="border-t pt-4">
                   <h4 className="font-medium mb-3 flex items-center gap-2">

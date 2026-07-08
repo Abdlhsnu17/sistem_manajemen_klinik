@@ -342,26 +342,6 @@ export default function LayananPage() {
             </DialogContent>
           </Dialog>
         )}
-        {canManageServices && (
-          <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 text-destructive">
-                  <AlertTriangle className="h-5 w-5 text-destructive" />
-                  Hapus Layanan
-                </DialogTitle>
-                <DialogDescription>
-                  Apakah Anda yakin ingin menghapus layanan{" "}
-                  <span className="font-semibold text-foreground">{deletingService?.name}</span>? Tindakan ini tidak dapat dibatalkan.
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>Batal</Button>
-                <Button variant="destructive" onClick={handleDelete}>Hapus</Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        )}
       </div>
 
       {/* Stats */}
@@ -544,6 +524,27 @@ export default function LayananPage() {
           </div>
         </CardContent>
       </Card>
+
+      {canManageServices && (
+        <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="h-5 w-5 text-destructive" />
+                Hapus Layanan
+              </DialogTitle>
+              <DialogDescription>
+                Apakah Anda yakin ingin menghapus layanan{" "}
+                <span className="font-semibold text-foreground">{deletingService?.name}</span>? Tindakan ini tidak dapat dibatalkan.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>Batal</Button>
+              <Button variant="destructive" onClick={handleDelete}>Hapus</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

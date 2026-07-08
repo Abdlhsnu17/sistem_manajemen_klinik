@@ -30,6 +30,7 @@ import type {
     Appointment,
     ClinicalDecision,
     EquipmentUsage,
+    InpatientAdmission,
     LabResult,
     MedicalEquipment,
     MedicalRecord,
@@ -38,7 +39,6 @@ import type {
     PaymentRecord,
     Prescription,
     Service,
-    InpatientAdmission,
     VitalSigns,
 } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
@@ -66,7 +66,7 @@ import {
     Wrench,
     X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 const clinicalDecisionLabels: Record<ClinicalDecision, string> = {
@@ -80,6 +80,7 @@ const clinicalDecisionLabels: Record<ClinicalDecision, string> = {
 
 export default function RekamMedisPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { toast } = useToast()
   const { data: records = [], loading: recordsLoading, error: recordsError, refetch: refetchRecords } = useClinicData<MedicalRecord>("medical-records");
   const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients");
@@ -140,6 +141,21 @@ export default function RekamMedisPage() {
     if (!currentUser) {
       router.push("/login")
     }
+
+    // Cek jika ada appointmentId dari URL untuk langsung membuka form
+    const appointmentIdFromUrl = searchParams.get("appointmentId");
+    if (appointmentIdFromUrl && appointments.length > 0) {
+      const appointment = appointments.find(a => a.id === appointmentIdFromUrl);
+      // Pastikan belum ada record untuk appointment ini
+      const recordExists = records.some(r => r.appointmentId === appointmentIdFromUrl);
+      if (appointment && !recordExists) {
+        handleAppointmentSelect(appointmentIdFromUrl, true); // Buka dialog secara otomatis
+        // Hapus query param agar tidak memicu lagi saat refresh
+        const newUrl = window.location.pathname;
+        window.history.replaceState({}, '', newUrl);
+      }
+    }
+
   }, [router, currentUser])
 
   // Get appointments that haven't been recorded yet
@@ -292,12 +308,13 @@ export default function RekamMedisPage() {
     setEditingRecord(null)
   }
 
-  const handleAppointmentSelect = (appointmentId: string) => {
+  const handleAppointmentSelect = (appointmentId: string, openDialog = false) => {
     const appt = appointments.find((a) => a.id === appointmentId)
     setSelectedAppointment(appt || null)
     setFormData({
       ...formData,
       appointmentId,
+      // Otomatis isi keluhan dari data triase jika ada
       symptoms: appt?.triage?.complaints ?? formData.symptoms,
     })
     if (appt?.triage?.vitalSigns) {
@@ -309,6 +326,9 @@ export default function RekamMedisPage() {
         height: appt.triage.vitalSigns.height ?? "",
         respiratoryRate: appt.triage.vitalSigns.respiratoryRate ?? "",
       })
+    }
+    if (openDialog) {
+      setIsDialogOpen(true);
     }
   }
 
@@ -543,7 +563,7 @@ export default function RekamMedisPage() {
                   <Label>Kunjungan *</Label>
                   <Select
                     value={formData.appointmentId}
-                    onValueChange={handleAppointmentSelect}
+                    onValueChange={(value) => handleAppointmentSelect(value)}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Pilih kunjungan" />
@@ -568,7 +588,7 @@ export default function RekamMedisPage() {
                   </Select>
                 </div>
               ) : (
-                (() => {
+                selectedAppointment && (() => {
                   const patient = getPatientById(selectedAppointment?.patientId ?? editingRecord?.patientId ?? "");
                   return (
                     <div className="rounded-2xl border border-border/60 bg-transparent p-4 space-y-1">
@@ -588,7 +608,7 @@ export default function RekamMedisPage() {
                 })()
               )}
 
-              {selectedAppointment && (
+              {(selectedAppointment || editingRecord) && (
                 <Tabs defaultValue="info" className="w-full">
                   <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
                     <TabsTrigger value="info">Diagnosis</TabsTrigger>
@@ -598,16 +618,16 @@ export default function RekamMedisPage() {
                   </TabsList>
 
                   <TabsContent value="info" className="space-y-4 mt-4">
-                    {(() => {
-                      const patient = getPatientById(selectedAppointment.patientId);
+                    {selectedAppointment && (() => {
+                      const patient = getPatientById(selectedAppointment?.patientId ?? "");
                       return (
                         <div className="rounded-lg border border-border/60 bg-transparent p-3">
-                          <p className="text-sm font-medium">{patient?.name ?? selectedAppointment.patientName} <span className="text-xs text-muted-foreground">({patient ? `${calculateAge(patient.birthDate)} thn, ${patient.gender}` : '...'})</span></p>
-                          <p className="text-xs text-muted-foreground">Dokter: {selectedAppointment.doctorName} | {formatDate(selectedAppointment.date)}</p>
+                          <p className="text-sm font-medium">{patient?.name ?? selectedAppointment?.patientName} <span className="text-xs text-muted-foreground">({patient ? `${calculateAge(patient.birthDate)} thn, ${patient.gender}` : '...'})</span></p>
+                          <p className="text-xs text-muted-foreground">Dokter: {selectedAppointment?.doctorName} | {formatDate(selectedAppointment?.date ?? "")}</p>
                         </div>
                       );
                     })()}
-                    {selectedAppointment.triage ? (
+                    {selectedAppointment?.triage ? (
                       <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm">
                         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                           <p className="font-medium text-emerald-700 dark:text-emerald-300">Triase Perawat Tersedia</p>
@@ -616,10 +636,10 @@ export default function RekamMedisPage() {
                             {formatDate(selectedAppointment.triage.recordedAt)}
                           </p>
                         </div>
-                        {selectedAppointment.triage.complaints && (
+                        {selectedAppointment?.triage.complaints && (
                           <p className="mt-2 text-muted-foreground">Keluhan awal: {selectedAppointment.triage.complaints}</p>
                         )}
-                        {selectedAppointment.triage.notes && (
+                        {selectedAppointment?.triage.notes && (
                           <p className="mt-1 text-muted-foreground">Catatan perawat: {selectedAppointment.triage.notes}</p>
                         )}
                       </div>
