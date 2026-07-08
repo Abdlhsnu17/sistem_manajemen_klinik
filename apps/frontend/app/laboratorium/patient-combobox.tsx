@@ -64,7 +64,7 @@ export function PatientCombobox({
               {patients.map((patient) => (
                 <CommandItem
                   key={patient.id}
-                  value={`${patient.name} ${patient.noRM}`}
+                  value={`${patient.name} ${patient.noRM} ${patient.nik} ${patient.phone}`}
                   onSelect={() => {
                     onValueChange(patient.id === value ? "" : patient.id)
                     setOpen(false)
@@ -73,7 +73,12 @@ export function PatientCombobox({
                   <Check
                     className={cn("mr-2 h-4 w-4", value === patient.id ? "opacity-100" : "opacity-0")}
                   />
-                  {patient.name} ({patient.noRM})
+                  <div className="flex flex-col">
+                    <span className="font-medium">{patient.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {patient.noRM} • NIK {patient.nik} • {patient.phone}
+                    </span>
+                  </div>
                 </CommandItem>
               ))}
             </CommandGroup>
