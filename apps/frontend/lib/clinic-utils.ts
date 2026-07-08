@@ -1,5 +1,13 @@
 import type { FinancialSummary, MorbidityEntry, VisitCounts } from "./api-client";
 import { apiClient } from "./api-client";
+import {
+    createPatient as createPatientApi,
+    deletePatient as deletePatientApi,
+    generateNoRM as generateNoRMApi,
+    getPatient as getPatientApi,
+    getPatients as getPatientsApi,
+    updatePatient as updatePatientApi,
+} from "./api/patients";
 import type {
     Appointment,
     AuditLog,
@@ -109,51 +117,40 @@ class DataCache {
 
 const cache = new DataCache()
 
+function getLocalDateKey(date = new Date()): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return `${year}-${month}-${day}`
+}
+
+function normalizeDateKey(value: string): string {
+  return value.slice(0, 10)
+}
+
 // Patient functions
 export async function getPatients(): Promise<Patient[]> {
-  const cached = cache.get("patients")
-  if (cached) return cached
-
-  try {
-    const data = await apiClient.getPatients()
-    cache.set("patients", data)
-    return data
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("Anda tidak memiliki akses")) {
-      return []
-    }
-    throw error
-  }
+  return getPatientsApi()
 }
 
 export async function getPatient(id: string): Promise<Patient> {
-  return apiClient.getPatient(id)
+  return getPatientApi(id)
 }
 
 export async function createPatient(patient: Omit<Patient, "id" | "createdAt" | "updatedAt">): Promise<Patient> {
-  const newPatient = await apiClient.createPatient(patient)
-  cache.clear("patients")
-  return newPatient
+  return createPatientApi(patient)
 }
 
 export async function updatePatient(id: string, patient: Partial<Patient>): Promise<Patient> {
-  const updated = await apiClient.updatePatient(id, patient)
-  cache.clear("patients")
-  return updated
+  return updatePatientApi(id, patient)
 }
 
 export async function deletePatient(id: string): Promise<void> {
-  await apiClient.deletePatient(id)
-  cache.clear("patients")
+  await deletePatientApi(id)
 }
 
 export async function generateNoRM(): Promise<string> {
-  const date = new Date()
-  const year = date.getFullYear().toString().slice(-2)
-  const month = (date.getMonth() + 1).toString().padStart(2, "0")
-  const patients = await getPatients()
-  const count = (patients.length + 1).toString().padStart(4, "0")
-  return `RM${year}${month}${count}`
+  return generateNoRMApi()
 }
 
 // Doctor functions
@@ -330,14 +327,14 @@ export async function deleteAppointment(id: string): Promise<void> {
 }
 
 export async function getTodayAppointments(): Promise<Appointment[]> {
-  const today = new Date().toISOString().split("T")[0]
+  const today = getLocalDateKey()
   const appointments = await getAppointments()
-  return appointments.filter((a) => a.date === today)
+  return appointments.filter((a) => normalizeDateKey(a.date) === today)
 }
 
 export async function getNextQueueNumber(date: string): Promise<number> {
   const appointments = await getAppointments()
-  const dayAppointments = appointments.filter((a) => a.date === date)
+  const dayAppointments = appointments.filter((a) => normalizeDateKey(a.date) === date)
   if (dayAppointments.length === 0) return 1
   return Math.max(...dayAppointments.map((a) => a.queueNumber)) + 1
 }

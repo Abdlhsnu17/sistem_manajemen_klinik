@@ -22,7 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import type { LabOrder, LabResult, Patient, Service, User } from "@/lib/auth-types";
-import { getCurrentUser, hasRole, isAuthenticated } from "@/lib/auth-utils";
+import { getCurrentUser, hasAdminAccess, hasRole, isAuthenticated } from "@/lib/auth-utils";
 import { getFriendlyApiErrorMessage } from "@/lib/client-error";
 import { createLabResult, deleteLabResult, formatDate } from "@/lib/clinic-utils";
 import { AlertTriangle, FlaskConical, Trash2 } from "lucide-react";

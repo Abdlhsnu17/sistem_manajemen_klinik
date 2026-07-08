@@ -107,11 +107,20 @@ type QuickPatientForm = {
 
 type PatientEntryMode = "existing" | "new"
 
+const getLocalDateKey = (date = new Date()) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return `${year}-${month}-${day}`
+}
+
+const normalizeDateKey = (value: string) => value.slice(0, 10)
+
 const createEmptyForm = (): AppointmentForm => ({
   patientId: "",
   doctorId: "",
   serviceIds: [],
-  date: new Date().toISOString().split("T")[0],
+  date: getLocalDateKey(),
   time: "08:00",
   notes: "",
 })
@@ -152,7 +161,7 @@ export default function AntrianPage() {
   const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
   const { data: doctors = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors")
   const { data: services = [], loading: servicesLoading, error: servicesError, refetch: refetchServices } = useClinicData<Service>("services")
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0])
+  const [selectedDate, setSelectedDate] = useState(getLocalDateKey())
   const [queueSearchTerm, setQueueSearchTerm] = useState("")
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [patientEntryMode, setPatientEntryMode] = useState<PatientEntryMode>("existing")
@@ -215,7 +224,7 @@ export default function AntrianPage() {
   }
 
   const todayAppointments = appointments
-    .filter((a) => a.date === selectedDate)
+    .filter((a) => normalizeDateKey(a.date) === selectedDate)
     .sort((a, b) => a.queueNumber - b.queueNumber)
 
   const normalizedQueueSearch = queueSearchTerm.trim().toLowerCase()
@@ -314,7 +323,7 @@ export default function AntrianPage() {
     try {
       if (editingAppointment) {
         const queueNumber =
-          formData.date === editingAppointment.date
+          formData.date === normalizeDateKey(editingAppointment.date)
             ? editingAppointment.queueNumber
             : await getNextQueueNumber(formData.date)
 
@@ -399,7 +408,7 @@ export default function AntrianPage() {
       patientId: appointment.patientId,
       doctorId: appointment.doctorId,
       serviceIds: appointment.serviceIds ?? [appointment.serviceId],
-      date: appointment.date,
+      date: normalizeDateKey(appointment.date),
       time: appointment.time,
       notes: appointment.notes ?? "",
     })
@@ -845,7 +854,7 @@ export default function AntrianPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, date: e.target.value })
                     }
-                    min={new Date().toISOString().split("T")[0]}
+                    min={getLocalDateKey()}
                     required
                   />
                 </div>

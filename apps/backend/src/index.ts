@@ -10,6 +10,7 @@ import { info, success } from "./config/logger";
 import { createSwaggerSpec } from "./config/swagger";
 import { requireAuth, sanitizeRequestParams } from "./middlewares/auth";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler";
+import { attachRequestContext } from "./middlewares/requestContext";
 import { initDataStore } from "./models/store";
 import { authRouter } from "./routes/auth";
 import { registerCollectionRoutes } from "./routes/collections";
@@ -18,15 +19,18 @@ import { documentsRouter } from "./routes/documents";
 import { hospitalRouter } from "./routes/hospital";
 import { insuranceRouter } from "./routes/insurance";
 import medicineRouter from "./routes/medicine.routes";
+import { patientsRouter } from "./routes/patients";
 import { reportsRouter } from "./routes/reports";
 import usersRouter from "./routes/users";
 import { workflowRouter } from "./routes/workflows";
+import { sendSuccess } from "./utils/apiResponse";
 
 const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false })
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false })
 
 export function createApp() {
   const app = express()
+  app.use(attachRequestContext)
   app.use(helmet())
   app.use(
     cors({
@@ -49,6 +53,7 @@ export function createApp() {
   apiRouter.use("/auth", authLimiter, authRouter)
   apiRouter.use(apiLimiter, requireAuth)
   apiRouter.use("/users", usersRouter)
+  apiRouter.use("/patients", patientsRouter)
   registerCollectionRoutes(apiRouter)
   apiRouter.use("/reports", reportsRouter)
   apiRouter.use("/insurance", insuranceRouter)
@@ -59,7 +64,7 @@ export function createApp() {
   apiRouter.use("/workflows", workflowRouter)
 
   app.use("/api", apiRouter)
-  app.get("/health", (req, res) => res.json({ status: "ok", timestamp: new Date().toISOString() }))
+  app.get("/health", (_req, res) => sendSuccess(res, { status: "ok", timestamp: new Date().toISOString() }))
 
   app.use(notFoundHandler)
   app.use(errorHandler)

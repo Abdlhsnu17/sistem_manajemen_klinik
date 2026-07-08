@@ -12,6 +12,11 @@ type ClientErrorContext = {
 type ErrorPayload = {
   message?: unknown
   requestId?: unknown
+  error?: {
+    message?: unknown
+    code?: unknown
+    details?: unknown
+  }
 }
 
 type ApiErrorContext = {
@@ -20,6 +25,7 @@ type ApiErrorContext = {
   status?: number
   payloadMessage?: string | null
   fallbackMessage?: string
+  error?: unknown
 }
 
 function serializeError(error: unknown): unknown {
@@ -63,8 +69,10 @@ export function logClientError(error: unknown, context: ClientErrorContext) {
 
 export function getApiPayloadMessage(payload: unknown): string | null {
   if (!payload || typeof payload !== "object") return null
-  const { message } = payload as ErrorPayload
-  return typeof message === "string" && message.trim() ? message : null
+  const { message, error } = payload as ErrorPayload
+  if (typeof message === "string" && message.trim()) return message
+  if (error && typeof error.message === "string" && error.message.trim()) return error.message
+  return null
 }
 
 export function getApiRequestId(payload: unknown): string | null {
@@ -79,9 +87,15 @@ export function getFriendlyApiErrorMessage({
   status,
   payloadMessage,
   fallbackMessage = "Terjadi kesalahan. Silakan coba lagi.",
+  error,
 }: ApiErrorContext): string {
   const message = payloadMessage?.trim()
   if (message) return message
+
+  if (error) {
+    const rawMessage = getErrorMessage(error, "").trim()
+    if (rawMessage) return rawMessage
+  }
 
   if (status === 400 || status === 422) {
     return "Data belum valid. Periksa kembali isian Anda."

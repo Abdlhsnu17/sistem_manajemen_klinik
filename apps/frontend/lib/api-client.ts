@@ -36,6 +36,17 @@ type RequestOptions = Omit<RequestInit, "body"> & {
   body?: BodyInit | RequestBody | null
 }
 
+type ApiEnvelope<T> = {
+  data: T
+  meta?: Record<string, unknown>
+  requestId?: string
+}
+
+function isApiEnvelope<T>(payload: unknown): payload is ApiEnvelope<T> {
+  if (!payload || typeof payload !== "object") return false
+  return Object.prototype.hasOwnProperty.call(payload, "data")
+}
+
 function shouldSerializeBody(body: RequestOptions["body"]): body is RequestBody {
   if (body == null) return false
   if (typeof body === "string") return false
@@ -120,6 +131,10 @@ class ApiClient {
         status: response.status,
       })
       throw new Error(message)
+    }
+
+    if (isApiEnvelope<T>(payload)) {
+      return payload.data
     }
 
     return payload as T

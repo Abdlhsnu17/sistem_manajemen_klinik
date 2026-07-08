@@ -1,16 +1,16 @@
-import { Router } from "express"
-import { CollectionController } from "../controllers/collectionController"
-import type { CollectionName } from "../models/defaultData"
-import { requireNonEmptyBody, validate } from "../middlewares/validate"
-import { collectionCreateSchemas, collectionUpdateSchemas } from "../validators/collectionSchemas"
-import { collectionPermissions } from "../config/collectionPermissions"
-import { requireRole, requireOwnershipOrRole } from "../middlewares/auth"
+import { Router } from "express";
+import { collectionPermissions } from "../config/collectionPermissions";
+import { CollectionController } from "../controllers/collectionController";
+import { requireOwnershipOrRole, requireRole } from "../middlewares/auth";
+import { requireNonEmptyBody, validate } from "../middlewares/validate";
+import type { CollectionName } from "../models/defaultData";
+import { collectionCreateSchemas, collectionUpdateSchemas } from "../validators/collectionSchemas";
 
 type GenericCollectionName = Exclude<CollectionName, "documents">
+type RoutedCollectionName = Exclude<GenericCollectionName, "patients">
 
-const pathMap: Record<GenericCollectionName, string> = {
+const pathMap: Record<RoutedCollectionName, string> = {
   users: "users",
-  patients: "patients",
   doctors: "doctors",
   services: "services",
   appointments: "appointments",
@@ -69,7 +69,7 @@ function createCollectionRouter<K extends CollectionName>(collection: K) {
 }
 
 export function registerCollectionRoutes(router: Router) {
-  for (const [collection, path] of Object.entries(pathMap) as [GenericCollectionName, string][]) {
+  for (const [collection, path] of Object.entries(pathMap) as [RoutedCollectionName, string][]) {
     router.use(`/${path}`, createCollectionRouter(collection))
   }
 }

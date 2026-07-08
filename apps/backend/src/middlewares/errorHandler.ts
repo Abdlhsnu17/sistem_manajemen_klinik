@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { error as logError } from "../config/logger";
+import { sendError } from "../utils/apiResponse";
 
 interface AppError extends Error {
   statusCode?: number;
@@ -26,13 +27,13 @@ function getPublicErrorMessage(err: AppError, statusCode: number): string {
 }
 
 export function notFoundHandler(req: Request, res: Response) {
-  res.status(404).json({ message: "Endpoint tidak ditemukan" })
+  sendError(res, 404, { code: "NOT_FOUND", message: "Endpoint tidak ditemukan" })
 }
 
 export function errorHandler(err: AppError, req: Request, res: Response, _next: NextFunction) {
   const statusCode = err.statusCode || 500;
   const message = getPublicErrorMessage(err, statusCode);
-  const requestId = req.headers["x-request-id"] ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  const requestId = req.requestId ?? req.headers["x-request-id"] ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
   logError("Request gagal diproses", err, {
     requestId,
@@ -43,5 +44,6 @@ export function errorHandler(err: AppError, req: Request, res: Response, _next: 
     role: req.user?.role ?? null,
   });
 
-  res.status(statusCode).json({ message, requestId });
+  const errorCode = statusCode >= 500 ? "INTERNAL_SERVER_ERROR" : `HTTP_${statusCode}`
+  sendError(res, statusCode, { code: errorCode, message })
 }

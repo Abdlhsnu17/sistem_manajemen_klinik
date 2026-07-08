@@ -24,6 +24,7 @@ import { useCallback, useEffect, useState } from "react";
  * - "payments"
  */
 
+import { getPatients } from "@/lib/api/patients";
 import type {
     Appointment,
     AuditLog,
@@ -54,20 +55,19 @@ import { fetchUsers } from "@/lib/auth-utils";
 import {
     getAdmissions,
     getAppointments,
+    getAuditLogs,
     getBeds,
+    getBillingRecords,
     getDoctors,
     getDocuments,
     getInsuranceBridgeMembers,
     getInsuranceProfiles,
-    getAuditLogs,
-    getBillingRecords,
     getLabOrders,
     getLabResults,
     getMedicalEquipments,
     getMedicalRecords,
     getMedicines,
     getPatientNotifications,
-    getPatients,
     getPayments,
     getPaymentSummaries,
     getPharmacyRequests,
