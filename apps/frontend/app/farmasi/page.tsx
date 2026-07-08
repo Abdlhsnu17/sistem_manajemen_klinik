@@ -281,7 +281,8 @@ export default function FarmasiPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <>
+      <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader>
@@ -546,24 +547,24 @@ export default function FarmasiPage() {
           </div>
         </CardContent>
       </Card>
-    </div>
-    <AlertDialog open={!!dialogAction} onOpenChange={(open) => !open && setDialogAction(null)}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-amber-500" />
-            {dialogAction?.title}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {dialogAction?.message}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Batal</AlertDialogCancel>
-          <AlertDialogAction onClick={handleDialogConfirm}>Lanjutkan</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      </div>
+      <AlertDialog open={!!dialogAction} onOpenChange={(open) => !open && setDialogAction(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              {dialogAction?.title}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {dialogAction?.message}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDialogConfirm}>Lanjutkan</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }
