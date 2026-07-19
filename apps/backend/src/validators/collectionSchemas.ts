@@ -133,6 +133,13 @@ export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationC
     optionalString("signedBy"),
     optionalString("signedAt"),
   ],
+  referralFacilities: [
+    requiredString("name"),
+    body("type").optional().isIn(["rumah-sakit", "klinik", "puskesmas", "lainnya"]),
+    optionalString("address"),
+    optionalString("phone"),
+    optionalString("notes"),
+  ],
   medicines: [
     requiredString("code"),
     requiredString("name"),
@@ -436,6 +443,14 @@ export const collectionUpdateSchemas: Partial<Record<CollectionName, ValidationC
     optionalString("reviewedAt"),
     optionalString("reviewedByDoctorId"),
     optionalString("reviewedByDoctorName"),
+  ],
+  referralFacilities: [
+    requireNonEmptyObject,
+    optionalString("name"),
+    body("type").optional().isIn(["rumah-sakit", "klinik", "puskesmas", "lainnya"]),
+    optionalString("address"),
+    optionalString("phone"),
+    optionalString("notes"),
   ],
   clinicalDocuments: [
     requireNonEmptyObject,

@@ -33,6 +33,8 @@ const tableMap: Record<CollectionName, string> = {
   auditLogs: "audit_logs",
   radiologyOrders: "radiology_orders",
   clinicalDocuments: "clinical_documents",
+  referralFacilities: "referral_facilities",
+  referrals: "referrals",
 }
 
 const tableColumns: Record<CollectionName, string[]> = {
@@ -62,6 +64,8 @@ const tableColumns: Record<CollectionName, string[]> = {
   auditLogs: ["id", "collection", "itemId", "action", "userId", "username", "role", "beforeSnapshot", "afterSnapshot", "reason", "createdAt"],
   radiologyOrders: ["id", "patientId", "patientName", "medicalRecordId", "doctorId", "doctorName", "study", "priority", "status", "indication", "findings", "impression", "reviewedAt", "reviewedByDoctorId", "reviewedByDoctorName", "requestedAt", "updatedAt"],
   clinicalDocuments: ["id", "patientId", "patientName", "medicalRecordId", "type", "title", "content", "status", "signedBy", "signedAt", "createdAt", "updatedAt"],
+  referralFacilities: ["id", "name", "type", "address", "phone", "notes", "createdAt", "updatedAt"],
+  referrals: ["id", "direction", "patientId", "patientName", "medicalRecordId", "doctorId", "doctorName", "facilityId", "facilityName", "diagnosis", "reason", "status", "supportingDocumentUrl", "notes", "sentAt", "receivedAt", "followedUpAt", "rejectedAt", "completedAt", "createdAt", "updatedAt"],
 }
 
 const detailTables: Partial<Record<CollectionName, string[]>> = {
@@ -560,6 +564,41 @@ const createTableStatements = [
     status varchar(32) NOT NULL DEFAULT 'draft',
     signedBy varchar(128) DEFAULT NULL,
     signedAt datetime DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS referral_facilities (
+    id varchar(64) NOT NULL,
+    name varchar(160) NOT NULL,
+    type varchar(32) NOT NULL DEFAULT 'lainnya',
+    address text DEFAULT NULL,
+    phone varchar(32) DEFAULT NULL,
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS referrals (
+    id varchar(64) NOT NULL,
+    direction varchar(16) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    patientName varchar(128) NOT NULL,
+    medicalRecordId varchar(64) DEFAULT NULL,
+    doctorId varchar(64) DEFAULT NULL,
+    doctorName varchar(128) DEFAULT NULL,
+    facilityId varchar(64) DEFAULT NULL,
+    facilityName varchar(160) NOT NULL,
+    diagnosis text DEFAULT NULL,
+    reason text NOT NULL,
+    status varchar(32) NOT NULL DEFAULT 'draft',
+    supportingDocumentUrl varchar(512) DEFAULT NULL,
+    notes text DEFAULT NULL,
+    sentAt datetime DEFAULT NULL,
+    receivedAt datetime DEFAULT NULL,
+    followedUpAt datetime DEFAULT NULL,
+    rejectedAt datetime DEFAULT NULL,
+    completedAt datetime DEFAULT NULL,
     createdAt datetime NOT NULL DEFAULT current_timestamp(),
     updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
     PRIMARY KEY (id)

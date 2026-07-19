@@ -129,3 +129,54 @@ reportsRouter.get("/keuangan/pdf", requireReportsAccess, async (req, res, next) 
     next(error)
   }
 })
+
+/**
+ * @openapi
+ * /reports/rujukan:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Laporan jumlah dan jenis rujukan (filter periode & fasilitas)
+ *     responses:
+ *       200: { description: OK }
+ */
+reportsRouter.get("/rujukan", requireReportsAccess, async (req, res, next) => {
+  try {
+    const { from, to, facilityId } = req.query
+    const data = await ReportService.getReferralStats({
+      from: from as string | undefined,
+      to: to as string | undefined,
+      facilityId: facilityId as string | undefined,
+    })
+    sendSuccess(res, data)
+  } catch (error) {
+    next(error)
+  }
+})
+
+/**
+ * @openapi
+ * /reports/rujukan/pdf:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Unduh laporan rujukan dalam format PDF
+ *     responses:
+ *       200:
+ *         description: File PDF
+ *         content:
+ *           application/pdf: {}
+ */
+reportsRouter.get("/rujukan/pdf", requireReportsAccess, async (req, res, next) => {
+  try {
+    const { from, to, facilityId } = req.query
+    res.setHeader("Content-Type", "application/pdf")
+    res.setHeader("Content-Disposition", "attachment; filename=laporan-rujukan.pdf")
+    const doc = await PdfReportService.buildReferralReportPdf({
+      from: from as string | undefined,
+      to: to as string | undefined,
+      facilityId: facilityId as string | undefined,
+    })
+    doc.pipe(res)
+  } catch (error) {
+    next(error)
+  }
+})

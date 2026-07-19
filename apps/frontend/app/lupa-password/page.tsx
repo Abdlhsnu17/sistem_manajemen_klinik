@@ -79,7 +79,7 @@ export default function LupaPasswordPage() {
             <GlassCard className="space-y-6 bg-white/10 backdrop-blur-sm px-6 py-6 sm:px-8 text-center">
             <div className="flex justify-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent/20">
-                <CheckCircle className="h-8 w-8 text-accent" />
+                <CheckCircle className="h-8 w-8 text-teal-700 dark:text-teal-300" />
               </div>
             </div>
             <p className="text-2xl font-semibold text-foreground">Password Berhasil Diubah!</p>
@@ -290,22 +290,6 @@ export default function LupaPasswordPage() {
                 ) : (
                   "Reset Password"
                 )}
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setStep("request")
-                  setError("")
-                  setToken("")
-                  setDevToken("")
-                  setNewPassword("")
-                  setConfirmPassword("")
-                }}
-                className="w-full rounded-[18px] border border-border bg-transparent py-2.5 text-base font-semibold text-foreground"
-              >
-                Kembali
               </Button>
 
               <div className="text-center text-sm">

@@ -19,6 +19,7 @@ import { hospitalRouter } from "./routes/hospital";
 import { insuranceRouter } from "./routes/insurance";
 import medicineRouter from "./routes/medicine.routes";
 import { patientsRouter } from "./routes/patients";
+import { referralsRouter } from "./routes/referrals";
 import { reportsRouter } from "./routes/reports";
 import usersRouter from "./routes/users";
 import { workflowRouter } from "./routes/workflows";
@@ -64,6 +65,7 @@ export function createApp() {
   apiRouter.use("/hospital", hospitalRouter)
   apiRouter.use("/documents", documentsRouter)
   apiRouter.use("/workflows", workflowRouter)
+  apiRouter.use("/referrals", referralsRouter)
 
   app.use("/api", apiRouter)
   app.get("/health", (_req, res) => sendSuccess(res, { status: "ok", timestamp: new Date().toISOString() }))

@@ -17,14 +17,15 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
-import type { Appointment, InpatientAdmission, LabResult, MedicalRecord, Patient, PaymentRecord } from "@/lib/auth-types";
+import type { Appointment, InpatientAdmission, LabResult, MedicalRecord, Patient, PaymentRecord, Referral } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import {
     calculateAge,
     formatCurrency,
     formatDate,
     getPatientAppointments,
-    getPatientMedicalRecords
+    getPatientMedicalRecords,
+    getReferralsByPatient
 } from "@/lib/clinic-utils";
 import { CalendarClock, Eye, FileText, History, Hospital, Plus, Search, Stethoscope, Thermometer, UserPlus, Users, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -44,6 +45,7 @@ export default function PasienPage() {
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null)
   const [patientRecords, setPatientRecords] = useState<MedicalRecord[]>([])
   const [patientAppointments, setPatientAppointments] = useState<Appointment[]>([])
+  const [patientReferrals, setPatientReferrals] = useState<Referral[]>([])
 
   useEffect(() => {
     const user = getCurrentUser()
@@ -54,12 +56,14 @@ export default function PasienPage() {
 
   const handleView = async (patient: Patient) => {
     setViewingPatient(patient)
-    const [records, appointments] = await Promise.all([
+    const [records, appointments, referrals] = await Promise.all([
       getPatientMedicalRecords(patient.id),
       getPatientAppointments(patient.id),
+      getReferralsByPatient(patient.id),
     ])
     setPatientRecords(records)
     setPatientAppointments(appointments)
+    setPatientReferrals(referrals)
     setIsViewDialogOpen(true)
   }
 
@@ -469,6 +473,37 @@ export default function PasienPage() {
                             <Badge variant="outline">No. {appointment.queueNumber}</Badge>
                             <Badge>{appointment.status}</Badge>
                           </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t pt-4">
+                <h4 className="font-medium mb-3 flex items-center gap-2">
+                  <FileText className="w-4 h-4" />
+                  Riwayat Rujukan ({patientReferrals.length})
+                </h4>
+                {patientReferrals.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Belum ada rujukan untuk pasien ini.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {patientReferrals.slice(0, 5).map((referral) => (
+                      <div
+                        key={referral.id}
+                        className="rounded-lg border border-border/60 bg-transparent p-3"
+                      >
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                          <div>
+                            <p className="font-medium text-sm">{referral.facilityName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {formatDate(referral.createdAt)} - {referral.direction === "outgoing" ? "Rujukan Keluar" : "Rujukan Masuk"}
+                            </p>
+                          </div>
+                          <Badge variant="outline">{referral.status}</Badge>
                         </div>
                       </div>
                     ))}

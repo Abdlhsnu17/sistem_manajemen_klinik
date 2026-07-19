@@ -70,7 +70,7 @@ export default function DaftarPage() {
             <GlassCard className="space-y-6 bg-white/10 backdrop-blur-sm px-6 py-6 sm:px-8 text-center">
               <div className="flex justify-center">
                 <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent/20">
-                  <CheckCircle className="h-8 w-8 text-accent" />
+                  <CheckCircle className="h-8 w-8 text-teal-700 dark:text-teal-300" />
                 </div>
               </div>
               <p className="text-2xl font-semibold text-foreground">Pendaftaran Berhasil!</p>
@@ -79,7 +79,7 @@ export default function DaftarPage() {
               </p>
               <Button
                 asChild
-                className="w-full rounded-2xl bg-linear-to-r from-[#00969f] to-[#00c3c7] py-2.5 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+                className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-2.5 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
               >
                 <Link href="/login">Kembali ke Halaman Login</Link>
               </Button>
@@ -237,7 +237,7 @@ export default function DaftarPage() {
 
               <Button
                 type="submit"
-                className="w-full rounded-2xl bg-linear-to-r from-[#00969f] to-[#00c3c7] py-2.5 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
+                className="w-full rounded-[18px] bg-linear-to-r from-[#00969f] to-[#00c3c7] py-2.5 text-base font-semibold text-white shadow-lg shadow-[#00969f]/30"
                 disabled={isLoading}
               >
                 {isLoading ? (

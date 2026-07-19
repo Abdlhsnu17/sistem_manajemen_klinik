@@ -21,6 +21,8 @@ import type {
   PharmacyRequest,
   PatientNotification,
   RadiologyOrder,
+  Referral,
+  ReferralFacility,
   SatisfactionSurvey,
   Service,
   User,
@@ -71,6 +73,8 @@ const defaultClinicSettings: ClinicSetting[] = []
 const defaultAuditLogs: AuditLog[] = []
 const defaultRadiologyOrders: RadiologyOrder[] = []
 const defaultClinicalDocuments: ClinicalDocument[] = []
+const defaultReferralFacilities: ReferralFacility[] = []
+const defaultReferrals: Referral[] = []
 
 export const defaultData = {
   users: defaultUsers,
@@ -99,6 +103,8 @@ export const defaultData = {
   auditLogs: defaultAuditLogs,
   radiologyOrders: defaultRadiologyOrders,
   clinicalDocuments: defaultClinicalDocuments,
+  referralFacilities: defaultReferralFacilities,
+  referrals: defaultReferrals,
 }
 
 export type DefaultData = typeof defaultData

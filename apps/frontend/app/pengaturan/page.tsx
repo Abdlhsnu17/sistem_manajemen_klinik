@@ -223,7 +223,6 @@ export default function PengaturanPage() {
       // Logout setelah ganti password untuk keamanan
       setTimeout(() => {
         logout();
-        window.location.href = "/login"; // Full redirect untuk membersihkan state
       }, 2000);
     } catch (error) {
       console.error("Gagal mengubah password:", error);

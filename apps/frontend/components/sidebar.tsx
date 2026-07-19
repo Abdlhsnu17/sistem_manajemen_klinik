@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 type SidebarProps = {
@@ -31,7 +31,6 @@ export default function Sidebar({
   onToggleDesktop,
 }: SidebarProps) {
   const pathname = usePathname()
-  const router = useRouter()
   const user = getCurrentUser()
   const [roleAccessSettings, setRoleAccessSettings] = useState(loadRoleAccessSettings)
 
@@ -44,7 +43,6 @@ export default function Sidebar({
 
   const handleLogout = () => {
     logout()
-    router.push("/login")
   }
 
   const visibleNavGroups = useMemo(() => {

@@ -22,6 +22,8 @@ import type {
     PatientNotification,
     PaymentRecord,
     PharmacyRequest,
+    Referral,
+    ReferralFacility,
     SatisfactionSurvey,
     Service,
     StockMovement,
@@ -652,6 +654,13 @@ class ApiClient {
     return this.request("/reports/keuangan")
   }
 
+  async getReportsReferrals(filters?: { from?: string; to?: string; facilityId?: string }): Promise<ReferralStats> {
+    const query = filters
+      ? new URLSearchParams(Object.entries(filters).filter(([, value]) => Boolean(value)) as [string, string][]).toString()
+      : ""
+    return this.request(`/reports/rujukan${query ? `?${query}` : ""}`)
+  }
+
   // Insurance
   async getInsuranceProfiles(): Promise<InsuranceProfile[]> {
     return this.request("/insurance/profiles")
@@ -684,6 +693,66 @@ class ApiClient {
       method: "POST",
       body: { participantNumber: memberNumber },
     })
+  }
+
+  // Referrals
+  async getReferrals(filters?: { patientId?: string; status?: string; direction?: string; facilityId?: string; from?: string; to?: string }): Promise<Referral[]> {
+    const query = filters
+      ? new URLSearchParams(Object.entries(filters).filter(([, value]) => Boolean(value)) as [string, string][]).toString()
+      : ""
+    return this.request(`/referrals${query ? `?${query}` : ""}`)
+  }
+
+  async getReferral(id: string): Promise<Referral> {
+    return this.request(`/referrals/${id}`)
+  }
+
+  async createReferral(referral: Partial<Referral>): Promise<Referral> {
+    return this.request("/referrals", { method: "POST", body: referral })
+  }
+
+  async updateReferral(id: string, referral: Partial<Referral>): Promise<Referral> {
+    return this.request(`/referrals/${id}`, { method: "PUT", body: referral })
+  }
+
+  async sendReferral(id: string, notes?: string): Promise<Referral> {
+    return this.request(`/referrals/${id}/send`, { method: "POST", body: { notes } })
+  }
+
+  async receiveReferral(id: string, notes?: string): Promise<Referral> {
+    return this.request(`/referrals/${id}/receive`, { method: "POST", body: { notes } })
+  }
+
+  async followUpReferral(id: string, notes?: string): Promise<Referral> {
+    return this.request(`/referrals/${id}/follow-up`, { method: "POST", body: { notes } })
+  }
+
+  async rejectReferral(id: string, notes?: string): Promise<Referral> {
+    return this.request(`/referrals/${id}/reject`, { method: "POST", body: { notes } })
+  }
+
+  async completeReferral(id: string, notes?: string): Promise<Referral> {
+    return this.request(`/referrals/${id}/complete`, { method: "POST", body: { notes } })
+  }
+
+  async deleteReferral(id: string): Promise<void> {
+    return this.request(`/referrals/${id}`, { method: "DELETE" })
+  }
+
+  async getReferralFacilities(): Promise<ReferralFacility[]> {
+    return this.request("/referral-facilities")
+  }
+
+  async createReferralFacility(facility: Partial<ReferralFacility>): Promise<ReferralFacility> {
+    return this.request("/referral-facilities", { method: "POST", body: facility })
+  }
+
+  async updateReferralFacility(id: string, facility: Partial<ReferralFacility>): Promise<ReferralFacility> {
+    return this.request(`/referral-facilities/${id}`, { method: "PUT", body: facility })
+  }
+
+  async deleteReferralFacility(id: string): Promise<void> {
+    return this.request(`/referral-facilities/${id}`, { method: "DELETE" })
   }
 
   // Hospital
@@ -814,6 +883,13 @@ export interface FinancialSummary {
   byDoctor: { doctorId: string; doctorName: string; revenue: number }[]
   byService: { serviceId: string; serviceName: string; revenue: number }[]
   byMethod: { method: string; revenue: number }[]
+}
+
+export interface ReferralStats {
+  total: number
+  byStatus: { status: string; total: number }[]
+  byDirection: { direction: string; total: number }[]
+  byFacility: { facilityName: string; total: number }[]
 }
 
 export interface InsuranceVerificationResult {

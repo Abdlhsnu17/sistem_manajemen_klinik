@@ -49,6 +49,10 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
     read: ["admin", "dokter", "bidan", "perawat", "umum"],
     write: ["admin", "dokter", "bidan", "umum"],
   },
+  referralFacilities: { read: ALL_ROLES, write: ["admin", "umum"] },
+  // referrals menggunakan custom router (routes/referrals.ts) karena punya state machine status,
+  // bukan generic collection route -> entri ini tak dipakai tapi wajib ada agar Record tetap exhaustive.
+  referrals: { read: ALL_ROLES, write: ["admin", "dokter", "umum"] },
   payments: { read: ALL_ROLES, write: ["admin", "umum"] },
   billingRecords: {
     read: ALL_ROLES,

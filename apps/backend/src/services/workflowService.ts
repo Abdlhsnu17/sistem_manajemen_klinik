@@ -7,6 +7,7 @@ import { CollectionService } from "./collectionService";
 import { LabOrderService } from "./labOrderService";
 import { MedicalEquipmentService } from "./medicalEquipmentService";
 import { PharmacyService } from "./pharmacyService";
+import { ReferralService } from "./referralService";
 
 type AppointmentStatus = Appointment["status"]
 
@@ -156,6 +157,11 @@ export class WorkflowService {
       LabOrderService.syncFromMedicalRecord(medicalRecord),
       BillingService.syncFromMedicalRecord(medicalRecord),
       MedicalEquipmentService.syncFromMedicalRecord(medicalRecord, existingRecord),
+      ReferralService.createFromMedicalRecord(
+        medicalRecord,
+        { id: doctorId, name: doctorName },
+        { id: appointment.patientId, name: appointment.patientName }
+      ),
     ])
 
     return {

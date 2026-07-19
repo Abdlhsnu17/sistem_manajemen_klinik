@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { getMedicines, getTodayAppointments } from "@/lib/clinic-utils"
+import { getMedicines, getReferrals, getTodayAppointments } from "@/lib/clinic-utils"
 import { Bell, Clock3, Menu, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { cn } from "@/lib/utils"
@@ -28,6 +28,10 @@ const APPOINTMENT_NOTIFICATION_ROLES = new Set<SafeUser["role"]>([
 
 const MEDICINE_NOTIFICATION_ROLES = new Set<SafeUser["role"]>([
   "admin", "teknis", "dokter", "bidan", "perawat",
+])
+
+const REFERRAL_NOTIFICATION_ROLES = new Set<SafeUser["role"]>([
+  "admin", "umum", "dokter", "bidan", "perawat",
 ])
 
 export default function Header({
@@ -134,6 +138,20 @@ export default function Header({
           })
         })
 
+        const pendingReferrals = REFERRAL_NOTIFICATION_ROLES.has(userRole)
+          ? (await getReferrals()).filter((referral) => referral.status === "sent" || referral.status === "received")
+          : []
+
+        if (pendingReferrals.length > 0) {
+          items.push({
+            id: "referrals-pending",
+            title: `${pendingReferrals.length} rujukan menunggu tindak lanjut`,
+            description: "Buka halaman Rujukan untuk memperbarui status",
+            severity: "info",
+            signature: `referrals-${pendingReferrals.length}`,
+          })
+        }
+
         if (isMounted) {
           setRawNotifications(items.slice(0, 5))
         }
@@ -233,7 +251,7 @@ export default function Header({
         </Button>
         <div className="flex min-h-10 flex-1 items-center justify-between gap-4 px-1">
           <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/70 bg-linear-to-br from-white/90 via-white/65 to-primary/10 px-2.5 py-1.5 shadow-[0_10px_26px_rgba(31,35,64,0.10),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl dark:border-white/10 dark:from-white/10 dark:via-white/5 dark:to-primary/10 dark:shadow-[0_12px_30px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-secondary text-primary-foreground shadow-[0_6px_16px_rgba(103,103,255,0.28)]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-secondary text-primary-foreground shadow-[0_6px_16px_rgba(13,148,136,0.28)]">
               <Clock3 className="h-4 w-4" strokeWidth={2.2} />
             </div>
             <div className="flex min-w-0 items-center gap-3 whitespace-nowrap">

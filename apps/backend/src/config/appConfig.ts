@@ -15,9 +15,9 @@ export const FRONTEND_ORIGINS = Array.from(
   .filter(Boolean)
 export const NODE_ENV = process.env.NODE_ENV || "development"
 export const JWT_SECRET = process.env.JWT_SECRET || "dev-only-insecure-secret"
-export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "8h"
+export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "1h"
 export const AUTH_COOKIE_NAME = process.env.AUTH_COOKIE_NAME || "clinic_auth_token"
-export const AUTH_COOKIE_MAX_AGE_MS = Number(process.env.AUTH_COOKIE_MAX_AGE_MS) || 8 * 60 * 60 * 1000
+export const AUTH_COOKIE_MAX_AGE_MS = Number(process.env.AUTH_COOKIE_MAX_AGE_MS) || 60 * 60 * 1000
 export const BACKEND_PUBLIC_URL = (process.env.BACKEND_PUBLIC_URL || "").replace(/\/$/, "")
 export const buildBackendUrl = (port: number) => BACKEND_PUBLIC_URL || `http://localhost:${port}`
 

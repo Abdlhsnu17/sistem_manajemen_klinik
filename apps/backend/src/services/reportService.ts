@@ -8,6 +8,13 @@ type VisitCounts = {
   monthlyTrend: { label: string; count: number }[]
 }
 
+type ReferralStats = {
+  total: number
+  byStatus: { status: string; total: number }[]
+  byDirection: { direction: string; total: number }[]
+  byFacility: { facilityName: string; total: number }[]
+}
+
 type MorbidityEntry = {
   diagnosis: string
   occurrences: number
@@ -255,5 +262,41 @@ export class ReportService {
     }
 
     return summaries
+  }
+
+  static async getReferralStats(filters?: { from?: string; to?: string; facilityId?: string }): Promise<ReferralStats> {
+    let referrals = await CollectionService.list("referrals")
+
+    if (filters?.from) referrals = referrals.filter((referral) => referral.createdAt >= filters.from!)
+    if (filters?.to) referrals = referrals.filter((referral) => referral.createdAt <= filters.to!)
+    if (filters?.facilityId) referrals = referrals.filter((referral) => referral.facilityId === filters.facilityId)
+
+    const byStatus = Object.entries(
+      referrals.reduce<Record<string, number>>((acc, referral) => {
+        acc[referral.status] = (acc[referral.status] ?? 0) + 1
+        return acc
+      }, {}),
+    ).map(([status, total]) => ({ status, total }))
+
+    const byDirection = Object.entries(
+      referrals.reduce<Record<string, number>>((acc, referral) => {
+        acc[referral.direction] = (acc[referral.direction] ?? 0) + 1
+        return acc
+      }, {}),
+    ).map(([direction, total]) => ({ direction, total }))
+
+    const byFacility = Object.entries(
+      referrals.reduce<Record<string, number>>((acc, referral) => {
+        acc[referral.facilityName] = (acc[referral.facilityName] ?? 0) + 1
+        return acc
+      }, {}),
+    ).map(([facilityName, total]) => ({ facilityName, total }))
+
+    return {
+      total: referrals.length,
+      byStatus,
+      byDirection,
+      byFacility,
+    }
   }
 }

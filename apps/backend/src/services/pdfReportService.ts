@@ -1,7 +1,7 @@
 import PDFDocument from "pdfkit"
 import { ReportService } from "./reportService"
 
-function buildBaseDoc(title: string) {
+export function buildBaseDoc(title: string) {
   const doc = new PDFDocument({ margin: 50 })
   doc.fontSize(18).text(title, { align: "center" })
   doc
@@ -13,7 +13,7 @@ function buildBaseDoc(title: string) {
   return doc
 }
 
-function drawRow(doc: PDFKit.PDFDocument, columns: string[], widths: number[], bold = false) {
+export function drawRow(doc: PDFKit.PDFDocument, columns: string[], widths: number[], bold = false) {
   const startX = doc.x
   const startY = doc.y
   doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(11)
@@ -97,6 +97,43 @@ export class PdfReportService {
     data.byMethod.forEach((entry) => {
       drawRow(doc, [entry.method, `Rp ${entry.revenue.toLocaleString("id-ID")}`], [350, 150])
     })
+
+    doc.end()
+    return doc
+  }
+
+  static async buildReferralReportPdf(filters?: { from?: string; to?: string; facilityId?: string }) {
+    const data = await ReportService.getReferralStats(filters)
+    const doc = buildBaseDoc("Laporan Rujukan")
+
+    doc.font("Helvetica-Bold").fontSize(13).text(`Total Rujukan: ${data.total}`)
+    doc.moveDown(1)
+
+    doc.fontSize(13).text("Berdasarkan Status")
+    doc.moveDown(0.5)
+    drawRow(doc, ["Status", "Jumlah"], [350, 150], true)
+    data.byStatus.forEach((entry) => {
+      drawRow(doc, [entry.status, String(entry.total)], [350, 150])
+    })
+
+    doc.moveDown(1)
+    doc.fontSize(13).text("Berdasarkan Arah")
+    doc.moveDown(0.5)
+    drawRow(doc, ["Arah", "Jumlah"], [350, 150], true)
+    data.byDirection.forEach((entry) => {
+      drawRow(doc, [entry.direction === "outgoing" ? "Keluar" : "Masuk", String(entry.total)], [350, 150])
+    })
+
+    doc.moveDown(1)
+    doc.fontSize(13).text("Berdasarkan Fasilitas")
+    doc.moveDown(0.5)
+    drawRow(doc, ["Fasilitas", "Jumlah"], [350, 150], true)
+    data.byFacility.forEach((entry) => {
+      drawRow(doc, [entry.facilityName, String(entry.total)], [350, 150])
+    })
+    if (data.byFacility.length === 0) {
+      doc.text("Data belum tersedia")
+    }
 
     doc.end()
     return doc

@@ -7,7 +7,7 @@ import type { CollectionName } from "../models/defaultData";
 import { collectionCreateSchemas, collectionUpdateSchemas } from "../validators/collectionSchemas";
 
 type GenericCollectionName = Exclude<CollectionName, "documents">
-type RoutedCollectionName = Exclude<GenericCollectionName, "patients">
+type RoutedCollectionName = Exclude<GenericCollectionName, "patients" | "referrals">
 
 const pathMap: Record<RoutedCollectionName, string> = {
   users: "users",
@@ -34,6 +34,7 @@ const pathMap: Record<RoutedCollectionName, string> = {
   auditLogs: "audit-logs",
   radiologyOrders: "radiology-orders",
   clinicalDocuments: "clinical-documents",
+  referralFacilities: "referral-facilities",
 }
 
 function createCollectionRouter<K extends CollectionName>(collection: K) {

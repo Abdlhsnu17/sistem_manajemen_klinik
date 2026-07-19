@@ -207,9 +207,17 @@ export default function AlatMedisPage() {
   const getStatusBadge = (status: MedicalEquipment["status"]) => {
     switch (status) {
       case "Tersedia":
-        return <Badge className="bg-accent/20 text-accent border-accent/30">Tersedia</Badge>
+        return (
+          <Badge className="border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+            Tersedia
+          </Badge>
+        )
       case "Digunakan":
-        return <Badge className="bg-primary/20 text-primary border-primary/30">Digunakan</Badge>
+        return (
+          <Badge className="border-sky-300 bg-sky-100 text-sky-800 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+            Digunakan
+          </Badge>
+        )
       case "Dalam Perawatan":
         return <Badge className="bg-yellow-500/20 text-yellow-600 border-yellow-500/30">Dalam Perawatan</Badge>
       case "Tidak Aktif":
@@ -222,7 +230,14 @@ export default function AlatMedisPage() {
   const getConditionBadge = (condition: MedicalEquipment["condition"]) => {
     switch (condition) {
       case "Baik":
-        return <Badge variant="outline" className="border-accent/50 text-accent">Baik</Badge>
+        return (
+          <Badge
+            variant="outline"
+            className="border-teal-400 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-950/40 dark:text-teal-300"
+          >
+            Baik
+          </Badge>
+        )
       case "Perlu Perbaikan":
         return <Badge variant="outline" className="border-yellow-500/50 text-yellow-600">Perlu Perbaikan</Badge>
       case "Rusak":
@@ -267,8 +282,8 @@ export default function AlatMedisPage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10">
-                <CheckCircle className="h-5 w-5 text-accent" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100 dark:bg-emerald-950/60">
+                <CheckCircle className="h-5 w-5 text-emerald-700 dark:text-emerald-300" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{stats.available}</p>

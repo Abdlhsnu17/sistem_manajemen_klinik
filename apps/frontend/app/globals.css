@@ -15,12 +15,12 @@
   --shadow-card: 0 18px 35px rgba(24, 30, 91, 0.12), 0 8px 20px rgba(24, 30, 91, 0.06);
   --border: rgba(15, 23, 42, 0.12);
   --border-soft: rgba(16, 24, 40, 0.08);
-  --primary: #6767ff;
+  --primary: #0f766e;
   --primary-foreground: #ffffff;
   --secondary: #32a1ff;
   --secondary-foreground: #ffffff;
-  --accent: #e3c5ff;
-  --accent-foreground: #2f1b64;
+  --accent: #ccfbf1;
+  --accent-foreground: #115e59;
   --destructive: #ff7b7b;
   --destructive-foreground: #fff5f5;
   --radius: 1rem;
@@ -33,13 +33,13 @@
   --muted-foreground: rgba(31, 35, 64, 0.65);
   --sidebar: rgba(255, 255, 255, 0.85);
   --sidebar-foreground: var(--foreground);
-  --sidebar-primary: #5b5ce2;
+  --sidebar-primary: #0f766e;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgba(91, 92, 226, 0.12);
-  --sidebar-accent-foreground: #3f3f9f;
+  --sidebar-accent: rgba(13, 148, 136, 0.12);
+  --sidebar-accent-foreground: #115e59;
   --sidebar-border: rgba(24, 30, 91, 0.12);
   --sidebar-ring: var(--sidebar-primary);
-  --sidebar-active-shadow: 0 14px 28px rgba(91, 92, 226, 0.24);
+  --sidebar-active-shadow: 0 14px 28px rgba(13, 148, 136, 0.24);
 }
 
 .dark {
@@ -54,13 +54,13 @@
   --shadow-card: 0 20px 40px rgba(0, 0, 0, 0.55), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
   --border: rgba(255, 255, 255, 0.08);
   --border-soft: rgba(255, 255, 255, 0.08);
-  --primary: #8f8dff;
-  --primary-foreground: #0b0c1a;
+  --primary: #5eead4;
+  --primary-foreground: #042f2e;
   --secondary: #3cb7ff;
   --secondary-foreground: #0a0e1a;
   --muted: #94a3b8;
-  --accent: #b68aff;
-  --accent-foreground: #0b071d;
+  --accent: #134e4a;
+  --accent-foreground: #ccfbf1;
   --destructive: #ff7a93;
   --destructive-foreground: #fff1f5;
   --card: var(--surface);
@@ -70,13 +70,13 @@
   --muted-foreground: rgba(244, 245, 255, 0.7);
   --sidebar: rgba(15, 19, 38, 0.9);
   --sidebar-foreground: var(--foreground);
-  --sidebar-primary: #8f8dff;
-  --sidebar-primary-foreground: #090b12;
-  --sidebar-accent: rgba(143, 141, 255, 0.16);
+  --sidebar-primary: #2dd4bf;
+  --sidebar-primary-foreground: #042f2e;
+  --sidebar-accent: rgba(45, 212, 191, 0.16);
   --sidebar-accent-foreground: #f4f5ff;
   --sidebar-border: rgba(255, 255, 255, 0.1);
   --sidebar-ring: var(--sidebar-primary);
-  --sidebar-active-shadow: 0 14px 28px rgba(143, 141, 255, 0.22);
+  --sidebar-active-shadow: 0 14px 28px rgba(45, 212, 191, 0.22);
 }
 
 @theme inline {

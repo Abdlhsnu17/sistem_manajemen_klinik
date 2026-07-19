@@ -1,4 +1,4 @@
-import type { FinancialSummary, MorbidityEntry, VisitCounts } from "./api-client";
+import type { FinancialSummary, MorbidityEntry, ReferralStats, VisitCounts } from "./api-client";
 import { apiClient, isForbiddenApiError } from "./api-client";
 import {
     createPatient as createPatientApi,
@@ -31,6 +31,8 @@ import type {
     PaymentRecord,
     PaymentSummary,
     PharmacyRequest,
+    Referral,
+    ReferralFacility,
     SatisfactionSurvey,
     Service,
     StockMovement,
@@ -814,6 +816,86 @@ export async function getInsuranceBridgeMembers(): Promise<InsuranceBridgeMember
 
 export async function verifyBpjsMember(participantNumber: string) {
   return apiClient.verifyBpjs(participantNumber)
+}
+
+// Referral helpers
+export async function getReferrals(): Promise<Referral[]> {
+  const cached = cache.get<Referral[]>("referrals")
+  if (cached) return cached
+  const data = await apiClient.getReferrals()
+  cache.set("referrals", data)
+  return data
+}
+
+export async function getReferralsByPatient(patientId: string): Promise<Referral[]> {
+  const referrals = await getReferrals()
+  return referrals.filter((referral) => referral.patientId === patientId)
+}
+
+export async function saveReferral(referral: Partial<Referral>): Promise<Referral> {
+  const payload = referral.id ? await apiClient.updateReferral(referral.id, referral) : await apiClient.createReferral(referral)
+  cache.clear("referrals")
+  return payload
+}
+
+export async function deleteReferral(id: string): Promise<void> {
+  await apiClient.deleteReferral(id)
+  cache.clear("referrals")
+}
+
+export async function sendReferral(id: string, notes?: string): Promise<Referral> {
+  const updated = await apiClient.sendReferral(id, notes)
+  cache.clear("referrals")
+  return updated
+}
+
+export async function receiveReferral(id: string, notes?: string): Promise<Referral> {
+  const updated = await apiClient.receiveReferral(id, notes)
+  cache.clear("referrals")
+  return updated
+}
+
+export async function followUpReferral(id: string, notes?: string): Promise<Referral> {
+  const updated = await apiClient.followUpReferral(id, notes)
+  cache.clear("referrals")
+  return updated
+}
+
+export async function rejectReferral(id: string, notes?: string): Promise<Referral> {
+  const updated = await apiClient.rejectReferral(id, notes)
+  cache.clear("referrals")
+  return updated
+}
+
+export async function completeReferral(id: string, notes?: string): Promise<Referral> {
+  const updated = await apiClient.completeReferral(id, notes)
+  cache.clear("referrals")
+  return updated
+}
+
+export async function getReferralFacilities(): Promise<ReferralFacility[]> {
+  const cached = cache.get<ReferralFacility[]>("referralFacilities")
+  if (cached) return cached
+  const data = await apiClient.getReferralFacilities()
+  cache.set("referralFacilities", data)
+  return data
+}
+
+export async function saveReferralFacility(facility: Partial<ReferralFacility>): Promise<ReferralFacility> {
+  const payload = facility.id
+    ? await apiClient.updateReferralFacility(facility.id, facility)
+    : await apiClient.createReferralFacility(facility)
+  cache.clear("referralFacilities")
+  return payload
+}
+
+export async function deleteReferralFacility(id: string): Promise<void> {
+  await apiClient.deleteReferralFacility(id)
+  cache.clear("referralFacilities")
+}
+
+export async function getReferralReport(filters?: { from?: string; to?: string; facilityId?: string }): Promise<ReferralStats> {
+  return apiClient.getReportsReferrals(filters)
 }
 
 // Hospital helpers

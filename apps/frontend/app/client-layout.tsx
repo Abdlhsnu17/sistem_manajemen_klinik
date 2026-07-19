@@ -94,8 +94,8 @@ export default function ClientLayout({
     setIsMobileSidebarOpen((prev) => !prev)
   }
 
-  const isLoginPage = pathname === "/login"
-  const showLayout = mounted && !isLoginPage && user
+  const isPublicPage = ["/", "/login", "/daftar", "/lupa-password"].includes(pathname)
+  const showLayout = mounted && !isPublicPage && user
 
   if (!mounted) {
     return null
@@ -115,7 +115,7 @@ export default function ClientLayout({
                 onToggleDesktop={toggleDesktopSidebar}
               />
               {/* Kontainer konten utama dengan padding yang konsisten */}
-              <div className="flex min-w-0 flex-1 flex-col gap-6">
+              <div className="flex min-w-0 flex-1 flex-col gap-6 md:pt-4 md:pr-2">
                 <Header
                   onToggleMobileSidebar={toggleMobileSidebar}
                   isMobileSidebarOpen={isMobileSidebarOpen}

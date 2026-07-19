@@ -36,6 +36,17 @@ function isExpectedAuthRejection(path: string, status: number): boolean {
   return path.startsWith("/auth/") && [400, 401, 404, 409].includes(status)
 }
 
+type ApiEnvelope<T> = {
+  data: T
+  meta?: Record<string, unknown>
+  requestId?: string
+}
+
+function isApiEnvelope<T>(payload: unknown): payload is ApiEnvelope<T> {
+  if (!payload || typeof payload !== "object") return false
+  return Object.prototype.hasOwnProperty.call(payload, "data")
+}
+
 async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
   const method = init.method ?? "GET"
   const requestStartedAt = Date.now()
@@ -109,6 +120,10 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
     throw new Error(message)
   }
 
+  if (isApiEnvelope<T>(payload)) {
+    return payload.data
+  }
+
   return payload as T
 }
 
@@ -170,6 +185,11 @@ export function logout(): void {
     method: "POST",
     credentials: "include",
   }).catch(() => undefined)
+
+  // Full redirect (bukan router.push) agar semua state client-side ikut dibersihkan.
+  if (typeof window !== "undefined") {
+    window.location.href = "/login"
+  }
 }
 
 export function getCurrentUser(): SafeUser | null {

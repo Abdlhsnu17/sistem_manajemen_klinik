@@ -9,9 +9,6 @@ import { generateId, now, sanitizeUser } from "../utils"
 import { sendSuccess } from "../utils/apiResponse"
 import { createHttpError } from "../utils/httpError"
 
-const BROKEN_ADMIN_SEED_HASH = "$2a$10$8.O3..p5.jP9P/Vn2AfA5.gY.xIS2iWJSLASGk5O02Yk5dI/fXGgG"
-const DEFAULT_ADMIN_PASSWORD = "admin123"
-
 function isBcryptHash(value: string) {
   return /^\$2[aby]\$\d{2}\$/.test(value)
 }
@@ -28,12 +25,7 @@ export class AuthController {
         throw createHttpError(401, "Username atau password salah.")
       }
 
-      const hasBrokenAdminSeedPassword =
-        found.username === "admin" && found.password === BROKEN_ADMIN_SEED_HASH && password === DEFAULT_ADMIN_PASSWORD
-
-      const passwordMatch = hasBrokenAdminSeedPassword
-        ? true
-        : isBcryptHash(found.password)
+      const passwordMatch = isBcryptHash(found.password)
         ? await bcrypt.compare(password, found.password)
         : password === found.password
       if (!passwordMatch) {
@@ -41,7 +33,7 @@ export class AuthController {
         throw createHttpError(401, "Username atau password salah.")
       }
 
-      if (!isBcryptHash(found.password) || hasBrokenAdminSeedPassword) {
+      if (!isBcryptHash(found.password)) {
         const hashedPassword = await bcrypt.hash(password, 10)
         await AuthService.updateUserPassword(found.id, hashedPassword)
       }

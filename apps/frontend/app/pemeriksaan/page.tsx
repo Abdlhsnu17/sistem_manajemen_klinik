@@ -39,6 +39,7 @@ import type {
     Patient,
     PaymentRecord,
     Prescription,
+    ReferralFacility,
     Service,
     VitalSigns,
 } from "@/lib/auth-types";
@@ -125,6 +126,7 @@ export default function RekamMedisPage() {
   const { data: payments = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments");
   const { data: equipments = [], loading: equipmentsLoading, error: equipmentsError, refetch: refetchEquipments } = useClinicData<MedicalEquipment>("medical-equipments");
   const { data: labResults = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results");
+  const { data: referralFacilities = [] } = useClinicData<ReferralFacility>("referral-facilities");
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
   const [viewingRecord, setViewingRecord] = useState<MedicalRecord | null>(null)
@@ -872,12 +874,30 @@ export default function RekamMedisPage() {
                       {clinicalDecision === "referral" && (
                         <div className="space-y-2">
                           <Label htmlFor="referral-destination">Tujuan Rujukan</Label>
-                          <Input
-                            id="referral-destination"
-                            value={referralDestination}
-                            onChange={(event) => setReferralDestination(event.target.value)}
-                            placeholder="Contoh: RS rujukan / poli spesialis"
-                          />
+                          {referralFacilities.length > 0 ? (
+                            <Select value={referralDestination} onValueChange={setReferralDestination}>
+                              <SelectTrigger id="referral-destination">
+                                <SelectValue placeholder="Pilih fasilitas rujukan" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {referralFacilities.map((facility: ReferralFacility) => (
+                                  <SelectItem key={facility.id} value={facility.name}>
+                                    {facility.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <Input
+                              id="referral-destination"
+                              value={referralDestination}
+                              onChange={(event) => setReferralDestination(event.target.value)}
+                              placeholder="Contoh: RS rujukan / poli spesialis"
+                            />
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            Draf rujukan akan otomatis dibuat di halaman Rujukan setelah pemeriksaan diselesaikan.
+                          </p>
                         </div>
                       )}
 

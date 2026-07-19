@@ -167,6 +167,44 @@ export interface MedicalRecord {
   updatedAt?: string
 }
 
+export type ReferralDirection = "outgoing" | "incoming"
+export type ReferralStatus = "draft" | "sent" | "received" | "followed-up" | "rejected" | "completed"
+
+export interface ReferralFacility {
+  id: string
+  name: string
+  type: "rumah-sakit" | "klinik" | "puskesmas" | "lainnya"
+  address?: string
+  phone?: string
+  notes?: string
+  createdAt: string
+  updatedAt?: string
+}
+
+export interface Referral {
+  id: string
+  direction: ReferralDirection
+  patientId: string
+  patientName: string
+  medicalRecordId?: string
+  doctorId?: string
+  doctorName?: string
+  facilityId?: string
+  facilityName: string
+  diagnosis?: string
+  reason: string
+  status: ReferralStatus
+  supportingDocumentUrl?: string
+  notes?: string
+  sentAt?: string
+  receivedAt?: string
+  followedUpAt?: string
+  rejectedAt?: string
+  completedAt?: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface ClinicalDocument {
   id: string
   patientId: string

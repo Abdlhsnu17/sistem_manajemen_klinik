@@ -47,6 +47,8 @@ import type {
     PaymentRecord,
     PaymentSummary,
     PharmacyRequest,
+    Referral,
+    ReferralFacility,
     SatisfactionSurvey,
     Service,
     User,
@@ -71,6 +73,8 @@ import {
     getPayments,
     getPaymentSummaries,
     getPharmacyRequests,
+    getReferralFacilities,
+    getReferrals,
     getSatisfactionSurveys,
     getServices,
     getTodayAppointments,
@@ -103,6 +107,8 @@ type CollectionType =
   | "patient-notifications"
   | "satisfaction-surveys"
   | "audit-logs"
+  | "referrals"
+  | "referral-facilities"
 
 type DataType =
   | Patient
@@ -128,6 +134,8 @@ type DataType =
   | PatientNotification
   | SatisfactionSurvey
   | AuditLog
+  | Referral
+  | ReferralFacility
 
 interface UseClinicDataResult<T> {
   data: T[]
@@ -188,6 +196,8 @@ export function useClinicData<T extends DataType>(
       "patient-notifications": getPatientNotifications as () => Promise<T[]>,
       "satisfaction-surveys": getSatisfactionSurveys as () => Promise<T[]>,
       "audit-logs": getAuditLogs as () => Promise<T[]>,
+      referrals: getReferrals as () => Promise<T[]>,
+      "referral-facilities": getReferralFacilities as () => Promise<T[]>,
     }
 
     const fetcher = fetchers[collection as Exclude<CollectionType, `documents?category=${DocumentCategory}`>]

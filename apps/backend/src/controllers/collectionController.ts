@@ -119,6 +119,13 @@ export class CollectionController {
           delete payload.password
         }
 
+        // Hanya admin yang boleh mengubah role pengguna. Tanpa ini, pengguna
+        // dapat menaikkan role dirinya sendiri lewat endpoint self-update
+        // (requireOwnershipOrRole meloloskan update pada record miliknya sendiri).
+        if (req.user?.role !== "admin") {
+          delete payload.role
+        }
+
         const updated = await AuthService.updateUser(req.params.id, payload)
         if (!updated) throw createHttpError(404, "Item tidak ditemukan")
         return sendSuccess(res, sanitizeUser(updated))
