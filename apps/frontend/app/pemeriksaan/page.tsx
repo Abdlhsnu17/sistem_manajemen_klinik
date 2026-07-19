@@ -78,6 +78,16 @@ const clinicalDecisionLabels: Record<ClinicalDecision, string> = {
   "outpatient-discharge": "Pulang Tanpa Resep",
 }
 
+const clinicalDecisionDescriptions: Record<ClinicalDecision, string> = {
+  "prescription": "Pasien pulang hari ini; resep di bawah akan diteruskan ke farmasi untuk diambil.",
+  "lab-required": "Order laboratorium akan dibuat otomatis agar analis lab dapat memproses pemeriksaan penunjang.",
+  "radiology-required": "Order radiologi akan dibuat agar unit radiologi dapat memproses pemeriksaan penunjang.",
+  "referral": "Pasien dirujuk ke fasilitas atau poli lain yang dituliskan di bawah.",
+  "observation": "Pasien tetap di klinik untuk dipantau sesuai catatan observasi di bawah, belum dinyatakan rawat inap.",
+  "inpatient-required": "Pasien akan otomatis masuk ke daftar tunggu Rawat Inap setelah hasil pemeriksaan disimpan.",
+  "outpatient-discharge": "Pasien pulang hari ini tanpa resep obat.",
+}
+
 export default function RekamMedisPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -728,13 +738,17 @@ export default function RekamMedisPage() {
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="prescription">Pulang + Resep</SelectItem>
-                            <SelectItem value="lab-required">Perlu Laboratorium</SelectItem>
-                            <SelectItem value="referral">Rujukan</SelectItem>
-                            <SelectItem value="observation">Observasi</SelectItem>
-                            <SelectItem value="inpatient-required">Perlu Rawat Inap</SelectItem>
                             <SelectItem value="outpatient-discharge">Pulang Tanpa Resep</SelectItem>
+                            <SelectItem value="lab-required">Perlu Laboratorium</SelectItem>
+                            <SelectItem value="radiology-required">Perlu Radiologi</SelectItem>
+                            <SelectItem value="observation">Observasi</SelectItem>
+                            <SelectItem value="referral">Rujukan</SelectItem>
+                            <SelectItem value="inpatient-required">Perlu Rawat Inap</SelectItem>
                           </SelectContent>
                         </Select>
+                        <p className="text-xs text-muted-foreground">
+                          {clinicalDecisionDescriptions[clinicalDecision]}
+                        </p>
                       </div>
 
                       {clinicalDecision === "referral" && (
@@ -761,16 +775,6 @@ export default function RekamMedisPage() {
                         </div>
                       )}
 
-                      {clinicalDecision === "inpatient-required" && (
-                        <p className="text-xs text-muted-foreground">
-                          Pasien akan otomatis masuk ke daftar tunggu Rawat Inap setelah hasil pemeriksaan disimpan.
-                        </p>
-                      )}
-                      {clinicalDecision === "lab-required" && (
-                        <p className="text-xs text-muted-foreground">
-                          Order laboratorium akan dibuat otomatis agar analis lab dapat memproses pemeriksaan penunjang.
-                        </p>
-                      )}
                     </div>
 
                     {selectedPatientLabResults.length > 0 && (

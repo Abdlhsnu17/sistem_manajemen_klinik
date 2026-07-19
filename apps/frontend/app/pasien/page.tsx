@@ -186,8 +186,17 @@ export default function PasienPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleView(patient)}
+                            title="Lihat detail"
                           >
                             <Eye className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleRegisterToQueue(patient.id)}
+                            title="Daftarkan ke antrian"
+                          >
+                            <CalendarClock className="w-4 h-4" />
                           </Button>
                         </div>
                       </TableCell>
