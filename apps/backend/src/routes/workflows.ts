@@ -26,7 +26,7 @@ workflowRouter.post(
   requireVisitWorkflowAccess,
   validate([
     body("patientId").isString().trim().notEmpty(),
-    body("doctorId").isString().trim().notEmpty(),
+    body("doctorId").optional({ values: "falsy" }).isString().trim(),
     body("date").isString().trim().notEmpty(),
     body("time").isString().trim().notEmpty(),
     body("serviceId").optional({ values: "falsy" }).isString().trim(),

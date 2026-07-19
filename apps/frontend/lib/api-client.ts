@@ -272,7 +272,7 @@ class ApiClient {
 
   async registerVisitWorkflow(payload: {
     patientId: string
-    doctorId: string
+    doctorId?: string
     date: string
     time: string
     serviceId?: string

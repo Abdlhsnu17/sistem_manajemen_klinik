@@ -56,7 +56,6 @@ import {
     ClipboardPlus,
     Clock,
     Edit,
-    Play,
     Plus,
     Search,
     Stethoscope,
@@ -66,7 +65,7 @@ import {
     XCircle
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PatientCombobox } from "../laboratorium/patient-combobox";
 
 const statusColors: Record<string, string> = {
@@ -79,14 +78,14 @@ const statusColors: Record<string, string> = {
 
 type AppointmentForm = {
   patientId: string
-  doctorId: string
-  serviceIds: string[]
   date: string
   time: string
   notes: string
 }
 
 type TriageForm = VitalSigns & {
+  doctorId: string
+  serviceIds: string[]
   complaints: string
   notes: string
 }
@@ -118,14 +117,14 @@ const normalizeDateKey = (value: string) => value.slice(0, 10)
 
 const createEmptyForm = (): AppointmentForm => ({
   patientId: "",
-  doctorId: "",
-  serviceIds: [],
   date: getLocalDateKey(),
   time: "08:00",
   notes: "",
 })
 
 const createEmptyTriageForm = (): TriageForm => ({
+  doctorId: "",
+  serviceIds: [],
   bloodPressure: "",
   heartRate: "",
   temperature: "",
@@ -167,13 +166,15 @@ export default function AntrianPage() {
   const [patientEntryMode, setPatientEntryMode] = useState<PatientEntryMode>("existing")
   const [formData, setFormData] = useState<AppointmentForm>(createEmptyForm())
   const [newPatientForm, setNewPatientForm] = useState<QuickPatientForm>(createEmptyQuickPatientForm())
-  const [isCreatingPatient, setIsCreatingPatient] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null)
   const [triageAppointment, setTriageAppointment] = useState<Appointment | null>(null)
   const [triageForm, setTriageForm] = useState<TriageForm>(createEmptyTriageForm())
+  const [currentUser, setCurrentUser] = useState<ReturnType<typeof getCurrentUser>>(null)
 
   useEffect(() => {
     const user = getCurrentUser()
+    setCurrentUser(user)
     if (!user) {
       router.push("/login")
     }
@@ -204,24 +205,6 @@ export default function AntrianPage() {
     }, 30000) // Polling every 30s to be less aggressive
     return () => clearInterval(interval)
   }, [loadData])
-
-  const selectedServiceNames = useMemo(() => {
-    if (formData.serviceIds.length === 0) {
-      return []
-    }
-    return services
-      .filter((service) => formData.serviceIds.includes(service.id))
-      .map((service) => service.name)
-  }, [formData.serviceIds, services])
-
-  const toggleServiceSelection = (serviceId: string, shouldSelect: boolean) => {
-    setFormData((prev) => {
-      const nextIds = shouldSelect
-        ? Array.from(new Set([...prev.serviceIds, serviceId]))
-        : prev.serviceIds.filter((id) => id !== serviceId)
-      return { ...prev, serviceIds: nextIds }
-    })
-  }
 
   const todayAppointments = appointments
     .filter((a) => normalizeDateKey(a.date) === selectedDate)
@@ -261,66 +244,49 @@ export default function AntrianPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setIsCreatingPatient(true)
-
-    let patient = patients.find((p) => p.id === formData.patientId)
-    const doctor = doctors.find((d) => d.id === formData.doctorId)
-    const selectedServices = services.filter((service) =>
-      formData.serviceIds.includes(service.id),
-    )
-
-    if (!editingAppointment && patientEntryMode === "new") {
-      const normalizedNik = normalizeDigits(newPatientForm.nik)
-      const normalizedName = normalizeText(newPatientForm.name)
-      const normalizedPhone = normalizeDigits(newPatientForm.phone)
-
-      const duplicateByNik = patients.find(
-        (item) => normalizeDigits(item.nik) !== "" && normalizeDigits(item.nik) === normalizedNik,
-      )
-
-      const duplicateByIdentity = patients.find(
-        (item) =>
-          normalizeText(item.name) === normalizedName &&
-          item.birthDate === newPatientForm.birthDate &&
-          normalizeDigits(item.phone) === normalizedPhone,
-      )
-
-      const existingPatient = duplicateByNik ?? duplicateByIdentity
-
-      if (existingPatient) {
-        patient = existingPatient
-        setFormData((prev) => ({ ...prev, patientId: existingPatient.id }))
-      } else {
-        const noRM = await generateNoRM()
-        const createdPatient = await createPatient({
-          noRM,
-          name: newPatientForm.name.trim(),
-          nik: newPatientForm.nik.trim(),
-          birthDate: newPatientForm.birthDate,
-          gender: newPatientForm.gender,
-          address: newPatientForm.address.trim(),
-          phone: newPatientForm.phone.trim(),
-          email: newPatientForm.email?.trim() || undefined,
-          bloodType: newPatientForm.bloodType || undefined,
-          allergies: newPatientForm.allergies?.trim() || undefined,
-          emergencyContact: newPatientForm.emergencyContact?.trim() || undefined,
-          emergencyPhone: newPatientForm.emergencyPhone?.trim() || undefined,
-        })
-
-        await refetchPatients()
-        patient = createdPatient
-        setFormData((prev) => ({ ...prev, patientId: createdPatient.id }))
-      }
-    }
-
-    if (!patient || !doctor || selectedServices.length === 0) {
-      setIsCreatingPatient(false)
-      return
-    }
-
-    const primaryService = selectedServices[0]
-
+    setIsSubmitting(true)
     try {
+      let patient = patients.find((item) => item.id === formData.patientId)
+
+      if (!editingAppointment && patientEntryMode === "new") {
+        const normalizedNik = normalizeDigits(newPatientForm.nik)
+        const normalizedName = normalizeText(newPatientForm.name)
+        const normalizedPhone = normalizeDigits(newPatientForm.phone)
+
+        const duplicateByNik = patients.find(
+          (item) => normalizeDigits(item.nik) !== "" && normalizeDigits(item.nik) === normalizedNik,
+        )
+        const duplicateByIdentity = patients.find(
+          (item) =>
+            normalizeText(item.name) === normalizedName &&
+            item.birthDate === newPatientForm.birthDate &&
+            normalizeDigits(item.phone) === normalizedPhone,
+        )
+        const existingPatient = duplicateByNik ?? duplicateByIdentity
+        patient = existingPatient
+
+        if (!patient) {
+          const noRM = await generateNoRM()
+          patient = await createPatient({
+            noRM,
+            name: newPatientForm.name.trim(),
+            nik: newPatientForm.nik.trim(),
+            birthDate: newPatientForm.birthDate,
+            gender: newPatientForm.gender,
+            address: newPatientForm.address.trim(),
+            phone: newPatientForm.phone.trim(),
+            email: newPatientForm.email?.trim() || undefined,
+            bloodType: newPatientForm.bloodType || undefined,
+            allergies: newPatientForm.allergies?.trim() || undefined,
+            emergencyContact: newPatientForm.emergencyContact?.trim() || undefined,
+            emergencyPhone: newPatientForm.emergencyPhone?.trim() || undefined,
+          })
+        }
+        if (!existingPatient) await refetchPatients()
+      }
+
+      if (!patient) return
+
       if (editingAppointment) {
         const queueNumber =
           formData.date === normalizeDateKey(editingAppointment.date)
@@ -330,12 +296,6 @@ export default function AntrianPage() {
         await updateAppointment(editingAppointment.id, {
           patientId: patient.id,
           patientName: patient.name,
-          doctorId: doctor.id,
-          doctorName: doctor.name,
-          serviceId: primaryService.id,
-          serviceName: primaryService.name,
-          serviceIds: selectedServices.map((service) => service.id),
-          serviceNames: selectedServices.map((service) => service.name),
           date: formData.date,
           time: formData.time,
           notes: formData.notes || undefined,
@@ -345,9 +305,6 @@ export default function AntrianPage() {
       } else {
         await registerVisitWorkflow({
           patientId: patient.id,
-          doctorId: doctor.id,
-          serviceId: primaryService.id,
-          serviceIds: selectedServices.map((service) => service.id),
           date: formData.date,
           time: formData.time,
           notes: formData.notes || undefined,
@@ -357,18 +314,22 @@ export default function AntrianPage() {
       await loadData()
       resetForm()
       toast({
-        title: "Pendaftaran Berhasil",
-        description: `${patient.name} berhasil didaftarkan ke antrian.`,
+        title: editingAppointment ? "Pendaftaran Diperbarui" : "Pasien Masuk Antrean Awal",
+        description: editingAppointment
+          ? `Data antrean ${patient.name} berhasil diperbarui.`
+          : `${patient.name} siap dilanjutkan ke pemeriksaan awal perawat atau bidan.`,
       })
     } catch (error) {
       console.error("Gagal menyimpan pendaftaran:", error)
       toast({
-        title: "Gagal Menyimpan Pendaftaran",
-        description: "Data belum tersimpan. Periksa kembali isian lalu coba lagi.",
+        title: "Gagal Menyelesaikan Pendaftaran",
+        description: error instanceof Error
+          ? error.message
+          : "Data belum tersimpan. Periksa kembali isian lalu coba lagi.",
         variant: "destructive",
       })
     } finally {
-      setIsCreatingPatient(false)
+      setIsSubmitting(false)
     }
   }
 
@@ -378,6 +339,13 @@ export default function AntrianPage() {
     setNewPatientForm(createEmptyQuickPatientForm())
     setEditingAppointment(null)
     setIsDialogOpen(false)
+  }
+
+  const changePatientEntryMode = (mode: PatientEntryMode) => {
+    if (mode === patientEntryMode) return
+    setPatientEntryMode(mode)
+    setFormData(createEmptyForm())
+    setNewPatientForm(createEmptyQuickPatientForm())
   }
 
   const handleDialogOpenChange = (open: boolean) => {
@@ -406,8 +374,6 @@ export default function AntrianPage() {
     setNewPatientForm(createEmptyQuickPatientForm())
     setFormData({
       patientId: appointment.patientId,
-      doctorId: appointment.doctorId,
-      serviceIds: appointment.serviceIds ?? [appointment.serviceId],
       date: normalizeDateKey(appointment.date),
       time: appointment.time,
       notes: appointment.notes ?? "",
@@ -451,6 +417,12 @@ export default function AntrianPage() {
   const openTriageDialog = (appointment: Appointment) => {
     setTriageAppointment(appointment)
     setTriageForm({
+      doctorId: appointment.doctorId ?? "",
+      serviceIds: appointment.serviceIds?.length
+        ? appointment.serviceIds
+        : appointment.serviceId
+          ? [appointment.serviceId]
+          : [],
       bloodPressure: appointment.triage?.vitalSigns.bloodPressure ?? "",
       heartRate: appointment.triage?.vitalSigns.heartRate ?? "",
       temperature: appointment.triage?.vitalSigns.temperature ?? "",
@@ -467,14 +439,44 @@ export default function AntrianPage() {
     setTriageForm(createEmptyTriageForm())
   }
 
+  const toggleTriageService = (serviceId: string, shouldSelect: boolean) => {
+    setTriageForm((prev) => ({
+      ...prev,
+      serviceIds: shouldSelect
+        ? Array.from(new Set([...prev.serviceIds, serviceId]))
+        : prev.serviceIds.filter((id) => id !== serviceId),
+    }))
+  }
+
   const handleTriageSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!triageAppointment) return
 
+    const doctor = doctors.find((item) => item.id === triageForm.doctorId)
+    const selectedServices = services.filter((service) =>
+      triageForm.serviceIds.includes(service.id),
+    )
+    if (!doctor || selectedServices.length === 0) {
+      toast({
+        title: "Dokter dan Layanan Belum Dipilih",
+        description: "Tentukan dokter tujuan dan minimal satu layanan sebelum menyimpan pemeriksaan awal.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    const primaryService = selectedServices[0]
+
     try {
       const currentUser = getCurrentUser()
       await updateAppointment(triageAppointment.id, {
-        // Asesmen perawat menandai pasien sudah dipanggil dan siap diteruskan ke dokter.
+        doctorId: doctor.id,
+        doctorName: doctor.name,
+        serviceId: primaryService.id,
+        serviceName: primaryService.name,
+        serviceIds: selectedServices.map((service) => service.id),
+        serviceNames: selectedServices.map((service) => service.name),
+        // Pemeriksaan awal menandai pasien siap diteruskan ke dokter.
         status: triageAppointment.status === "Menunggu" ? "Dipanggil" : triageAppointment.status,
         triage: {
           vitalSigns: {
@@ -494,8 +496,8 @@ export default function AntrianPage() {
       await loadData()
       closeTriageDialog()
       toast({
-        title: "Asesmen Awal Tersimpan",
-        description: `${triageAppointment.patientName} siap diteruskan ke pemeriksaan dokter.`,
+        title: "Pemeriksaan Awal Tersimpan",
+        description: `${triageAppointment.patientName} siap diteruskan ke ${doctor.name}.`,
       })
     } catch (error) {
       console.error("Gagal menyimpan asesmen awal:", error)
@@ -511,15 +513,6 @@ export default function AntrianPage() {
     if (!confirm("Yakin ingin menghapus antrian ini?")) return
     await deleteAppointment(id)
     await loadData()
-  }
-
-  const getNextStatus = (current: Appointment["status"]): Appointment["status"] | null => {
-    switch (current) {
-      case "Menunggu":
-        return "Dipanggil"
-      default:
-        return null
-    }
   }
 
   const isLoading = appointmentsLoading || patientsLoading || doctorsLoading || servicesLoading
@@ -544,10 +537,10 @@ export default function AntrianPage() {
     !newPatientForm.phone.trim()
 
   const isSubmitDisabled =
-    (patientEntryMode === "existing" ? !formData.patientId : isNewPatientIncomplete) ||
-    !formData.doctorId ||
-    formData.serviceIds.length === 0 ||
-    isCreatingPatient
+    (patientEntryMode === "new" ? isNewPatientIncomplete : !formData.patientId) ||
+    isSubmitting
+  const canPerformInitialExam =
+    currentUser?.role === "admin" || currentUser?.role === "perawat" || currentUser?.role === "bidan"
 
   return (
     <div className="space-y-6">
@@ -573,8 +566,8 @@ export default function AntrianPage() {
               </DialogTitle>
               <DialogDescription>
                 {editingAppointment
-                  ? "Perbarui detail pasien dan layanan yang dijadwalkan."
-                  : "Pilih pasien, dokter, dan layanan untuk membuat pendaftaran kunjungan"}
+                  ? "Perbarui tanggal, jam, atau catatan antrean pasien."
+                  : "Daftarkan pasien ke antrean pemeriksaan awal perawat atau bidan."}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -587,7 +580,7 @@ export default function AntrianPage() {
                         type="button"
                         size="sm"
                         variant={patientEntryMode === "existing" ? "default" : "outline"}
-                        onClick={() => setPatientEntryMode("existing")}
+                        onClick={() => changePatientEntryMode("existing")}
                       >
                         Pasien Lama
                       </Button>
@@ -595,7 +588,7 @@ export default function AntrianPage() {
                         type="button"
                         size="sm"
                         variant={patientEntryMode === "new" ? "default" : "outline"}
-                        onClick={() => setPatientEntryMode("new")}
+                        onClick={() => changePatientEntryMode("new")}
                       >
                         Pasien Baru
                       </Button>
@@ -758,93 +751,6 @@ export default function AntrianPage() {
                 )}
               </div>
 
-              <div className="space-y-2">
-                <Label>Dokter *</Label>
-                <Select
-                  value={formData.doctorId}
-                  onValueChange={(value) =>
-                    setFormData({ ...formData, doctorId: value })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih dokter" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {doctors
-                      .filter((d) => d.status === "Aktif")
-                      .map((doctor) => (
-                        <SelectItem key={doctor.id} value={doctor.id}>
-                          {doctor.name} - {doctor.specialization}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label>Layanan *</Label>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      className="flex w-full items-center justify-between gap-3 rounded-[1rem] border border-border/60 bg-surface/80 px-4 py-3 text-left text-sm font-semibold text-foreground shadow-[inset_3px_3px_10px_rgba(15,23,42,0.06)] transition hover:border-primary/80"
-                    >
-                      <div className="flex flex-col">
-                        <span className="text-sm font-semibold text-foreground">
-                          {selectedServiceNames.length > 0
-                            ? selectedServiceNames.join(", ")
-                            : "Pilih satu atau lebih layanan"}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {selectedServiceNames.length > 0
-                            ? `${selectedServiceNames.length} layanan dipilih`
-                            : "Pilihan akan tercatat di kunjungan"}
-                        </span>
-                      </div>
-                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="start"
-                    sideOffset={8}
-                    className="w-full max-w-md space-y-3 rounded-3xl border border-border/40 bg-background p-4 shadow-[0_25px_55px_rgba(15,23,42,0.2)]"
-                  >
-                    <div className="flex flex-col gap-3 max-h-72 overflow-y-auto pr-1">
-                      {services.filter((service) => service.status === "Aktif").length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
-                          Tidak ada layanan aktif saat ini.
-                        </p>
-                      ) : (
-                        services
-                          .filter((service) => service.status === "Aktif")
-                          .map((service) => (
-                            <label
-                              key={service.id}
-                              className="flex cursor-pointer items-center gap-3 rounded-2xl border border-border/30 bg-background/60 px-3 py-2 transition hover:border-primary/70"
-                            >
-                              <Checkbox
-                                checked={formData.serviceIds.includes(service.id)}
-                                onCheckedChange={(checked) =>
-                                  toggleServiceSelection(service.id, checked === true)
-                                }
-                              />
-                              <div className="flex-1">
-                                <p className="text-sm font-semibold text-foreground">
-                                  {service.name}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  {service.category} • Rp{" "}
-                                  {service.price.toLocaleString("id-ID")}
-                                </p>
-                              </div>
-                            </label>
-                          ))
-                      )}
-                    </div>
-                  </PopoverContent>
-                </Popover>
-              </div>
-
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Tanggal *</Label>
@@ -872,13 +778,13 @@ export default function AntrianPage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Catatan</Label>
+                <Label>Catatan Pendaftaran</Label>
                 <Textarea
                   value={formData.notes}
                   onChange={(e) =>
                     setFormData({ ...formData, notes: e.target.value })
                   }
-                  placeholder="Catatan tambahan (opsional)"
+                  placeholder="Keluhan singkat atau catatan administrasi (opsional)"
                 />
               </div>
 
@@ -890,7 +796,11 @@ export default function AntrianPage() {
                   type="submit"
                   disabled={isSubmitDisabled}
                 >
-                  {isCreatingPatient ? "Menyimpan..." : "Daftarkan"}
+                  {isSubmitting
+                    ? "Menyimpan..."
+                    : editingAppointment
+                      ? "Simpan Perubahan"
+                      : "Daftarkan ke Antrean Awal"}
                 </Button>
               </DialogFooter>
             </form>
@@ -1001,7 +911,7 @@ export default function AntrianPage() {
               <QueueTable
                 appointments={filteredAppointments}
                 onUpdateStatus={updateStatus}
-                getNextStatus={getNextStatus}
+                canPerformInitialExam={canPerformInitialExam}
                 onOpenTriage={openTriageDialog}
                 onEdit={openEditDialog}
                 onStartExamination={handleStartExamination}
@@ -1013,7 +923,7 @@ export default function AntrianPage() {
               <QueueTable
                 appointments={waitingAppointments}
                 onUpdateStatus={updateStatus}
-                getNextStatus={getNextStatus}
+                canPerformInitialExam={canPerformInitialExam}
                 onOpenTriage={openTriageDialog}
                 onEdit={openEditDialog}
                 onStartExamination={handleStartExamination}
@@ -1025,7 +935,7 @@ export default function AntrianPage() {
               <QueueTable
                 appointments={progressAppointments}
                 onUpdateStatus={updateStatus}
-                getNextStatus={getNextStatus}
+                canPerformInitialExam={canPerformInitialExam}
                 onOpenTriage={openTriageDialog}
                 onEdit={openEditDialog}
                 onStartExamination={handleStartExamination}
@@ -1037,7 +947,7 @@ export default function AntrianPage() {
               <QueueTable
                 appointments={completedAppointments}
                 onUpdateStatus={updateStatus}
-                getNextStatus={getNextStatus}
+                canPerformInitialExam={canPerformInitialExam}
                 onOpenTriage={openTriageDialog}
                 onEdit={openEditDialog}
                 onStartExamination={handleStartExamination}
@@ -1054,18 +964,87 @@ export default function AntrianPage() {
       }}>
         <DialogContent className="w-full max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Triase Perawat</DialogTitle>
+            <DialogTitle>Pemeriksaan Awal Perawat/Bidan</DialogTitle>
             <DialogDescription>
-              Catat keluhan awal dan tanda vital agar dokter dapat melanjutkan pemeriksaan dari data yang sama.
+              Catat kondisi awal, lalu tentukan dokter dan layanan tujuan pasien.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleTriageSubmit} className="space-y-5">
             {triageAppointment && (
               <div className="rounded-lg border border-border/60 p-3 text-sm">
                 <p className="font-medium">{triageAppointment.patientName}</p>
-                <p className="text-muted-foreground">Dokter: {triageAppointment.doctorName} | No. antrian {triageAppointment.queueNumber}</p>
+                <p className="text-muted-foreground">No. antrean {triageAppointment.queueNumber}</p>
               </div>
             )}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Dokter Tujuan *</Label>
+                <Select
+                  value={triageForm.doctorId}
+                  onValueChange={(value) => setTriageForm({ ...triageForm, doctorId: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pilih dokter" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {doctors
+                      .filter((doctor) => doctor.status === "Aktif")
+                      .map((doctor) => (
+                        <SelectItem key={doctor.id} value={doctor.id}>
+                          {doctor.name} - {doctor.specialization}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Layanan *</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between gap-3 rounded-[1rem] border border-border/60 bg-surface/80 px-4 py-3 text-left text-sm font-semibold text-foreground"
+                    >
+                      <span className="truncate">
+                        {triageForm.serviceIds.length > 0
+                          ? services
+                              .filter((service) => triageForm.serviceIds.includes(service.id))
+                              .map((service) => service.name)
+                              .join(", ")
+                          : "Pilih layanan"}
+                      </span>
+                      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-full max-w-md p-4">
+                    <div className="flex max-h-72 flex-col gap-3 overflow-y-auto">
+                      {services.filter((service) => service.status === "Aktif").length === 0 ? (
+                        <p className="text-xs text-muted-foreground">Tidak ada layanan aktif saat ini.</p>
+                      ) : (
+                        services
+                          .filter((service) => service.status === "Aktif")
+                          .map((service) => (
+                            <label
+                              key={service.id}
+                              className="flex cursor-pointer items-center gap-3 rounded-xl border border-border/40 p-3"
+                            >
+                              <Checkbox
+                                checked={triageForm.serviceIds.includes(service.id)}
+                                onCheckedChange={(checked) =>
+                                  toggleTriageService(service.id, checked === true)
+                                }
+                              />
+                              <span className="text-sm">
+                                {service.name} · Rp {service.price.toLocaleString("id-ID")}
+                              </span>
+                            </label>
+                          ))
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
+            </div>
             <div className="space-y-2">
               <Label>Keluhan Awal</Label>
               <Textarea
@@ -1101,7 +1080,7 @@ export default function AntrianPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Catatan Perawat</Label>
+              <Label>Catatan Perawat/Bidan</Label>
               <Textarea
                 value={triageForm.notes}
                 onChange={(event) => setTriageForm({ ...triageForm, notes: event.target.value })}
@@ -1110,7 +1089,12 @@ export default function AntrianPage() {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={closeTriageDialog}>Batal</Button>
-              <Button type="submit">Simpan Triase</Button>
+              <Button
+                type="submit"
+                disabled={!triageForm.doctorId || triageForm.serviceIds.length === 0}
+              >
+                Simpan Pemeriksaan Awal
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1123,7 +1107,7 @@ export default function AntrianPage() {
 function QueueTable({
   appointments,
   onUpdateStatus,
-  getNextStatus,
+  canPerformInitialExam,
   onOpenTriage,
   onEdit,
   onStartExamination,
@@ -1132,7 +1116,7 @@ function QueueTable({
 }: {
   appointments: Appointment[]
   onUpdateStatus: (id: string, status: Appointment["status"]) => void
-  getNextStatus: (current: Appointment["status"]) => Appointment["status"] | null
+  canPerformInitialExam: boolean
   onOpenTriage: (appointment: Appointment) => void
   onEdit: (appointment: Appointment) => void
   onStartExamination: (appointmentId: string) => void
@@ -1173,15 +1157,17 @@ function QueueTable({
                   <div>
                     <p className="font-medium">{appt.patientName}</p>
                     <p className="text-xs text-muted-foreground md:hidden">
-                      {appt.doctorName}
+                      {appt.doctorId ? appt.doctorName : "Menunggu pemeriksaan awal"}
                     </p>
                   </div>
                 </TableCell>
-                <TableCell className="hidden md:table-cell">{appt.doctorName}</TableCell>
+                <TableCell className="hidden md:table-cell">
+                  {appt.doctorId ? appt.doctorName : "Belum ditentukan"}
+                </TableCell>
                 <TableCell className="hidden lg:table-cell">
                   {appt.serviceNames?.length
                     ? appt.serviceNames.join(", ")
-                    : appt.serviceName}
+                    : appt.serviceName || "Belum ditentukan"}
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
                   <div className="flex items-center gap-1">
@@ -1190,14 +1176,20 @@ function QueueTable({
                   </div>
                 </TableCell>
                 <TableCell>
-                  <Button
-                    size="sm"
-                    variant={appt.triage ? "secondary" : "outline"}
-                    onClick={() => onOpenTriage(appt)}
-                  >
-                    <ClipboardPlus className="w-3 h-3 mr-1" />
-                    {appt.triage ? "Tercatat" : "Isi"}
-                  </Button>
+                  {canPerformInitialExam ? (
+                    <Button
+                      size="sm"
+                      variant={appt.triage ? "secondary" : "outline"}
+                      onClick={() => onOpenTriage(appt)}
+                    >
+                      <ClipboardPlus className="w-3 h-3 mr-1" />
+                      {appt.triage ? "Tercatat" : "Pemeriksaan Awal"}
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      {appt.triage ? "Tercatat" : "Menunggu"}
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell>
                   <Badge className={statusColors[appt.status]}>{appt.status}</Badge>
@@ -1227,23 +1219,6 @@ function QueueTable({
                       </Button>
                     )}
 
-                    {appt.status !== "Dipanggil" && getNextStatus(appt.status) && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          const next = getNextStatus(appt.status)
-                          if (next) onUpdateStatus(appt.id, next)
-                        }}
-                      >
-                        {appt.status === "Menunggu" && (
-                          <>
-                            <Play className="w-3 h-3 mr-1" />
-                            Panggil
-                          </>
-                        )}
-                      </Button>
-                    )}
                     {appt.status === "Menunggu" && (
                       <Button
                         size="sm"

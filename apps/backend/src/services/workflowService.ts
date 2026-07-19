@@ -18,7 +18,7 @@ const buildDoctorName = (doctor: { name?: string | null } | null | undefined) =>
 export class WorkflowService {
   static async registerVisit(payload: {
     patientId: string
-    doctorId: string
+    doctorId?: string
     date: string
     time: string
     serviceId?: string
@@ -30,8 +30,10 @@ export class WorkflowService {
       throw createHttpError(404, "Pasien tidak ditemukan")
     }
 
-    const doctor = await CollectionService.findById("doctors", payload.doctorId)
-    if (!doctor) {
+    const doctor = payload.doctorId
+      ? await CollectionService.findById("doctors", payload.doctorId)
+      : null
+    if (payload.doctorId && !doctor) {
       throw createHttpError(404, "Dokter tidak ditemukan")
     }
 
@@ -49,8 +51,8 @@ export class WorkflowService {
     const appointment = await CollectionService.createItem("appointments", {
       patientId: patient.id,
       patientName: patient.name,
-      doctorId: doctor.id,
-      doctorName: doctor.name,
+      doctorId: doctor?.id ?? "",
+      doctorName: doctor?.name ?? "Belum ditentukan",
       serviceId: selectedServices[0]?.id ?? "",
       serviceName: selectedServices[0]?.name ?? "",
       serviceIds: selectedServices.map((service) => service.id),
@@ -71,6 +73,9 @@ export class WorkflowService {
     }
     if (!STARTABLE_APPOINTMENT_STATUS.includes(appointment.status)) {
       throw createHttpError(409, `Status kunjungan ${appointment.status} tidak dapat memulai pemeriksaan.`)
+    }
+    if (!appointment.doctorId || !(appointment.serviceIds?.length || appointment.serviceId)) {
+      throw createHttpError(409, "Pemeriksaan awal, dokter, dan layanan harus dilengkapi terlebih dahulu")
     }
 
     return CollectionService.updateItem("appointments", appointmentId, {

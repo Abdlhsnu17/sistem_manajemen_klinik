@@ -259,7 +259,7 @@ export async function createAppointment(appointment: Omit<Appointment, "id" | "c
 
 export async function registerVisitWorkflow(payload: {
   patientId: string
-  doctorId: string
+  doctorId?: string
   date: string
   time: string
   serviceId?: string

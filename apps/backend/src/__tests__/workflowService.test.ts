@@ -10,10 +10,43 @@ describe("WorkflowService alur pemeriksaan", () => {
     jest.resetAllMocks()
   })
 
+  it("membuat antrean awal tanpa dokter dan layanan", async () => {
+    mockedCollectionService.findById.mockResolvedValue({
+      id: "patient-1",
+      name: "Pasien Baru",
+    } as any)
+    mockedCollectionService.list.mockResolvedValue([] as any)
+    mockedCollectionService.createItem.mockImplementation(async (_collection, payload) => ({
+      id: "appt-1",
+      ...payload,
+    } as any))
+
+    await WorkflowService.registerVisit({
+      patientId: "patient-1",
+      date: "2026-07-19",
+      time: "08:00",
+    })
+
+    expect(mockedCollectionService.createItem).toHaveBeenCalledWith(
+      "appointments",
+      expect.objectContaining({
+        patientId: "patient-1",
+        doctorId: "",
+        doctorName: "Belum ditentukan",
+        serviceIds: [],
+        serviceNames: [],
+        status: "Menunggu",
+      }),
+    )
+  })
+
   it("hanya memulai pemeriksaan dari status Dipanggil", async () => {
     mockedCollectionService.findById.mockResolvedValue({
       id: "appt-1",
       status: "Dipanggil",
+      doctorId: "doctor-1",
+      serviceId: "service-1",
+      serviceIds: ["service-1"],
     } as any)
     mockedCollectionService.updateItem.mockResolvedValue({
       id: "appt-1",
@@ -44,6 +77,22 @@ describe("WorkflowService alur pemeriksaan", () => {
       expect(mockedCollectionService.updateItem).not.toHaveBeenCalled()
     },
   )
+
+  it("menolak mulai pemeriksaan sebelum dokter dan layanan ditentukan", async () => {
+    mockedCollectionService.findById.mockResolvedValue({
+      id: "appt-1",
+      status: "Dipanggil",
+      doctorId: "",
+      serviceId: "",
+      serviceIds: [],
+    } as any)
+
+    await expect(WorkflowService.startExam("appt-1")).rejects.toMatchObject({
+      statusCode: 409,
+      message: "Pemeriksaan awal, dokter, dan layanan harus dilengkapi terlebih dahulu",
+    })
+    expect(mockedCollectionService.updateItem).not.toHaveBeenCalled()
+  })
 
   it("menolak simpan pemeriksaan bila status belum Diperiksa", async () => {
     mockedCollectionService.findById.mockResolvedValue({
