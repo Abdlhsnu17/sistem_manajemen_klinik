@@ -11,6 +11,7 @@ import { MedicalEquipmentService } from "../services/medicalEquipmentService";
 import { PharmacyService } from "../services/pharmacyService";
 import type { LabResult, MedicalRecord, PaymentRecord, PharmacyRequest } from "../types";
 import { sanitizeUser } from "../utils";
+import { sendSuccess } from "../utils/apiResponse";
 import { createHttpError } from "../utils/httpError";
 
 const WORKFLOW_ONLY_APPOINTMENT_STATUSES = ["Diperiksa", "Selesai"]
@@ -20,7 +21,7 @@ export class CollectionController {
     try {
       if (collection === "users") {
         const users = await AuthService.listUsers()
-        return res.json(users.map(sanitizeUser))
+        return sendSuccess(res, users.map(sanitizeUser))
       }
 
       if (collection === "billingRecords") {
@@ -28,7 +29,7 @@ export class CollectionController {
       }
 
       const data = await CollectionService.list(collection)
-      return res.json(data)
+      return sendSuccess(res, data)
     } catch (error) {
       next(error)
     }
@@ -39,12 +40,12 @@ export class CollectionController {
       if (collection === "users") {
         const user = await AuthService.findUserById(req.params.id)
         if (!user) throw createHttpError(404, "Item tidak ditemukan")
-        return res.json(sanitizeUser(user))
+        return sendSuccess(res, sanitizeUser(user))
       }
 
       const item = await CollectionService.findById(collection, req.params.id)
       if (!item) throw createHttpError(404, "Item tidak ditemukan")
-      return res.json(item)
+      return sendSuccess(res, item)
     } catch (error) {
       next(error)
     }
@@ -55,7 +56,7 @@ export class CollectionController {
       if (collection === "users") {
         const hashedPassword = await bcrypt.hash(req.body.password, 10)
         const user = await AuthService.createUserWithPassword(req.body, hashedPassword)
-        return res.status(201).json(sanitizeUser(user))
+        return sendSuccess(res, sanitizeUser(user), 201)
       }
 
       if (
@@ -99,7 +100,7 @@ export class CollectionController {
         user: req.user,
         after: item,
       })
-      return res.status(201).json(item)
+      return sendSuccess(res, item, 201)
     } catch (error) {
       if (error instanceof Error && error.message.includes("terdaftar")) {
         return next(createHttpError(409, error.message))
@@ -120,7 +121,7 @@ export class CollectionController {
 
         const updated = await AuthService.updateUser(req.params.id, payload)
         if (!updated) throw createHttpError(404, "Item tidak ditemukan")
-        return res.json(sanitizeUser(updated))
+        return sendSuccess(res, sanitizeUser(updated))
       }
 
       const before = await CollectionService.findById(collection, req.params.id)
@@ -194,7 +195,7 @@ export class CollectionController {
         reason: req.body.auditReason,
       })
 
-      return res.json(updated)
+      return sendSuccess(res, updated)
     } catch (error) {
       next(error)
     }

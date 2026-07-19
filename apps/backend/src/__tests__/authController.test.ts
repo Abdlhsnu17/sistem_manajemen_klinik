@@ -42,8 +42,8 @@ describe("Auth routes", () => {
         .send({ username: "admin", password: "secret123" })
 
       expect(res.status).toBe(200)
-      expect(res.body.user.username).toBe("admin")
-      expect(res.body.user.password).toBeUndefined()
+      expect(res.body.data.user.username).toBe("admin")
+      expect(res.body.data.user.password).toBeUndefined()
       expect(mockedAuthService.updateUserPassword).not.toHaveBeenCalled()
     })
 
@@ -65,7 +65,7 @@ describe("Auth routes", () => {
 
       expect(res.status).toBe(200)
       expect(mockedAuthService.findUserByLogin).toHaveBeenCalledWith("admin@example.com")
-      expect(res.body.user.email).toBe("admin@example.com")
+      expect(res.body.data.user.email).toBe("admin@example.com")
     })
 
     it("migrasi password plaintext lama setelah login berhasil", async () => {
@@ -143,10 +143,10 @@ describe("Auth routes", () => {
         role: "umum",
       })
       expect(res.status).toBe(201)
-      expect(res.body.user.username).toBe("budi")
-      expect(res.body.user.role).toBe("umum")
-      expect(res.body.user.password).toBeUndefined()
-      expect(res.body.token).toBeUndefined()
+      expect(res.body.data.user.username).toBe("budi")
+      expect(res.body.data.user.role).toBe("umum")
+      expect(res.body.data.user.password).toBeUndefined()
+      expect(res.body.data.token).toBeUndefined()
       expect(res.headers["set-cookie"]?.[0]).toContain("clinic_auth_token=")
       expect(mockedAuthService.createUser).toHaveBeenCalledWith(
         expect.objectContaining({ username: "budi", role: "umum" })

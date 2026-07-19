@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { access, unlink } from "fs/promises";
 import { DocumentService } from "../services/documentService";
 import type { DocumentCategory } from "../types";
+import { sendSuccess } from "../utils/apiResponse";
 import { createHttpError } from "../utils/httpError";
 
 const DOCUMENT_CATEGORIES: DocumentCategory[] = [
@@ -34,7 +35,7 @@ export class DocumentController {
       if (typeof category === "string" && isValidCategory(category)) {
         documents = documents.filter((doc) => doc.category === category)
       }
-      res.json(documents)
+      sendSuccess(res, documents)
     } catch (error) {
       next(error)
     }
@@ -44,7 +45,7 @@ export class DocumentController {
     try {
       const document = await DocumentService.findById(req.params.id)
       if (!document) throw createHttpError(404, "Dokumen tidak ditemukan")
-      res.json(document)
+      sendSuccess(res, document)
     } catch (error) {
       next(error)
     }
@@ -103,7 +104,7 @@ export class DocumentController {
         insuranceClaimId: typeof insuranceClaimId === "string" ? insuranceClaimId.trim() : undefined,
       })
 
-      res.status(201).json(document)
+      sendSuccess(res, document, 201)
     } catch (error) {
       next(error)
     }

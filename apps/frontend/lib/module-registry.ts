@@ -62,6 +62,13 @@ export const moduleSections: ModuleSection[] = [
         roles: ["admin", "dokter", "perawat", "bidan", "umum"],
         toneClassName: "bg-chart-4/15 text-chart-4",
       },
+    ],
+  },
+  {
+    id: "master-data",
+    label: "Master Data",
+    hint: "Data acuan pasien dan katalog layanan klinik",
+    items: [
       {
         title: "Master Pasien",
         description: "Kelola data identitas dan kontak pasien untuk kebutuhan administrasi lanjutan.",
@@ -69,6 +76,15 @@ export const moduleSections: ModuleSection[] = [
         icon: Users,
         roles: ["admin", "dokter", "perawat", "bidan"],
         toneClassName: "bg-chart-1/10 text-chart-1",
+      },
+      {
+        title: "Layanan Klinis",
+        shortTitle: "Layanan",
+        description: "Kelola katalog layanan, durasi, dan tarif.",
+        href: "/layanan-klinis",
+        icon: ClipboardList,
+        roles: ["admin", "umum"],
+        toneClassName: "bg-primary/10 text-primary",
       },
     ],
   },
@@ -170,15 +186,6 @@ export const moduleSections: ModuleSection[] = [
     label: "Manajemen Klinik",
     hint: "Layanan, aset, komunikasi, dan dokumen",
     items: [
-      {
-        title: "Layanan Klinis",
-        shortTitle: "Layanan",
-        description: "Kelola katalog layanan, durasi, dan tarif.",
-        href: "/layanan-klinis",
-        icon: ClipboardList,
-        roles: ["admin", "umum"],
-        toneClassName: "bg-primary/10 text-primary",
-      },
       {
         title: "Alat Medis",
         description: "Kelola inventori, kondisi, dan jadwal pemeliharaan.",

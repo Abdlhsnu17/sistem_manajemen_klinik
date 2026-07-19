@@ -4,6 +4,7 @@ import { requireRole } from "../middlewares/auth";
 import { requireNonEmptyBody, validate } from "../middlewares/validate";
 import { HospitalService } from "../services/hospitalService";
 import { createHttpError } from "../utils/httpError";
+import { sendSuccess } from "../utils/apiResponse";
 
 export const hospitalRouter = Router()
 const requireHospitalAccess = requireRole("admin", "perawat", "dokter", "bidan")
@@ -20,7 +21,7 @@ const requireHospitalAccess = requireRole("admin", "perawat", "dokter", "bidan")
 hospitalRouter.get("/beds", requireHospitalAccess, async (req, res, next) => {
   try {
     const data = await HospitalService.listBeds()
-    res.json(data)
+    sendSuccess(res, data)
   } catch (error) {
     next(error)
   }
@@ -48,7 +49,7 @@ hospitalRouter.put("/beds/:id", requireHospitalAccess, requireNonEmptyBody, asyn
     if (!updated) {
       throw createHttpError(404, "Tempat tidur tidak ditemukan")
     }
-    res.json(updated)
+    sendSuccess(res, updated)
   } catch (error) {
     next(error)
   }
@@ -66,7 +67,7 @@ hospitalRouter.put("/beds/:id", requireHospitalAccess, requireNonEmptyBody, asyn
 hospitalRouter.get("/admissions", requireHospitalAccess, async (req, res, next) => {
   try {
     const data = await HospitalService.listAdmissions()
-    res.json(data)
+    sendSuccess(res, data)
   } catch (error) {
     next(error)
   }
@@ -95,7 +96,7 @@ hospitalRouter.post(
   async (req, res, next) => {
     try {
       const admission = await HospitalService.createAdmission(req.body)
-      res.status(201).json(admission)
+      sendSuccess(res, admission, 201)
     } catch (error) {
       next(error)
     }
@@ -124,7 +125,7 @@ hospitalRouter.put("/admissions/:id", requireHospitalAccess, requireNonEmptyBody
     if (!result) {
       throw createHttpError(404, "Data rawat inap tidak ditemukan")
     }
-    res.json(result)
+    sendSuccess(res, result)
   } catch (error) {
     next(error)
   }
@@ -154,7 +155,7 @@ hospitalRouter.put("/admissions/:id/discharge", requireHospitalAccess, async (re
     if (!result) {
       throw createHttpError(404, "Data rawat inap tidak ditemukan")
     }
-    res.json(result)
+    sendSuccess(res, result)
   } catch (error) {
     next(error)
   }
@@ -201,7 +202,7 @@ hospitalRouter.delete("/admissions/:id", requireHospitalAccess, async (req, res,
 hospitalRouter.get("/visits", requireHospitalAccess, async (req, res, next) => {
   try {
     const data = await HospitalService.listVisitNotes()
-    res.json(data)
+    sendSuccess(res, data)
   } catch (error) {
     next(error)
   }
@@ -228,7 +229,7 @@ hospitalRouter.post(
   async (req, res, next) => {
     try {
       const note = await HospitalService.addVisitNote(req.body)
-      res.status(201).json(note)
+      sendSuccess(res, note, 201)
     } catch (error) {
       next(error)
     }
@@ -257,7 +258,7 @@ hospitalRouter.put("/visits/:id", requireHospitalAccess, requireNonEmptyBody, as
     if (!updated) {
       throw createHttpError(404, "Catatan visit dokter tidak ditemukan")
     }
-    res.json(updated)
+    sendSuccess(res, updated)
   } catch (error) {
     next(error)
   }

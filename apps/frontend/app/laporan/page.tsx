@@ -92,7 +92,7 @@ export default function LaporanPage() {
           <AlertDescription>{loadError}</AlertDescription>
         </Alert>
       )}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
           <CardHeader>
             <CardTitle>Pasien Hari Ini</CardTitle>

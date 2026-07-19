@@ -1,16 +1,15 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data"
+import { useToast } from "@/hooks/use-toast"
 import {
-  getPatientNotifications,
-  getPatients,
-  getSatisfactionSurveys,
   markNotificationAsSent,
   schedulePatientNotification,
   submitSatisfactionSurvey,
@@ -19,9 +18,26 @@ import type { Patient, PatientNotification, SatisfactionSurvey } from "@/lib/aut
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 export default function KomunikasiPage() {
-  const [patients, setPatients] = useState<Patient[]>([])
-  const [notifications, setNotifications] = useState<PatientNotification[]>([])
-  const [surveys, setSurveys] = useState<SatisfactionSurvey[]>([])
+  const { toast } = useToast()
+  const {
+    data: patients,
+    loading: patientsLoading,
+    error: patientsError,
+    refetch: refetchPatients,
+  } = useClinicData<Patient>("patients")
+  const {
+    data: notifications,
+    loading: notificationsLoading,
+    error: notificationsError,
+    refetch: refetchNotifications,
+  } = useClinicData<PatientNotification>("patient-notifications")
+  const {
+    data: surveys,
+    loading: surveysLoading,
+    error: surveysError,
+    refetch: refetchSurveys,
+  } = useClinicData<SatisfactionSurvey>("satisfaction-surveys")
+
   const [notifForm, setNotifForm] = useState<Partial<PatientNotification>>({
     patientId: "",
     patientName: "",
@@ -36,51 +52,84 @@ export default function KomunikasiPage() {
     comments: "",
   })
 
-  const refresh = async () => {
-    const [patientData, notificationData, surveyData] = await Promise.all([
-      getPatients(),
-      getPatientNotifications(),
-      getSatisfactionSurveys(),
-    ])
-    setPatients(patientData)
-    setNotifications(notificationData)
-    setSurveys(surveyData)
-  }
-
-  useEffect(() => {
-    void refresh()
-  }, [])
-
   const handleSchedule = async () => {
-    const created = await schedulePatientNotification({
-      ...notifForm,
-      patientName: notifForm.patientName ?? "Pasien",
-      message: notifForm.message ?? "",
-    })
-    setNotifications((prev) => [created, ...prev])
-    setNotifForm({
-      patientId: "",
-      patientName: "",
-      channel: "whatsapp",
-      message: "",
-      targetAt: new Date().toISOString().split("T")[0],
-    })
+    try {
+      await schedulePatientNotification({
+        ...notifForm,
+        patientName: notifForm.patientName ?? "Pasien",
+        message: notifForm.message ?? "",
+      })
+      toast({
+        title: "Berhasil Dijadwalkan",
+        description: "Pengingat notifikasi pasien telah dijadwalkan.",
+      })
+      setNotifForm({
+        patientId: "",
+        patientName: "",
+        channel: "whatsapp",
+        message: "",
+        targetAt: new Date().toISOString().split("T")[0],
+      })
+    } catch (error) {
+      console.error("Gagal menjadwalkan notifikasi", error)
+      toast({
+        title: "Gagal Menjadwalkan Notifikasi",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan saat menjadwalkan notifikasi.",
+        variant: "destructive",
+      })
+    }
+    await refetchNotifications()
   }
 
   const handleMarkSent = async (id: string) => {
-    const updated = await markNotificationAsSent(id)
-    setNotifications((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+    try {
+      await markNotificationAsSent(id)
+      toast({
+        title: "Berhasil Diperbarui",
+        description: "Notifikasi ditandai sudah terkirim.",
+      })
+    } catch (error) {
+      console.error("Gagal menandai notifikasi terkirim", error)
+      toast({
+        title: "Gagal Memperbarui Notifikasi",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan saat memperbarui notifikasi.",
+        variant: "destructive",
+      })
+    }
+    await refetchNotifications()
   }
 
   const handleSurveySubmit = async () => {
-    const created = await submitSatisfactionSurvey({
-      ...surveyForm,
-      patientName: surveyForm.patientName ?? "Pasien",
-      rating: surveyForm.rating ?? 5,
-    })
-    setSurveys((prev) => [created, ...prev])
-    setSurveyForm({ patientId: "", patientName: "", rating: 5, comments: "" })
+    try {
+      await submitSatisfactionSurvey({
+        ...surveyForm,
+        patientName: surveyForm.patientName ?? "Pasien",
+        rating: surveyForm.rating ?? 5,
+      })
+      toast({
+        title: "Berhasil Dikirim",
+        description: "Survei kepuasan pasien telah tersimpan.",
+      })
+      setSurveyForm({ patientId: "", patientName: "", rating: 5, comments: "" })
+    } catch (error) {
+      console.error("Gagal mengirim survei kepuasan", error)
+      toast({
+        title: "Gagal Mengirim Survei",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan saat mengirim survei.",
+        variant: "destructive",
+      })
+    }
+    await refetchSurveys()
   }
+
+  const loading = patientsLoading || notificationsLoading || surveysLoading
+  const error = patientsError ?? notificationsError ?? surveysError
+  const refetchAll = async () => {
+    await Promise.all([refetchPatients(), refetchNotifications(), refetchSurveys()])
+  }
+
+  if (loading) return <DataLoading />
+  if (error) return <DataError error={error} onRetry={refetchAll} />
 
   return (
     <div className="space-y-6">
@@ -89,7 +138,7 @@ export default function KomunikasiPage() {
           <CardTitle>Notifikasi Pengingat</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label>Pasien</Label>
               <Select
@@ -128,7 +177,7 @@ export default function KomunikasiPage() {
               </Select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label>Pesan</Label>
               <Textarea
@@ -196,7 +245,7 @@ export default function KomunikasiPage() {
           <CardTitle>Survei Kepuasan Pasien</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label>Pasien</Label>
               <Select

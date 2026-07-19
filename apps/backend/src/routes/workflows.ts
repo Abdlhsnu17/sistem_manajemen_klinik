@@ -3,6 +3,7 @@ import { body } from "express-validator";
 import { requireRole } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 import { WorkflowService } from "../services/workflowService";
+import { sendSuccess } from "../utils/apiResponse";
 
 export const workflowRouter = Router()
 
@@ -36,7 +37,7 @@ workflowRouter.post(
   async (req, res, next) => {
     try {
       const result = await WorkflowService.registerVisit(req.body)
-      res.status(201).json(result)
+      sendSuccess(res, result, 201)
     } catch (error) {
       next(error)
     }
@@ -61,7 +62,7 @@ workflowRouter.post(
 workflowRouter.post("/visits/:appointmentId/start-exam", requireVisitWorkflowAccess, async (req, res, next) => {
   try {
     const result = await WorkflowService.startExam(req.params.appointmentId)
-    res.json(result)
+    sendSuccess(res, result)
   } catch (error) {
     next(error)
   }
@@ -111,7 +112,7 @@ workflowRouter.post(
         appointmentId: req.params.appointmentId,
         ...req.body,
       })
-      res.json(result)
+      sendSuccess(res, result)
     } catch (error) {
       next(error)
     }
@@ -144,7 +145,7 @@ workflowRouter.post(
         user: req.user,
         reason: req.body.reason,
       })
-      res.json(result)
+      sendSuccess(res, result)
     } catch (error) {
       next(error)
     }
@@ -169,7 +170,7 @@ workflowRouter.post(
 workflowRouter.post("/billing/sync/:medicalRecordId", requireBillingAccess, async (req, res, next) => {
   try {
     const result = await WorkflowService.syncBilling(req.params.medicalRecordId)
-    res.json(result)
+    sendSuccess(res, result)
   } catch (error) {
     next(error)
   }
@@ -199,7 +200,7 @@ workflowRouter.post(
   async (req, res, next) => {
     try {
       const result = await WorkflowService.createPayment(req.body)
-      res.status(201).json(result)
+      sendSuccess(res, result, 201)
     } catch (error) {
       next(error)
     }
@@ -223,7 +224,7 @@ workflowRouter.post(
   async (req, res, next) => {
     try {
       const result = await WorkflowService.createPharmacyRequestFromRecord(req.body.medicalRecordId)
-      res.status(201).json(result)
+      sendSuccess(res, result, 201)
     } catch (error) {
       next(error)
     }
@@ -252,7 +253,7 @@ workflowRouter.post(
   async (req, res, next) => {
     try {
       const result = await WorkflowService.verifyPharmacyRequest(req.params.id, req.body.notes)
-      res.json(result)
+      sendSuccess(res, result)
     } catch (error) {
       next(error)
     }
@@ -281,7 +282,7 @@ workflowRouter.post(
   async (req, res, next) => {
     try {
       const result = await WorkflowService.processPharmacyRequest(req.params.id, req.body.notes)
-      res.json(result)
+      sendSuccess(res, result)
     } catch (error) {
       next(error)
     }
@@ -310,7 +311,7 @@ workflowRouter.post(
   async (req, res, next) => {
     try {
       const result = await WorkflowService.dispensePharmacyRequest(req.params.id, req.body.notes)
-      res.json(result)
+      sendSuccess(res, result)
     } catch (error) {
       next(error)
     }
@@ -339,7 +340,7 @@ workflowRouter.post(
   async (req, res, next) => {
     try {
       const result = await WorkflowService.cancelPharmacyRequest(req.params.id, req.body.notes)
-      res.json(result)
+      sendSuccess(res, result)
     } catch (error) {
       next(error)
     }

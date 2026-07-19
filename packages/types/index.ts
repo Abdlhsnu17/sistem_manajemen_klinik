@@ -77,6 +77,10 @@ export interface ClinicSetting {
   updatedAt: string
 }
 
+export const APPOINTMENT_STATUSES = ["Menunggu", "Dipanggil", "Diperiksa", "Selesai", "Batal"] as const
+
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number]
+
 export interface Appointment {
   id: string
   patientId: string
@@ -89,7 +93,7 @@ export interface Appointment {
   serviceNames: string[]
   date: string
   time: string
-  status: "Menunggu" | "Dipanggil" | "Diperiksa" | "Selesai" | "Batal"
+  status: AppointmentStatus
   queueNumber: number
   notes?: string
   triage?: NursingTriage

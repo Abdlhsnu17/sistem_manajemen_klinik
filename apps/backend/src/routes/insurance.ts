@@ -4,6 +4,7 @@ import { requireRole } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 import { InsuranceService } from "../services/insuranceService";
 import { createHttpError } from "../utils/httpError";
+import { sendSuccess } from "../utils/apiResponse";
 
 export const insuranceRouter = Router()
 const requireInsuranceAccess = requireRole("admin", "umum")
@@ -20,7 +21,7 @@ const requireInsuranceAccess = requireRole("admin", "umum")
 insuranceRouter.get("/profiles", requireInsuranceAccess, async (req, res, next) => {
   try {
     const data = await InsuranceService.listProfiles()
-    res.json(data)
+    sendSuccess(res, data)
   } catch (error) {
     next(error)
   }
@@ -49,7 +50,7 @@ insuranceRouter.post(
   async (req, res, next) => {
     try {
       const record = await InsuranceService.createProfile(req.body)
-      res.status(201).json(record)
+      sendSuccess(res, record, 201)
     } catch (error) {
       next(error)
     }
@@ -82,7 +83,7 @@ insuranceRouter.put(
       if (!updated) {
         throw createHttpError(404, "Profil asuransi tidak ditemukan")
       }
-      res.json(updated)
+      sendSuccess(res, updated)
     } catch (error) {
       next(error)
     }
@@ -113,7 +114,7 @@ insuranceRouter.delete("/profiles/:id", requireInsuranceAccess, async (req, res,
 insuranceRouter.get("/bridge/members", requireInsuranceAccess, async (req, res, next) => {
   try {
     const data = await InsuranceService.listBridgeMembers()
-    res.json(data)
+    sendSuccess(res, data)
   } catch (error) {
     next(error)
   }
@@ -145,7 +146,7 @@ insuranceRouter.post(
     try {
       const { participantNumber } = req.body
       const result = await InsuranceService.verifyBpjs(participantNumber)
-      res.json(result)
+      sendSuccess(res, result)
     } catch (error) {
       next(error)
     }

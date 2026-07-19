@@ -6,6 +6,7 @@ import { clearAuthCookie, setAuthCookie, signAuthToken } from "../middlewares/au
 import { AuthService } from "../services/authService"
 import type { User } from "../types"
 import { generateId, now, sanitizeUser } from "../utils"
+import { sendSuccess } from "../utils/apiResponse"
 import { createHttpError } from "../utils/httpError"
 
 const BROKEN_ADMIN_SEED_HASH = "$2a$10$8.O3..p5.jP9P/Vn2AfA5.gY.xIS2iWJSLASGk5O02Yk5dI/fXGgG"
@@ -47,7 +48,7 @@ export class AuthController {
 
       const token = signAuthToken(found)
       setAuthCookie(res, token)
-      return res.json({ user: sanitizeUser(found) })
+      return sendSuccess(res, { user: sanitizeUser(found) })
     } catch (error) {
       next(error)
     }
@@ -67,7 +68,7 @@ export class AuthController {
       await AuthService.createUser(newUser)
       const token = signAuthToken(newUser)
       setAuthCookie(res, token)
-      return res.status(201).json({ user: sanitizeUser(newUser) })
+      return sendSuccess(res, { user: sanitizeUser(newUser) }, 201)
     } catch (error) {
       next(error)
     }
@@ -78,14 +79,18 @@ export class AuthController {
     try {
       const userRow = await AuthService.findUserByEmail(email)
       if (!userRow) {
-        return res.status(201).json({ message: "Jika email terdaftar, instruksi reset password akan dibuat." })
+        return sendSuccess(res, { message: "Jika email terdaftar, instruksi reset password akan dibuat." }, 201)
       }
 
       const payload = await AuthService.createPasswordResetRequest(userRow)
-      return res.status(201).json({
-        message: "Instruksi reset password telah dibuat.",
-        ...(NODE_ENV !== "production" ? { devToken: payload.token } : {}),
-      })
+      return sendSuccess(
+        res,
+        {
+          message: "Instruksi reset password telah dibuat.",
+          ...(NODE_ENV !== "production" ? { devToken: payload.token } : {}),
+        },
+        201,
+      )
     } catch (error) {
       next(error)
     }
@@ -101,7 +106,7 @@ export class AuthController {
       const hashedPassword = await bcrypt.hash(password, 10)
       await AuthService.updateUserPassword(request.userId, hashedPassword)
       await AuthService.markPasswordResetRequestUsed(request.id)
-      return res.json({ success: true })
+      return sendSuccess(res, { success: true })
     } catch (error) {
       next(error)
     }
@@ -131,7 +136,7 @@ export class AuthController {
       const hashedPassword = await bcrypt.hash(newPassword, 10)
       await AuthService.updateUserPassword(found.id, hashedPassword)
       clearAuthCookie(res)
-      return res.json({ message: "Password berhasil diubah" })
+      return sendSuccess(res, { message: "Password berhasil diubah" })
     } catch (error) {
       next(error)
     }

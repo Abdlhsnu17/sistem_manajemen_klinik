@@ -4,6 +4,7 @@ import { requireRole } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 import { CommunicationService } from "../services/communicationService";
 import { createHttpError } from "../utils/httpError";
+import { sendSuccess } from "../utils/apiResponse";
 
 export const communicationRouter = Router()
 const requireCommunicationAccess = requireRole("admin", "umum")
@@ -20,7 +21,7 @@ const requireCommunicationAccess = requireRole("admin", "umum")
 communicationRouter.get("/notifications", requireCommunicationAccess, async (req, res, next) => {
   try {
     const data = await CommunicationService.listNotifications()
-    res.json(data)
+    sendSuccess(res, data)
   } catch (error) {
     next(error)
   }
@@ -48,7 +49,7 @@ communicationRouter.post(
   async (req, res, next) => {
     try {
       const notification = await CommunicationService.createNotification(req.body)
-      res.status(201).json(notification)
+      sendSuccess(res, notification, 201)
     } catch (error) {
       next(error)
     }
@@ -76,7 +77,7 @@ communicationRouter.post("/notifications/:id/sent", requireCommunicationAccess, 
     if (!updated) {
       throw createHttpError(404, "Notifikasi tidak ditemukan")
     }
-    res.json(updated)
+    sendSuccess(res, updated)
   } catch (error) {
     next(error)
   }
@@ -94,7 +95,7 @@ communicationRouter.post("/notifications/:id/sent", requireCommunicationAccess, 
 communicationRouter.get("/surveys", requireCommunicationAccess, async (req, res, next) => {
   try {
     const data = await CommunicationService.listSurveys()
-    res.json(data)
+    sendSuccess(res, data)
   } catch (error) {
     next(error)
   }
@@ -120,7 +121,7 @@ communicationRouter.post(
   async (req, res, next) => {
     try {
       const survey = await CommunicationService.submitSurvey(req.body)
-      res.status(201).json(survey)
+      sendSuccess(res, survey, 201)
     } catch (error) {
       next(error)
     }

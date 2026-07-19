@@ -194,7 +194,7 @@ export default function PembayaranPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Modul Pembayaran & Kasir</h1>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">Tagihan Terbuka</CardTitle><FileText className="h-4 w-4 text-muted-foreground" /></CardHeader>
           <CardContent><div className="text-2xl font-bold">{stats.outstandingCount}</div><p className="text-xs text-muted-foreground">{formatCurrency(stats.outstandingAmount)}</p></CardContent>

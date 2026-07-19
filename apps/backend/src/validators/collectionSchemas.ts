@@ -1,6 +1,6 @@
 import { body, type ValidationChain } from "express-validator"
 import type { CollectionName } from "../models/defaultData"
-import { USER_ROLES } from "../types"
+import { APPOINTMENT_STATUSES, USER_ROLES } from "../types"
 
 const requireNonEmptyObject = body().custom((value) => {
   if (typeof value !== "object" || value === null || Array.isArray(value) || Object.keys(value).length === 0) {
@@ -61,7 +61,7 @@ export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationC
     body("serviceNames").optional().isArray(),
     body("date").isString().notEmpty(),
     body("time").isString().notEmpty(),
-    body("status").optional().isIn(["Menunggu", "Dipanggil", "Diperiksa", "Selesai", "Batal"]),
+    body("status").optional().isIn(APPOINTMENT_STATUSES),
     body("queueNumber").optional().isInt({ min: 1 }),
     optionalString("notes"),
     body("triage").optional().isObject(),
@@ -324,7 +324,7 @@ export const collectionUpdateSchemas: Partial<Record<CollectionName, ValidationC
     body("serviceNames").optional().isArray(),
     body("date").optional().isString(),
     body("time").optional().isString(),
-    body("status").optional().isIn(["Menunggu", "Dipanggil", "Diperiksa", "Selesai", "Batal"]),
+    body("status").optional().isIn(APPOINTMENT_STATUSES),
     body("queueNumber").optional().isInt({ min: 1 }),
     optionalString("notes"),
     body("triage").optional().isObject(),

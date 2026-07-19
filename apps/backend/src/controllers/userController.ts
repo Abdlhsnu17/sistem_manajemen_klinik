@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import * as userService from "../services/userService";
 import { sanitizeUser } from "../utils";
+import { sendSuccess } from "../utils/apiResponse";
 import { createHttpError } from "../utils/httpError";
 
 export async function updateAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -18,7 +19,7 @@ export async function updateAvatar(req: Request, res: Response, next: NextFuncti
 
     const updatedUser = await userService.updateAvatar(userId, file.path);
 
-    res.status(200).json({ user: sanitizeUser(updatedUser) });
+    sendSuccess(res, { user: sanitizeUser(updatedUser) });
   } catch (error) {
     next(error);
   }

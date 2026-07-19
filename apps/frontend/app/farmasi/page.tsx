@@ -286,7 +286,7 @@ export default function FarmasiPage() {
   return (
     <>
       <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Resep Diminta</CardTitle>

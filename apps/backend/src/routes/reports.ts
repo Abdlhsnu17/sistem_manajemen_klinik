@@ -2,6 +2,7 @@ import { Router } from "express"
 import { ReportService } from "../services/reportService"
 import { PdfReportService } from "../services/pdfReportService"
 import { requireRole } from "../middlewares/auth"
+import { sendSuccess } from "../utils/apiResponse"
 
 export const reportsRouter = Router()
 const requireReportsAccess = requireRole("admin")
@@ -18,7 +19,7 @@ const requireReportsAccess = requireRole("admin")
 reportsRouter.get("/morbiditas", requireReportsAccess, async (req, res, next) => {
   try {
     const data = await ReportService.getMorbidity(10)
-    res.json(data)
+    sendSuccess(res, data)
   } catch (error) {
     next(error)
   }
@@ -59,7 +60,7 @@ reportsRouter.get("/morbiditas/pdf", requireReportsAccess, async (req, res, next
 reportsRouter.get("/kunjungan", requireReportsAccess, async (req, res, next) => {
   try {
     const data = await ReportService.getVisits()
-    res.json(data)
+    sendSuccess(res, data)
   } catch (error) {
     next(error)
   }
@@ -100,7 +101,7 @@ reportsRouter.get("/kunjungan/pdf", requireReportsAccess, async (req, res, next)
 reportsRouter.get("/keuangan", requireReportsAccess, async (req, res, next) => {
   try {
     const data = await ReportService.getFinancials()
-    res.json(data)
+    sendSuccess(res, data)
   } catch (error) {
     next(error)
   }

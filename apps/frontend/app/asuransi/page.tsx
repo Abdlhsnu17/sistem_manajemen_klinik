@@ -140,7 +140,7 @@ export default function AsuransiPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex justify-between items-center">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <CardTitle>Profil Penjamin Pasien</CardTitle>
             <Button onClick={() => openDialog()}><Plus className="h-4 w-4 mr-2" />Tambah Profil</Button>
           </div>
