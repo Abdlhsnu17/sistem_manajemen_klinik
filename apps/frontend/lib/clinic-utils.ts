@@ -125,7 +125,10 @@ function getLocalDateKey(date = new Date()): string {
 }
 
 function normalizeDateKey(value: string): string {
-  return value.slice(0, 10)
+  if (/^\d{4}-\d{2}-\d{2}(?:$|\s)/.test(value)) return value.slice(0, 10)
+
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? value.slice(0, 10) : getLocalDateKey(parsed)
 }
 
 // Patient functions

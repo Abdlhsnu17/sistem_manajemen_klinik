@@ -113,7 +113,12 @@ const getLocalDateKey = (date = new Date()) => {
   return `${year}-${month}-${day}`
 }
 
-const normalizeDateKey = (value: string) => value.slice(0, 10)
+const normalizeDateKey = (value: string) => {
+  if (/^\d{4}-\d{2}-\d{2}(?:$|\s)/.test(value)) return value.slice(0, 10)
+
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? value.slice(0, 10) : getLocalDateKey(parsed)
+}
 
 const createEmptyForm = (): AppointmentForm => ({
   patientId: "",

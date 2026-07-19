@@ -13,6 +13,9 @@ const config: any = {
   connectionLimit: 10,
   queueLimit: 0,
   connectTimeout: 5000,
+  // Nilai kolom DATE adalah tanggal kalender klinik, bukan timestamp UTC.
+  // Mengembalikannya sebagai string mencegah tanggal bergeser satu hari.
+  dateStrings: ["DATE"],
 }
 
 if (database.socket) config.socketPath = database.socket
