@@ -40,6 +40,10 @@ import { useToast } from "@/hooks/use-toast";
 import type { Appointment, Doctor, Patient, Service, VitalSigns } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import {
+    isCarriedOverAppointment,
+    shouldShowAppointmentOnDate,
+} from "@/lib/appointment-queue";
+import {
     createPatient,
     deleteAppointment,
     formatDate,
@@ -215,8 +219,15 @@ export default function AntrianPage() {
   }, [loadData])
 
   const todayAppointments = appointments
-    .filter((a) => normalizeDateKey(a.date) === selectedDate)
-    .sort((a, b) => a.queueNumber - b.queueNumber)
+    .filter((appointment) => shouldShowAppointmentOnDate(appointment, selectedDate))
+    .sort((a, b) => {
+      const dateComparison = normalizeDateKey(a.date).localeCompare(normalizeDateKey(b.date))
+      return dateComparison || a.queueNumber - b.queueNumber
+    })
+
+  const carriedOverCount = todayAppointments.filter((appointment) =>
+    isCarriedOverAppointment(appointment, selectedDate),
+  ).length
 
   const normalizedQueueSearch = queueSearchTerm.trim().toLowerCase()
 
@@ -929,6 +940,7 @@ export default function AntrianPage() {
               <CardTitle className="text-base">Daftar Antrian</CardTitle>
               <CardDescription>
                 Antrian kunjungan untuk tanggal {formatDate(selectedDate)}
+                {carriedOverCount > 0 && `, termasuk ${carriedOverCount} antrean aktif dari hari sebelumnya`}
               </CardDescription>
             </div>
             <div className="relative w-full md:w-80">
@@ -962,6 +974,7 @@ export default function AntrianPage() {
             <TabsContent value="all">
               <QueueTable
                 appointments={filteredAppointments}
+                selectedDate={selectedDate}
                 onUpdateStatus={updateStatus}
                 canPerformInitialExam={canPerformInitialExam}
                 onOpenTriage={openTriageDialog}
@@ -974,6 +987,7 @@ export default function AntrianPage() {
             <TabsContent value="waiting">
               <QueueTable
                 appointments={waitingAppointments}
+                selectedDate={selectedDate}
                 onUpdateStatus={updateStatus}
                 canPerformInitialExam={canPerformInitialExam}
                 onOpenTriage={openTriageDialog}
@@ -986,6 +1000,7 @@ export default function AntrianPage() {
             <TabsContent value="progress">
               <QueueTable
                 appointments={progressAppointments}
+                selectedDate={selectedDate}
                 onUpdateStatus={updateStatus}
                 canPerformInitialExam={canPerformInitialExam}
                 onOpenTriage={openTriageDialog}
@@ -998,6 +1013,7 @@ export default function AntrianPage() {
             <TabsContent value="done">
               <QueueTable
                 appointments={completedAppointments}
+                selectedDate={selectedDate}
                 onUpdateStatus={updateStatus}
                 canPerformInitialExam={canPerformInitialExam}
                 onOpenTriage={openTriageDialog}
@@ -1185,6 +1201,7 @@ export default function AntrianPage() {
 
 function QueueTable({
   appointments,
+  selectedDate,
   onUpdateStatus,
   canPerformInitialExam,
   onOpenTriage,
@@ -1194,6 +1211,7 @@ function QueueTable({
   onDelete,
 }: {
   appointments: Appointment[]
+  selectedDate: string
   onUpdateStatus: (id: string, status: Appointment["status"]) => void
   canPerformInitialExam: boolean
   onOpenTriage: (appointment: Appointment) => void
@@ -1235,6 +1253,11 @@ function QueueTable({
                 <TableCell>
                   <div>
                     <p className="font-medium">{appt.patientName}</p>
+                    {isCarriedOverAppointment(appt, selectedDate) && (
+                      <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                        Antrean lama · {formatDate(normalizeDateKey(appt.date))}
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground md:hidden">
                       {appt.doctorId ? appt.doctorName : "Menunggu pemeriksaan awal"}
                     </p>
