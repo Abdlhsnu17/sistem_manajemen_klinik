@@ -15,6 +15,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import type { Appointment, InpatientAdmission, LabResult, MedicalRecord, Patient, PaymentRecord } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
@@ -25,7 +26,7 @@ import {
     getPatientAppointments,
     getPatientMedicalRecords
 } from "@/lib/clinic-utils";
-import { CalendarClock, Eye, FileText, Hospital, Plus, Search, Stethoscope, Thermometer, UserPlus, Users, Wallet } from "lucide-react";
+import { CalendarClock, Eye, FileText, History, Hospital, Plus, Search, Stethoscope, Thermometer, UserPlus, Users, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -170,8 +171,21 @@ export default function PasienPage() {
         </Card>
       </div>
 
-      {/* Search and Table */}
-      <Card>
+      <Tabs defaultValue="patients">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="patients">
+            <Users className="mr-2 h-4 w-4" />
+            Daftar Pasien
+          </TabsTrigger>
+          <TabsTrigger value="timeline">
+            <History className="mr-2 h-4 w-4" />
+            Riwayat Pasien
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Search and Table */}
+        <TabsContent value="patients">
+          <Card>
         <CardHeader>
           <div className="flex flex-col md:flex-row md:items-center gap-4">
             <div className="flex-1">
@@ -256,9 +270,11 @@ export default function PasienPage() {
             </Table>
           </div>
         </CardContent>
-      </Card>
+          </Card>
+        </TabsContent>
 
-      <Card>
+        <TabsContent value="timeline">
+          <Card>
         <CardHeader>
           <CardTitle className="text-base">Linimasa Rekam Medis Pasien</CardTitle>
           <CardDescription>
@@ -319,7 +335,9 @@ export default function PasienPage() {
             )}
           </div>
         </CardContent>
-      </Card>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       {/* View Patient Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>

@@ -32,7 +32,6 @@ import type {
     ClinicalDecision,
     Doctor,
     EquipmentUsage,
-    InpatientAdmission,
     LabResult,
     MedicalEquipment,
     MedicalRecord,
@@ -59,14 +58,12 @@ import {
     ClipboardPlus,
     FileText,
     Heart,
-    Hospital,
     Pencil,
     Pill,
     Plus,
     Stethoscope,
     Thermometer,
     Trash,
-    Wallet,
     Wrench,
     X,
 } from "lucide-react";
@@ -128,9 +125,6 @@ export default function RekamMedisPage() {
   const { data: payments = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments");
   const { data: equipments = [], loading: equipmentsLoading, error: equipmentsError, refetch: refetchEquipments } = useClinicData<MedicalEquipment>("medical-equipments");
   const { data: labResults = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results");
-  const { data: admissions = [], loading: admissionsLoading, error: admissionsError, refetch: refetchAdmissions } = useClinicData<InpatientAdmission>("inpatient-admissions");
-
-  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
   const [viewingRecord, setViewingRecord] = useState<MedicalRecord | null>(null)
@@ -218,9 +212,8 @@ export default function RekamMedisPage() {
       refetchPayments(),
       refetchEquipments(),
       refetchLabResults(),
-      refetchAdmissions(),
     ]);
-  }, [refetchRecords, refetchPatients, refetchAppointments, refetchDoctors, refetchMedicines, refetchServices, refetchPayments, refetchEquipments, refetchLabResults, refetchAdmissions]);
+  }, [refetchRecords, refetchPatients, refetchAppointments, refetchDoctors, refetchMedicines, refetchServices, refetchPayments, refetchEquipments, refetchLabResults]);
 
   useEffect(() => {
     if (!currentUser) {
@@ -439,7 +432,7 @@ export default function RekamMedisPage() {
     setEditingRecord(null)
   }
 
-  const handleView = (record: MedicalRecord) => {
+  const _handleView = (record: MedicalRecord) => {
     setViewingRecord(record)
     setIsViewDialogOpen(true)
   }
@@ -653,48 +646,6 @@ export default function RekamMedisPage() {
 
   const getPatientById = (id: string) => patients.find((p) => p.id === id)
 
-  const timelineEvents = useCallback(() => {
-    if (!selectedPatientId) return [];
-
-    const patientAppointments = appointments.filter(a => a.patientId === selectedPatientId);
-    const patientRecords = records.filter(r => r.patientId === selectedPatientId);
-    const patientLabs = labResults.filter(l => l.patientId === selectedPatientId);
-    const patientPayments = payments.filter(p => p.patientId === selectedPatientId);
-    const patientAdmissions = admissions.filter(a => a.patientId === selectedPatientId);
-
-    const events = [
-      ...patientAppointments.map(item => ({ type: 'Kunjungan', date: item.date, data: item, icon: Stethoscope })),
-      ...patientRecords.map(item => ({ type: 'Pemeriksaan', date: item.date, data: item, icon: FileText })),
-      ...patientLabs.map(item => ({ type: 'Laboratorium', date: item.performedAt, data: item, icon: Thermometer })),
-      ...patientPayments.map(item => ({ type: 'Pembayaran', date: item.paidAt, data: item, icon: Wallet })),
-      ...patientAdmissions.map(item => ({ type: 'Rawat Inap', date: item.admittedAt, data: item, icon: Hospital })),
-    ];
-
-    return events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [selectedPatientId, appointments, records, labResults, payments, admissions]);
-
-  const renderTimelineEvent = (event: ReturnType<typeof timelineEvents>[number]) => {
-    switch (event.type) {
-      case 'Kunjungan':
-        const appt = event.data as Appointment;
-        return `Kunjungan ke ${appt.doctorName} untuk ${getAppointmentServiceLabel(appt)}. Status: ${appt.status}.`;
-      case 'Pemeriksaan':
-        const record = event.data as MedicalRecord;
-        return `Diagnosis: ${record.diagnosis}. Keputusan: ${clinicalDecisionLabels[record.clinicalDecision ?? 'prescription']}.`;
-      case 'Laboratorium':
-        const lab = event.data as LabResult;
-        return `Hasil tes ${lab.testName}: ${lab.resultValue}.`;
-      case 'Pembayaran':
-        const payment = event.data as PaymentRecord;
-        return `Pembayaran sebesar ${formatCurrency(payment.amount)} via ${payment.method}.`;
-      case 'Rawat Inap':
-        const admission = event.data as InpatientAdmission;
-        return `Masuk rawat inap di ${admission.ward || 'ruang'}. Status: ${admission.status}.`;
-      default:
-        return 'Aktivitas tidak diketahui.';
-    }
-  };
-
   const availableMedicines = medicines.filter((m) => m.stock > 0 && m.status !== "Habis")
   const availableEquipments = equipments.filter((e) => e.status === "Tersedia" && e.condition === "Baik")
   const viewingRecordLabResults = viewingRecord
@@ -703,8 +654,8 @@ export default function RekamMedisPage() {
         .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())
     : []
 
-  const isLoading = recordsLoading || patientsLoading || appointmentsLoading || doctorsLoading || medicinesLoading || servicesLoading || paymentsLoading || equipmentsLoading || labResultsLoading || admissionsLoading;
-  const combinedError = recordsError || patientsError || appointmentsError || doctorsError || medicinesError || servicesError || paymentsError || equipmentsError || labResultsError || admissionsError;
+  const isLoading = recordsLoading || patientsLoading || appointmentsLoading || doctorsLoading || medicinesLoading || servicesLoading || paymentsLoading || equipmentsLoading || labResultsLoading;
+  const combinedError = recordsError || patientsError || appointmentsError || doctorsError || medicinesError || servicesError || paymentsError || equipmentsError || labResultsError;
 
   const handleRetry = () => {
     if (recordsError) refetchRecords();
@@ -716,7 +667,6 @@ export default function RekamMedisPage() {
     if (paymentsError) refetchPayments();
     if (equipmentsError) refetchEquipments();
     if (labResultsError) refetchLabResults();
-    if (admissionsError) refetchAdmissions();
   };
 
   if (isLoading) return <DataLoading />;
@@ -1485,75 +1435,6 @@ export default function RekamMedisPage() {
           </form>
         </DialogContent>
       </Dialog>
-
-      {/* Search and Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Linimasa Rekam Medis Pasien</CardTitle>
-          <CardDescription>
-            Pilih pasien untuk melihat riwayat lengkap aktivitas medis mereka secara kronologis.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-6">
-            <div className="max-w-sm">
-              <Label>Pilih Pasien</Label>
-              <Select onValueChange={setSelectedPatientId} value={selectedPatientId ?? ""}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Cari nama atau No. RM pasien..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {patients.map(p => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name} ({p.noRM})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {selectedPatientId ? (
-              timelineEvents().length > 0 ? (
-                <div className="space-y-4">
-                  {timelineEvents().map((event, index) => {
-                    const Icon = event.icon;
-                    return (
-                      <div key={index} className="flex items-start gap-4">
-                        <div className="flex flex-col items-center">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-full border bg-transparent">
-                            <Icon className="h-5 w-5 text-muted-foreground" />
-                          </div>
-                          {index < timelineEvents().length - 1 && (
-                            <div className="w-px grow bg-border" />
-                          )}
-                        </div>
-                        <div className="flex-1 pt-1.5">
-                          <p className="font-semibold">{event.type}</p>
-                          <p className="text-xs text-muted-foreground">{formatDate(event.date)}</p>
-                          <p className="mt-1 text-sm">{renderTimelineEvent(event)}</p>
-                          {(event.type === 'Pemeriksaan') && (
-                             <div className="mt-2">
-                               <Button variant="outline" size="sm" onClick={() => handleView(event.data as MedicalRecord)}>Lihat Detail</Button>
-                             </div>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              ) : (
-                <div className="text-center py-10">
-                  <p className="text-muted-foreground">Belum ada aktivitas medis yang tercatat untuk pasien ini.</p>
-                </div>
-              )
-            ) : (
-              <div className="text-center py-10">
-                <p className="text-muted-foreground">Silakan pilih pasien untuk menampilkan linimasa rekam medis.</p>
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

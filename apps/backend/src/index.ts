@@ -14,7 +14,6 @@ import { attachRequestContext } from "./middlewares/requestContext";
 import { initDataStore } from "./models/store";
 import { authRouter } from "./routes/auth";
 import { registerCollectionRoutes } from "./routes/collections";
-import { communicationRouter } from "./routes/communication";
 import { documentsRouter } from "./routes/documents";
 import { hospitalRouter } from "./routes/hospital";
 import { insuranceRouter } from "./routes/insurance";
@@ -63,7 +62,6 @@ export function createApp() {
   apiRouter.use("/reports", reportsRouter)
   apiRouter.use("/insurance", insuranceRouter)
   apiRouter.use("/hospital", hospitalRouter)
-  apiRouter.use("/communications", communicationRouter)
   apiRouter.use("/documents", documentsRouter)
   apiRouter.use("/workflows", workflowRouter)
 
