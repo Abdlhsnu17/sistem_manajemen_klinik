@@ -8,6 +8,7 @@ import {
     NODE_ENV,
 } from "../config/appConfig";
 import type { User } from "../types";
+import { createHttpError } from "../utils/httpError";
 
 export interface AuthTokenPayload {
   id: string
@@ -60,7 +61,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   const bearerToken = header?.startsWith("Bearer ") ? header.slice("Bearer ".length) : undefined
   const token = bearerToken || parseCookie(req.headers.cookie, AUTH_COOKIE_NAME)
   if (!token) {
-    return res.status(401).json({ message: "Token akses diperlukan" })
+    throw createHttpError(401, "Token akses diperlukan")
   }
 
   try {
@@ -68,20 +69,20 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     next()
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
-      return res.status(401).json({ message: "Sesi Anda telah berakhir, silakan login kembali." })
+      return next(createHttpError(401, "Sesi Anda telah berakhir, silakan login kembali."))
     }
     if (error instanceof jwt.JsonWebTokenError) {
-      return res.status(401).json({ message: "Token akses tidak valid." })
+      return next(createHttpError(401, "Token akses tidak valid."))
     }
     // Menangani error tak terduga lainnya
-    return res.status(401).json({ message: "Otentikasi gagal karena error server." })
+    return next(createHttpError(401, "Otentikasi gagal karena error server."))
   }
 }
 
 export function requireRole(...roles: User["role"][]) {
   return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.user || (req.user.role !== "super-admin" && !roles.includes(req.user.role))) {
-      return res.status(403).json({ message: "Anda tidak memiliki akses untuk aksi ini" })
+    if (!req.user || (req.user.role !== "admin" && !roles.includes(req.user.role))) {
+      throw createHttpError(403, "Anda tidak memiliki akses untuk aksi ini")
     }
     next()
   }
@@ -94,7 +95,7 @@ export function requireOwnershipOrRole(...roles: User["role"][]) {
 
     if (!user) {
       // This should not happen if requireAuth is used before this middleware
-      return res.status(401).json({ message: "Otentikasi diperlukan" });
+      throw createHttpError(401, "Otentikasi diperlukan");
     }
 
     // Allow if user is updating their own profile
@@ -102,11 +103,11 @@ export function requireOwnershipOrRole(...roles: User["role"][]) {
       return next();
     }
 
-    // Allow if user has one of the required roles (super-admin is implicitly allowed by requireRole logic)
-    if (user.role !== "super-admin" && !roles.includes(user.role)) {
-      return res.status(403).json({ message: "Anda tidak memiliki akses untuk aksi ini" });
+    // Allow if user has one of the required roles (admin is implicitly allowed)
+    if (user.role !== "admin" && !roles.includes(user.role)) {
+      throw createHttpError(403, "Anda tidak memiliki akses untuk aksi ini");
     }
-    
+
     next();
   };
 }

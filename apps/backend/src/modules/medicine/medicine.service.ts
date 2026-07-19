@@ -31,7 +31,7 @@ const create = async (payload: NewMedicinePayload): Promise<Medicine> => {
     
     const createdMedicine = await medicineRepository.findById(newMedicine.id);
     if (!createdMedicine) {
-        throw new Error('Gagal membuat atau mengambil data obat setelah proses simpan.');
+        throw createHttpError(500, 'Gagal membuat atau mengambil data obat setelah proses simpan.');
     }
 
     return createdMedicine;
@@ -70,7 +70,7 @@ const update = async (id: string, payload: Partial<Medicine>): Promise<Medicine>
 
     const updatedMedicine = await medicineRepository.findById(id);
     if (!updatedMedicine) {
-        throw new Error('Gagal mengambil data obat setelah proses pembaruan.');
+        throw createHttpError(500, 'Gagal mengambil data obat setelah proses pembaruan.');
     }
     
     return updatedMedicine;

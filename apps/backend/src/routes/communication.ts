@@ -3,9 +3,10 @@ import { body } from "express-validator";
 import { requireRole } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 import { CommunicationService } from "../services/communicationService";
+import { createHttpError } from "../utils/httpError";
 
 export const communicationRouter = Router()
-const requireCommunicationAccess = requireRole("admin", "resepsionis")
+const requireCommunicationAccess = requireRole("admin", "umum")
 
 /**
  * @openapi
@@ -73,7 +74,7 @@ communicationRouter.post("/notifications/:id/sent", requireCommunicationAccess, 
   try {
     const updated = await CommunicationService.markAsSent(req.params.id)
     if (!updated) {
-      return res.status(404).json({ message: "Notifikasi tidak ditemukan" })
+      throw createHttpError(404, "Notifikasi tidak ditemukan")
     }
     res.json(updated)
   } catch (error) {
@@ -111,7 +112,7 @@ communicationRouter.get("/surveys", requireCommunicationAccess, async (req, res,
  */
 communicationRouter.post(
   "/surveys",
-  requireRole("pasien", "admin", "resepsionis"),
+  requireRole("umum", "admin"),
   validate([
     body("patientId").isString().trim().notEmpty(),
     body("rating").isInt({ min: 1, max: 5 }),

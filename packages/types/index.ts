@@ -1,16 +1,10 @@
 export const USER_ROLES = [
-  "super-admin",
   "admin",
-  "admin-ruangan",
   "dokter",
   "bidan",
   "perawat",
-  "apoteker",
-  "analis-lab",
-  "resepsionis",
-  "kasir",
-  "manajemen",
-  "pasien",
+  "teknis",
+  "umum",
 ] as const
 
 export type UserRole = (typeof USER_ROLES)[number]

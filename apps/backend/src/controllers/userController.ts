@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import * as userService from "../services/userService";
 import { sanitizeUser } from "../utils";
+import { createHttpError } from "../utils/httpError";
 
 export async function updateAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -8,13 +9,11 @@ export async function updateAvatar(req: Request, res: Response, next: NextFuncti
     const file = req.file;
 
     if (!userId) {
-      res.status(401).json({ message: "Otentikasi diperlukan." });
-      return;
+      throw createHttpError(401, "Otentikasi diperlukan.");
     }
 
     if (!file) {
-      res.status(400).json({ message: "File avatar tidak ditemukan." });
-      return;
+      throw createHttpError(400, "File avatar tidak ditemukan.");
     }
 
     const updatedUser = await userService.updateAvatar(userId, file.path);

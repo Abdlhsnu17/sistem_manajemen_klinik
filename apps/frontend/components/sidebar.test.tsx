@@ -35,15 +35,6 @@ describe("Sidebar", () => {
     expect(screen.getByText("Pengguna")).toBeInTheDocument()
   })
 
-  it("menampilkan semua menu untuk role super-admin", () => {
-    mockGetCurrentUser.mockReturnValue({ name: "Super Admin", role: "super-admin" })
-    render(<Sidebar />)
-    expect(screen.getByText("Dashboard")).toBeInTheDocument()
-    expect(screen.getByText("Pengguna")).toBeInTheDocument()
-    expect(screen.getByText("Pengaturan")).toBeInTheDocument()
-    expect(screen.queryByText("Audit Log")).not.toBeInTheDocument()
-  })
-
   it("tidak memuat route modul yang belum punya halaman", () => {
     const staleRoutes = new Set([
       "/audit",
@@ -57,16 +48,16 @@ describe("Sidebar", () => {
     expect(routes.some((route) => staleRoutes.has(route))).toBe(false)
   })
 
-  it("menyembunyikan menu yang tidak diizinkan untuk role apoteker", () => {
-    mockGetCurrentUser.mockReturnValue({ name: "Apoteker", role: "apoteker" })
+  it("menyembunyikan menu yang tidak diizinkan untuk role teknis", () => {
+    mockGetCurrentUser.mockReturnValue({ name: "Teknis", role: "teknis" })
     render(<Sidebar />)
     expect(screen.getByRole("link", { name: "Farmasi" })).toBeInTheDocument()
     expect(screen.queryByText("Dokter")).not.toBeInTheDocument()
     expect(screen.queryByText("Pengguna")).not.toBeInTheDocument()
   })
 
-  it("menampilkan fitur dasar untuk role pasien", () => {
-    mockGetCurrentUser.mockReturnValue({ name: "Pasien", role: "pasien" })
+  it("menampilkan fitur dasar untuk role umum", () => {
+    mockGetCurrentUser.mockReturnValue({ name: "Umum", role: "umum" })
     render(<Sidebar />)
     expect(screen.getByText("Dashboard")).toBeInTheDocument()
     expect(screen.getByText("Dokter")).toBeInTheDocument()

@@ -292,38 +292,19 @@ const paymentOptions = [
 ]
 
 const dashboardQuickAccessByRole: Partial<Record<User["role"], string[]>> = {
-  "super-admin": [
-    "/pasien",
-    "/pengguna",
-    "/layanan-klinis",
-    "/dokter",
-    "/pengaturan",
-    "/laporan",
-  ],
   admin: [
     "/antrian",
     "/pasien",
     "/pemeriksaan",
-    "/farmasi",
     "/pembayaran",
+    "/pengguna",
     "/laporan",
-  ],
-  "admin-ruangan": [
-    "/antrian",
-    "/pasien",
-    "/rawat-inap",
-    "/pemeriksaan",
-    "/laboratorium",
-    "/pembayaran",
   ],
   dokter: ["/antrian", "/pemeriksaan", "/laboratorium", "/pasien"],
   perawat: ["/antrian", "/rawat-inap", "/pemeriksaan", "/laboratorium", "/pasien"],
   bidan: ["/antrian", "/pemeriksaan", "/laboratorium", "/pasien"],
-  resepsionis: ["/antrian", "/pembayaran", "/asuransi", "/komunikasi"],
-  apoteker: ["/farmasi", "/depo-farmasi", "/pembayaran"],
-  "analis-lab": ["/laboratorium"],
-  kasir: ["/pembayaran"],
-  manajemen: ["/laporan", "/pembayaran", "/pasien"],
+  teknis: ["/farmasi", "/depo-farmasi", "/laboratorium", "/pembayaran"],
+  umum: ["/antrian", "/pembayaran", "/asuransi", "/komunikasi", "/laporan", "/pasien"],
 }
 
 export default function DashboardPage() {

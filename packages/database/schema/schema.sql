@@ -8,6 +8,7 @@
 CREATE DATABASE IF NOT EXISTS `sistem_klinik` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE `sistem_klinik`;
 
+
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
@@ -621,7 +622,7 @@ CREATE TABLE `users` (
   `username` varchar(64) COLLATE utf8mb4_general_ci NOT NULL,
   `name` varchar(128) COLLATE utf8mb4_general_ci NOT NULL,
   `email` varchar(128) COLLATE utf8mb4_general_ci NOT NULL,
-  `role` varchar(64) COLLATE utf8mb4_general_ci NOT NULL,
+  `role` enum('admin','dokter','bidan','perawat','teknis','umum') COLLATE utf8mb4_general_ci NOT NULL,
   `password` varchar(255) COLLATE utf8mb4_general_ci NOT NULL,
   `avatarUrl` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
   `createdAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,

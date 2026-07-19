@@ -6,10 +6,10 @@ import { WorkflowService } from "../services/workflowService";
 
 export const workflowRouter = Router()
 
-const requireVisitWorkflowAccess = requireRole("admin", "admin-ruangan", "resepsionis", "dokter", "bidan", "perawat")
-const requireMedicalFinalizeAccess = requireRole("admin", "admin-ruangan", "dokter", "bidan")
-const requireBillingAccess = requireRole("admin", "admin-ruangan", "resepsionis", "kasir")
-const requirePharmacyAccess = requireRole("admin", "admin-ruangan", "apoteker", "dokter", "bidan", "perawat")
+const requireVisitWorkflowAccess = requireRole("admin", "umum", "dokter", "bidan", "perawat")
+const requireMedicalFinalizeAccess = requireRole("admin", "dokter", "bidan")
+const requireBillingAccess = requireRole("admin", "umum")
+const requirePharmacyAccess = requireRole("admin", "teknis", "dokter", "bidan", "perawat")
 
 /**
  * @openapi

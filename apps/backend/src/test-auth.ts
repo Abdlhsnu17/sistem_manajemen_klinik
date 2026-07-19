@@ -13,7 +13,7 @@ async function main() {
         password: "password123",
         name: "Test User",
         email: "test@example.com",
-        role: "pasien",
+        role: "umum",
       }),
     })
     const registerData = await registerRes.json()

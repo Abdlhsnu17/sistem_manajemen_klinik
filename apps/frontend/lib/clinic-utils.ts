@@ -1,5 +1,5 @@
 import type { FinancialSummary, MorbidityEntry, VisitCounts } from "./api-client";
-import { apiClient } from "./api-client";
+import { apiClient, isForbiddenApiError } from "./api-client";
 import {
     createPatient as createPatientApi,
     deletePatient as deletePatientApi,
@@ -240,7 +240,7 @@ export async function getAppointments(): Promise<Appointment[]> {
     cache.set("appointments", data)
     return data
   } catch (error) {
-    if (error instanceof Error && error.message.includes("Anda tidak memiliki akses")) {
+    if (isForbiddenApiError(error)) {
       return []
     }
     throw error
@@ -617,7 +617,7 @@ export async function getMedicines(): Promise<Medicine[]> {
     cache.set("medicines", data)
     return data
   } catch (error) {
-    if (error instanceof Error && error.message.includes("Anda tidak memiliki akses")) {
+    if (isForbiddenApiError(error)) {
       return []
     }
     throw error

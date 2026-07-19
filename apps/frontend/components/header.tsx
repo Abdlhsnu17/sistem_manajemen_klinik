@@ -6,6 +6,7 @@ import { getMedicines, getTodayAppointments } from "@/lib/clinic-utils"
 import { Bell, Clock3, Menu, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { cn } from "@/lib/utils"
+import type { SafeUser } from "@/lib/auth-types"
 
 type NotificationItem = {
   id: string
@@ -18,11 +19,21 @@ type NotificationItem = {
 interface HeaderProps {
   onToggleMobileSidebar: () => void
   isMobileSidebarOpen: boolean
+  userRole: SafeUser["role"]
 }
+
+const APPOINTMENT_NOTIFICATION_ROLES = new Set<SafeUser["role"]>([
+  "admin", "umum", "dokter", "bidan", "perawat",
+])
+
+const MEDICINE_NOTIFICATION_ROLES = new Set<SafeUser["role"]>([
+  "admin", "teknis", "dokter", "bidan", "perawat",
+])
 
 export default function Header({
   onToggleMobileSidebar,
   isMobileSidebarOpen,
+  userRole,
 }: HeaderProps) {
   const [currentTime, setCurrentTime] = useState(new Date())
   const [rawNotifications, setRawNotifications] = useState<NotificationItem[]>([])
@@ -59,7 +70,9 @@ export default function Header({
 
     const loadNotifications = async () => {
       try {
-        const appointments = await getTodayAppointments()
+        const appointments = APPOINTMENT_NOTIFICATION_ROLES.has(userRole)
+          ? await getTodayAppointments()
+          : []
         const items: NotificationItem[] = []
 
         const waitingAppointments = appointments.filter((appointment) =>
@@ -106,9 +119,9 @@ export default function Header({
           })
         }
 
-        const lowStockMedicines = (await getMedicines()).filter(
-          (medicine) => medicine.stock <= medicine.minStock
-        )
+        const lowStockMedicines = MEDICINE_NOTIFICATION_ROLES.has(userRole)
+          ? (await getMedicines()).filter((medicine) => medicine.stock <= medicine.minStock)
+          : []
 
         lowStockMedicines.slice(0, 2).forEach((medicine) => {
           const medicineSignature = `${medicine.id}-${medicine.stock}-${medicine.minStock}`
@@ -133,7 +146,7 @@ export default function Header({
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [userRole])
 
   useEffect(() => {
     if (typeof window === "undefined") return

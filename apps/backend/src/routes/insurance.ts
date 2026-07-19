@@ -3,9 +3,10 @@ import { body } from "express-validator";
 import { requireRole } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 import { InsuranceService } from "../services/insuranceService";
+import { createHttpError } from "../utils/httpError";
 
 export const insuranceRouter = Router()
-const requireInsuranceAccess = requireRole("admin", "admin-ruangan", "resepsionis")
+const requireInsuranceAccess = requireRole("admin", "umum")
 
 /**
  * @openapi
@@ -79,7 +80,7 @@ insuranceRouter.put(
     try {
       const updated = await InsuranceService.updateProfile(req.params.id, req.body)
       if (!updated) {
-        return res.status(404).json({ message: "Profil asuransi tidak ditemukan" })
+        throw createHttpError(404, "Profil asuransi tidak ditemukan")
       }
       res.json(updated)
     } catch (error) {
@@ -92,7 +93,7 @@ insuranceRouter.delete("/profiles/:id", requireInsuranceAccess, async (req, res,
   try {
     const deleted = await InsuranceService.deleteProfile(req.params.id)
     if (!deleted) {
-      return res.status(404).json({ message: "Profil asuransi tidak ditemukan" })
+      throw createHttpError(404, "Profil asuransi tidak ditemukan")
     }
     return res.status(204).end()
   } catch (error) {

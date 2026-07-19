@@ -116,7 +116,7 @@ describe("Auth routes", () => {
         password: "123",
         name: "Budi",
         email: "budi@example.com",
-        role: "resepsionis",
+        role: "umum",
       })
       expect(res.status).toBe(400)
     })
@@ -127,7 +127,7 @@ describe("Auth routes", () => {
         password: "rahasia123",
         name: "Budi",
         email: "bukan-email",
-        role: "resepsionis",
+        role: "umum",
       })
       expect(res.status).toBe(400)
     })
@@ -140,16 +140,16 @@ describe("Auth routes", () => {
         password: "rahasia123",
         name: "Budi",
         email: "budi@example.com",
-        role: "resepsionis",
+        role: "umum",
       })
       expect(res.status).toBe(201)
       expect(res.body.user.username).toBe("budi")
-      expect(res.body.user.role).toBe("pasien")
+      expect(res.body.user.role).toBe("umum")
       expect(res.body.user.password).toBeUndefined()
       expect(res.body.token).toBeUndefined()
       expect(res.headers["set-cookie"]?.[0]).toContain("clinic_auth_token=")
       expect(mockedAuthService.createUser).toHaveBeenCalledWith(
-        expect.objectContaining({ username: "budi", role: "pasien" })
+        expect.objectContaining({ username: "budi", role: "umum" })
       )
     })
   })

@@ -41,7 +41,7 @@ export const DEFAULT_SUPER_ADMIN_USER: User = {
   username: "superadmin",
   name: "Super Admin",
   email: "superadmin@klinik.com",
-  role: "super-admin",
+  role: "admin",
   password: "$2a$10$BwgPdpkApXgOu0GaTvfN/uZjaGqfjkzN62nibdV.k4erO2mkFFrx6",
   createdAt: "2026-01-01T00:00:00.000Z",
 }

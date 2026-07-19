@@ -78,7 +78,7 @@ const createTableStatements = [
     username varchar(64) NOT NULL,
     name varchar(128) NOT NULL,
     email varchar(128) NOT NULL,
-    role varchar(64) NOT NULL,
+    role enum('admin','dokter','bidan','perawat','teknis','umum') NOT NULL,
     password varchar(255) NOT NULL,
     avatarUrl varchar(255) DEFAULT NULL,
     createdAt datetime NOT NULL DEFAULT current_timestamp(),

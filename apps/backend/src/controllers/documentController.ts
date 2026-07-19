@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { access, unlink } from "fs/promises";
 import { DocumentService } from "../services/documentService";
 import type { DocumentCategory } from "../types";
+import { createHttpError } from "../utils/httpError";
 
 const DOCUMENT_CATEGORIES: DocumentCategory[] = [
   "laporan-barang-masuk",
@@ -42,7 +43,7 @@ export class DocumentController {
   static async getOne(req: Request, res: Response, next: NextFunction) {
     try {
       const document = await DocumentService.findById(req.params.id)
-      if (!document) return res.status(404).json({ message: "Dokumen tidak ditemukan" })
+      if (!document) throw createHttpError(404, "Dokumen tidak ditemukan")
       res.json(document)
     } catch (error) {
       next(error)
@@ -52,7 +53,7 @@ export class DocumentController {
   static async view(req: Request, res: Response, next: NextFunction) {
     try {
       const document = await DocumentService.findById(req.params.id)
-      if (!document) return res.status(404).json({ message: "Dokumen tidak ditemukan" })
+      if (!document) throw createHttpError(404, "Dokumen tidak ditemukan")
 
       const filePath = DocumentService.getFilePath(document.filename)
       await access(filePath)
@@ -63,7 +64,7 @@ export class DocumentController {
       })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        return res.status(404).json({ message: "File tidak ditemukan" })
+        return next(createHttpError(404, "File tidak ditemukan"))
       }
       next(error)
     }
@@ -73,18 +74,18 @@ export class DocumentController {
     try {
       const file = req.file
       if (!file) {
-        return res.status(400).json({ message: "File diperlukan" })
+        throw createHttpError(400, "File diperlukan")
       }
 
       const { title, category, description, uploader, patientId, medicalRecordId, labOrderId, insuranceClaimId } = req.body
       if (!title || typeof title !== "string" || !title.trim()) {
         await cleanupUploadedFile(file)
-        return res.status(400).json({ message: "Judul dokumen diperlukan" })
+        throw createHttpError(400, "Judul dokumen diperlukan")
       }
 
       if (!isValidCategory(category)) {
         await cleanupUploadedFile(file)
-        return res.status(400).json({ message: "Kategori dokumen tidak valid" })
+        throw createHttpError(400, "Kategori dokumen tidak valid")
       }
 
       const document = await DocumentService.create({
@@ -111,14 +112,14 @@ export class DocumentController {
   static async download(req: Request, res: Response, next: NextFunction) {
     try {
       const document = await DocumentService.findById(req.params.id)
-      if (!document) return res.status(404).json({ message: "Dokumen tidak ditemukan" })
+      if (!document) throw createHttpError(404, "Dokumen tidak ditemukan")
 
       const filePath = DocumentService.getFilePath(document.filename)
       await access(filePath)
       res.download(filePath, document.originalName)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        return res.status(404).json({ message: "File tidak ditemukan" })
+        return next(createHttpError(404, "File tidak ditemukan"))
       }
       next(error)
     }
@@ -127,7 +128,7 @@ export class DocumentController {
   static async delete(req: Request, res: Response, next: NextFunction) {
     try {
       const deleted = await DocumentService.delete(req.params.id)
-      if (!deleted) return res.status(404).json({ message: "Dokumen tidak ditemukan" })
+      if (!deleted) throw createHttpError(404, "Dokumen tidak ditemukan")
       res.status(204).send()
     } catch (error) {
       next(error)

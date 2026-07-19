@@ -1,12 +1,13 @@
 import type { NextFunction, Request, Response } from 'express';
 import { medicineService } from './medicine.service';
+import { createHttpError } from '../../utils/httpError';
 
 const createMedicine = async (req: Request, res: Response, next: NextFunction) => {
   try {
     // Validasi dasar
     const { name, category, stock, price, sellPrice, expiryDate } = req.body;
     if (!name || !category || stock === undefined || (price === undefined && sellPrice === undefined) || !expiryDate) {
-      return res.status(400).json({ message: 'Input tidak lengkap. Pastikan nama, kategori, stok, harga, dan tanggal kedaluwarsa terisi.' });
+      throw createHttpError(400, 'Input tidak lengkap. Pastikan nama, kategori, stok, harga, dan tanggal kedaluwarsa terisi.');
     }
 
     const newMedicine = await medicineService.create({

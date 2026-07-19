@@ -56,12 +56,10 @@ export default function LaboratoriumPage() {
     // Roles that can access the lab page
     const allowedRoles: User["role"][] = [
       "admin",
-      "super-admin",
-      "admin-ruangan",
       "dokter",
       "perawat",
       "bidan",
-      "analis-lab",
+      "teknis",
     ];
     if (!hasRole(allowedRoles)) {
       router.push("/dashboard");

@@ -51,7 +51,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Ringkasan aktivitas dan indikator utama klinik.",
         href: "/dashboard",
         icon: LayoutDashboard,
-        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan", "resepsionis", "apoteker", "kasir", "manajemen", "pasien"],
+        roles: ["admin", "dokter", "perawat", "bidan", "teknis", "umum"],
         toneClassName: "bg-primary/10 text-primary",
       },
       {
@@ -59,7 +59,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Satu pintu untuk input pasien baru, pendaftaran kunjungan, dan antrian.",
         href: "/antrian",
         icon: CalendarDays,
-        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan", "resepsionis"],
+        roles: ["admin", "dokter", "perawat", "bidan", "umum"],
         toneClassName: "bg-chart-4/15 text-chart-4",
       },
       {
@@ -67,7 +67,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Kelola data identitas dan kontak pasien untuk kebutuhan administrasi lanjutan.",
         href: "/pasien",
         icon: Users,
-        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan"],
+        roles: ["admin", "dokter", "perawat", "bidan"],
         toneClassName: "bg-chart-1/10 text-chart-1",
       },
     ],
@@ -82,7 +82,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Catat diagnosis, tindakan, resep, dan riwayat pasien.",
         href: "/pemeriksaan",
         icon: FileText,
-        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan"],
+        roles: ["admin", "dokter", "perawat", "bidan"],
         toneClassName: "bg-chart-5/10 text-chart-5",
       },
       {
@@ -90,7 +90,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Kelola kamar, bed, admisi, dan visit dokter.",
         href: "/rawat-inap",
         icon: BedDouble,
-        roles: ["admin", "admin-ruangan", "perawat", "dokter"],
+        roles: ["admin", "perawat", "dokter"],
         toneClassName: "bg-chart-2/10 text-chart-2",
       },
       {
@@ -98,7 +98,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Input dan telusuri hasil pemeriksaan penunjang.",
         href: "/laboratorium",
         icon: FlaskConical,
-        roles: ["admin", "admin-ruangan", "dokter", "perawat", "bidan", "analis-lab"],
+        roles: ["admin", "dokter", "perawat", "bidan", "teknis"],
         toneClassName: "bg-chart-3/10 text-chart-3",
       },
       {
@@ -106,7 +106,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Atur profil, spesialisasi, dan jadwal dokter.",
         href: "/dokter",
         icon: Stethoscope,
-        roles: ["admin", "admin-ruangan", "pasien"],
+        roles: ["admin", "umum"],
         toneClassName: "bg-accent/15 text-accent",
       },
     ],
@@ -121,7 +121,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Verifikasi e-resep dan proses penyerahan obat.",
         href: "/farmasi",
         icon: Package,
-        roles: ["admin", "admin-ruangan", "apoteker"],
+        roles: ["admin", "teknis"],
         toneClassName: "bg-chart-2/10 text-chart-2",
       },
       {
@@ -129,7 +129,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Pantau stok, kategori, dan ketersediaan obat.",
         href: "/depo-farmasi",
         icon: Warehouse,
-        roles: ["admin", "admin-ruangan", "apoteker"],
+        roles: ["admin", "teknis"],
         toneClassName: "bg-chart-5/10 text-chart-5",
       },
     ],
@@ -144,7 +144,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Catat pembayaran dan metode transaksi pasien.",
         href: "/pembayaran",
         icon: CreditCard,
-        roles: ["admin", "admin-ruangan", "resepsionis", "apoteker", "kasir"],
+        roles: ["admin", "umum", "teknis"],
         toneClassName: "bg-primary/10 text-primary",
       },
       {
@@ -152,7 +152,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Kelola profil penjamin dan verifikasi peserta.",
         href: "/asuransi",
         icon: ShieldCheck,
-        roles: ["admin", "admin-ruangan", "resepsionis"],
+        roles: ["admin", "umum"],
         toneClassName: "bg-chart-1/10 text-chart-1",
       },
       {
@@ -160,7 +160,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Analisis kunjungan, pendapatan, dan performa layanan.",
         href: "/laporan",
         icon: ChartBar,
-        roles: ["admin", "admin-ruangan", "manajemen"],
+        roles: ["admin"],
         toneClassName: "bg-chart-5/10 text-chart-5",
       },
     ],
@@ -176,7 +176,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Kelola katalog layanan, durasi, dan tarif.",
         href: "/layanan-klinis",
         icon: ClipboardList,
-        roles: ["admin", "admin-ruangan", "pasien"],
+        roles: ["admin", "umum"],
         toneClassName: "bg-primary/10 text-primary",
       },
       {
@@ -184,7 +184,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Kelola inventori, kondisi, dan jadwal pemeliharaan.",
         href: "/alat-medis",
         icon: Wrench,
-        roles: ["admin", "admin-ruangan"],
+        roles: ["admin"],
         toneClassName: "bg-chart-4/15 text-chart-4",
       },
       {
@@ -192,7 +192,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Kirim pengingat dan kelola survei kepuasan.",
         href: "/komunikasi",
         icon: MessageCircle,
-        roles: ["admin", "resepsionis"],
+        roles: ["admin", "umum"],
         toneClassName: "bg-chart-2/10 text-chart-2",
       },
       {
@@ -200,7 +200,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Simpan dan unduh dokumen operasional klinik.",
         href: "/unggahan",
         icon: UploadCloud,
-        roles: ["admin", "admin-ruangan", "super-admin"],
+        roles: ["admin"],
         toneClassName: "bg-chart-3/10 text-chart-3",
       },
     ],
@@ -215,7 +215,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Kelola akun, peran, dan akses pengguna.",
         href: "/pengguna",
         icon: UserCog,
-        roles: ["admin", "super-admin"],
+        roles: ["admin"],
         toneClassName: "bg-primary/10 text-primary",
       },
       {
@@ -223,20 +223,7 @@ export const moduleSections: ModuleSection[] = [
         description: "Atur profil pengguna, tema, dan setelan sistem.",
         href: "/pengaturan",
         icon: Settings,
-        roles: [
-          "super-admin",
-          "admin",
-          "admin-ruangan",
-          "dokter",
-          "perawat",
-          "bidan",
-          "resepsionis",
-          "apoteker",
-          "analis-lab",
-          "kasir",
-          "manajemen",
-          "pasien",
-        ],
+        roles: ["admin", "dokter", "perawat", "bidan", "teknis", "umum"],
         toneClassName: "bg-transparent text-muted-foreground",
       },
     ],
@@ -253,9 +240,9 @@ export function getAllowedModuleSections(role?: UserRole | null, allowedHrefs?: 
         ? section.items.filter(
             (item) =>
               allowedHrefs.has(item.href) &&
-              (role === "super-admin" || item.roles.includes(role))
+              (role === "admin" || item.roles.includes(role))
           )
-        : role === "super-admin"
+        : role === "admin"
         ? section.items
         : section.items.filter((item) => item.roles.includes(role)),
     }))

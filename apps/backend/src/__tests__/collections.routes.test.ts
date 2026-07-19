@@ -12,7 +12,7 @@ jest.mock("../services/pharmacyService", () => ({
 const mockedCollectionService = CollectionService as jest.Mocked<typeof CollectionService>
 const authHeader = `Bearer ${signAuthToken({ id: "1", username: "admin", role: "admin" })}`
 const authCookie = `${AUTH_COOKIE_NAME}=${signAuthToken({ id: "1", username: "admin", role: "admin" })}`
-const patientAuthHeader = `Bearer ${signAuthToken({ id: "2", username: "pasien", role: "pasien" })}`
+const patientAuthHeader = `Bearer ${signAuthToken({ id: "2", username: "pasien", role: "umum" })}`
 
 describe("Collections routes (patients)", () => {
   const app = createApp()
@@ -21,7 +21,7 @@ describe("Collections routes (patients)", () => {
     mockedCollectionService.list.mockResolvedValue([{ id: "1", name: "Budi" }] as any)
     const res = await request(app).get("/api/patients").set("Authorization", authHeader)
     expect(res.status).toBe(200)
-    expect(res.body).toHaveLength(1)
+    expect(res.body.data).toHaveLength(1)
   })
 
   it("menerima token dari cookie HttpOnly", async () => {
@@ -41,12 +41,10 @@ describe("Collections routes (patients)", () => {
     expect(res.status).toBe(401)
   })
 
-  it("menolak role pasien pada endpoint laporan dan dokumen internal", async () => {
+  it("menolak role umum pada endpoint laporan (admin-only)", async () => {
     const reportsRes = await request(app).get("/api/reports/keuangan").set("Authorization", patientAuthHeader)
-    const documentsRes = await request(app).get("/api/documents").set("Authorization", patientAuthHeader)
 
     expect(reportsRes.status).toBe(403)
-    expect(documentsRes.status).toBe(403)
   })
 
   it("POST /api/patients menolak body tanpa field wajib", async () => {
@@ -92,11 +90,18 @@ describe("Collections routes (generic collection without specific schema)", () =
   })
 
   it("POST /api/clinic-settings menerima body yang berisi data", async () => {
-    mockedCollectionService.createItem.mockResolvedValue({ id: "1", name: "Klinik A" } as any)
+    const payload = {
+      name: "Klinik A",
+      address: "Jl. Sudirman No. 1",
+      phone: "0211234567",
+      email: "klinik@example.com",
+      operationalHours: "08:00 - 20:00",
+    }
+    mockedCollectionService.createItem.mockResolvedValue({ id: "1", ...payload } as any)
     const res = await request(app)
       .post("/api/clinic-settings")
       .set("Authorization", authHeader)
-      .send({ name: "Klinik A" })
+      .send(payload)
     expect(res.status).toBe(201)
   })
 })

@@ -42,6 +42,23 @@ type ApiEnvelope<T> = {
   requestId?: string
 }
 
+export class ApiClientError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly method: string,
+    readonly path: string,
+    readonly requestId: string | null = null,
+  ) {
+    super(message)
+    this.name = "ApiClientError"
+  }
+}
+
+export function isForbiddenApiError(error: unknown): error is ApiClientError {
+  return error instanceof ApiClientError && error.status === 403
+}
+
 function isApiEnvelope<T>(payload: unknown): payload is ApiEnvelope<T> {
   if (!payload || typeof payload !== "object") return false
   return Object.prototype.hasOwnProperty.call(payload, "data")
@@ -123,14 +140,19 @@ class ApiClient {
         fallbackMessage: "Permintaan ditolak server.",
       })
 
-      logClientError(new Error(message), {
-        module: "api",
-        action: "backend response",
-        method,
-        path,
-        status: response.status,
-      })
-      throw new Error(message)
+      // Rejected 4xx requests are expected application outcomes and are handled
+      // by their callers. Logging them with console.error makes Next.js display a
+      // misleading development error overlay even when the rejection is handled.
+      if (response.status >= 500) {
+        logClientError(new Error(message), {
+          module: "api",
+          action: "backend response",
+          method,
+          path,
+          status: response.status,
+        })
+      }
+      throw new ApiClientError(message, response.status, method, path, getApiRequestId(payload))
     }
 
     if (isApiEnvelope<T>(payload)) {

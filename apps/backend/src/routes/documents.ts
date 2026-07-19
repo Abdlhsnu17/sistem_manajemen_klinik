@@ -6,6 +6,7 @@ import { Router } from "express"
 import multer from "multer"
 import { DocumentController } from "../controllers/documentController"
 import { requireRole } from "../middlewares/auth"
+import { createHttpError } from "../utils/httpError"
 
 const UPLOAD_DIR = path.resolve(__dirname, "..", "..", "uploads")
 fs.mkdirSync(UPLOAD_DIR, { recursive: true })
@@ -49,16 +50,16 @@ function uploadDocument(req: Request, res: Response, next: NextFunction) {
     if (!error) return next()
 
     if (error instanceof multer.MulterError) {
-      return res.status(400).json({ message: error.code === "LIMIT_FILE_SIZE" ? "Ukuran file maksimal 25MB" : error.message })
+      return next(createHttpError(400, error.code === "LIMIT_FILE_SIZE" ? "Ukuran file maksimal 25MB" : error.message))
     }
 
-    return res.status(400).json({ message: error instanceof Error ? error.message : "Upload file gagal" })
+    return next(createHttpError(400, error instanceof Error ? error.message : "Upload file gagal"))
   })
 }
 
 export const documentsRouter = Router()
-const requireDocumentRead = requireRole("admin", "admin-ruangan", "resepsionis")
-const requireDocumentWrite = requireRole("admin", "admin-ruangan")
+const requireDocumentRead = requireRole("admin", "umum")
+const requireDocumentWrite = requireRole("admin")
 
 /**
  * @openapi

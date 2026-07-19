@@ -119,6 +119,7 @@ export default function ClientLayout({
                 <Header
                   onToggleMobileSidebar={toggleMobileSidebar}
                   isMobileSidebarOpen={isMobileSidebarOpen}
+                  userRole={user.role}
                 />
                 <main className="flex-1 overflow-y-auto px-4 sm:px-6 pb-4 sm:pb-6">
                   <div className="flex h-full w-full max-w-full flex-col gap-6">

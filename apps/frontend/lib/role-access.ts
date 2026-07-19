@@ -8,16 +8,11 @@ export type RoleAccessSettings = Partial<Record<UserRole, string[]>>;
 
 export const MANAGED_ROLE_ORDER: UserRole[] = [
   "admin",
-  "admin-ruangan",
   "dokter",
   "perawat",
   "bidan",
-  "resepsionis",
-  "apoteker",
-  "analis-lab",
-  "kasir",
-  "manajemen",
-  "pasien",
+  "teknis",
+  "umum",
 ];
 
 const allModuleHrefs = moduleSections.flatMap((section) => section.items.map((item) => item.href));
@@ -28,36 +23,35 @@ const moduleByHref = new Map(
 const PUBLIC_PATHS = new Set(["/", "/login", "/daftar", "/lupa-password"]);
 
 const READABLE_COLLECTION_ROLES: Record<string, UserRole[]> = {
-  patients: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "analis-lab", "resepsionis", "kasir", "manajemen"],
-  users: ["admin", "super-admin"],
-  doctors: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "apoteker", "analis-lab", "resepsionis", "kasir", "manajemen", "pasien"],
-  services: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "apoteker", "analis-lab", "resepsionis", "kasir", "manajemen", "pasien"],
-  appointments: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "resepsionis", "kasir", "manajemen"],
-  "appointments/today": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "resepsionis", "kasir", "manajemen"],
-  "medical-records": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "analis-lab", "apoteker", "kasir", "manajemen"],
-  medicines: ["admin", "admin-ruangan", "apoteker", "dokter", "bidan", "perawat", "kasir", "manajemen"],
-  "medical-equipments": ["admin", "admin-ruangan", "perawat", "dokter", "bidan", "manajemen"],
-  "lab-orders": ["admin", "admin-ruangan", "analis-lab", "dokter", "bidan", "perawat", "manajemen"],
-  "lab-results": ["admin", "admin-ruangan", "analis-lab", "dokter", "bidan", "perawat", "manajemen"],
-  payments: ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "apoteker", "analis-lab", "resepsionis", "kasir", "manajemen"],
-  "billing-records": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "apoteker", "analis-lab", "resepsionis", "kasir", "manajemen"],
-  "payment-summaries": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "apoteker", "analis-lab", "resepsionis", "kasir", "manajemen"],
-  documents: ["admin", "admin-ruangan", "resepsionis", "manajemen"],
-  "pharmacy-requests": ["admin", "admin-ruangan", "apoteker", "dokter", "bidan", "perawat", "kasir", "manajemen"],
-  "insurance-profiles": ["admin", "admin-ruangan", "resepsionis", "dokter", "bidan", "kasir"],
-  "insurance-bridge-members": ["admin", "admin-ruangan", "resepsionis", "kasir"],
-  beds: ["admin", "admin-ruangan", "perawat", "dokter", "bidan", "manajemen"],
-  "inpatient-admissions": ["admin", "admin-ruangan", "perawat", "dokter", "bidan", "manajemen"],
-  "doctor-visit-notes": ["admin", "admin-ruangan", "dokter", "bidan", "perawat", "manajemen"],
-  "patient-notifications": ["admin", "admin-ruangan", "resepsionis"],
-  "satisfaction-surveys": ["admin", "admin-ruangan", "resepsionis", "pasien", "manajemen"],
-  "audit-logs": ["admin", "super-admin", "manajemen"],
+  patients: ["admin", "dokter", "bidan", "perawat", "teknis", "umum"],
+  users: ["admin"],
+  doctors: ["admin", "dokter", "bidan", "perawat", "teknis", "umum"],
+  services: ["admin", "dokter", "bidan", "perawat", "teknis", "umum"],
+  appointments: ["admin", "dokter", "bidan", "perawat", "umum"],
+  "appointments/today": ["admin", "dokter", "bidan", "perawat", "umum"],
+  "medical-records": ["admin", "dokter", "bidan", "perawat", "teknis", "umum"],
+  medicines: ["admin", "teknis", "dokter", "bidan", "perawat", "umum"],
+  "medical-equipments": ["admin", "perawat", "dokter", "bidan"],
+  "lab-orders": ["admin", "teknis", "dokter", "bidan", "perawat"],
+  "lab-results": ["admin", "teknis", "dokter", "bidan", "perawat"],
+  payments: ["admin", "dokter", "bidan", "perawat", "teknis", "umum"],
+  "billing-records": ["admin", "dokter", "bidan", "perawat", "teknis", "umum"],
+  "payment-summaries": ["admin", "dokter", "bidan", "perawat", "teknis", "umum"],
+  documents: ["admin", "umum"],
+  "pharmacy-requests": ["admin", "teknis", "dokter", "bidan", "perawat", "umum"],
+  "insurance-profiles": ["admin", "umum", "dokter", "bidan"],
+  "insurance-bridge-members": ["admin", "umum"],
+  beds: ["admin", "perawat", "dokter", "bidan"],
+  "inpatient-admissions": ["admin", "perawat", "dokter", "bidan"],
+  "doctor-visit-notes": ["admin", "dokter", "bidan", "perawat"],
+  "patient-notifications": ["admin", "umum"],
+  "satisfaction-surveys": ["admin", "umum"],
+  "audit-logs": ["admin"],
 };
 
 function canRoleUseModule(role: UserRole, href: string) {
   const module = moduleByHref.get(href);
   if (!module) return false;
-  if (role === "super-admin") return true;
   if (href === "/pengguna") return role === "admin";
   return module.roles.includes(role);
 }
@@ -77,17 +71,13 @@ export function getAllAccessModules() {
 
 export function getDefaultRoleAccessSettings(): Record<UserRole, string[]> {
   const defaults = {} as Record<UserRole, string[]>;
-  const allRoles: UserRole[] = ["super-admin", ...MANAGED_ROLE_ORDER];
 
-  allRoles.forEach((role) => {
-    defaults[role] =
-      role === "super-admin"
-        ? allModuleHrefs
-        : moduleSections.flatMap((section) =>
-            section.items
-              .filter((item) => item.roles.includes(role) && canRoleUseModule(role, item.href))
-              .map((item) => item.href)
-          );
+  MANAGED_ROLE_ORDER.forEach((role) => {
+    defaults[role] = moduleSections.flatMap((section) =>
+      section.items
+        .filter((item) => item.roles.includes(role) && canRoleUseModule(role, item.href))
+        .map((item) => item.href)
+    );
   });
 
   return defaults;
@@ -140,7 +130,6 @@ export function getAllowedModuleHrefs(
   settings: RoleAccessSettings = getDefaultRoleAccessSettings()
 ) {
   if (!role) return new Set<string>();
-  if (role === "super-admin") return new Set(allModuleHrefs);
 
   return new Set(normalizeRoleAccessSettings(settings)[role] ?? []);
 }
@@ -178,7 +167,7 @@ export function canRoleReadCollection(
   collection: string
 ) {
   if (!role) return false;
-  if (role === "super-admin" || role === "admin") return true;
+  if (role === "admin") return true;
 
   const baseCollection = collection.startsWith("documents?category=") ? "documents" : collection;
   return READABLE_COLLECTION_ROLES[baseCollection]?.includes(role) ?? false;

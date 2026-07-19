@@ -6,6 +6,7 @@ import { clearAuthCookie, setAuthCookie, signAuthToken } from "../middlewares/au
 import { AuthService } from "../services/authService"
 import type { User } from "../types"
 import { generateId, now, sanitizeUser } from "../utils"
+import { createHttpError } from "../utils/httpError"
 
 const BROKEN_ADMIN_SEED_HASH = "$2a$10$8.O3..p5.jP9P/Vn2AfA5.gY.xIS2iWJSLASGk5O02Yk5dI/fXGgG"
 const DEFAULT_ADMIN_PASSWORD = "admin123"
@@ -23,7 +24,7 @@ export class AuthController {
       const found = await AuthService.findUserByLogin(identifier)
       if (!found) {
         logWarn(`Login failed for username/email: '${identifier}'. User not found.`)
-        return res.status(401).json({ message: "Kredensial tidak valid" })
+        throw createHttpError(401, "Kredensial tidak valid")
       }
 
       const hasBrokenAdminSeedPassword =
@@ -36,7 +37,7 @@ export class AuthController {
         : password === found.password
       if (!passwordMatch) {
         logWarn(`Login failed for username/email: '${identifier}'. Incorrect password.`)
-        return res.status(401).json({ message: "Kredensial tidak valid" })
+        throw createHttpError(401, "Kredensial tidak valid")
       }
 
       if (!isBcryptHash(found.password) || hasBrokenAdminSeedPassword) {
@@ -57,12 +58,12 @@ export class AuthController {
     try {
       const exists = await AuthService.userExists(username, email)
       if (exists) {
-        return res.status(409).json({ message: "Username atau email sudah terdaftar" })
+        throw createHttpError(409, "Username atau email sudah terdaftar")
       }
       const id = generateId()
       const createdAt = now()
       const hashedPassword = await bcrypt.hash(password, 10)
-      const newUser: User = { id, username, password: hashedPassword, name, email, role: "pasien", createdAt }
+      const newUser: User = { id, username, password: hashedPassword, name, email, role: "umum", createdAt }
       await AuthService.createUser(newUser)
       const token = signAuthToken(newUser)
       setAuthCookie(res, token)
@@ -95,7 +96,7 @@ export class AuthController {
     try {
       const request = await AuthService.getValidPasswordResetRequest(token)
       if (!request) {
-        return res.status(400).json({ message: "Token tidak valid atau sudah digunakan" })
+        throw createHttpError(400, "Token tidak valid atau sudah digunakan")
       }
       const hashedPassword = await bcrypt.hash(password, 10)
       await AuthService.updateUserPassword(request.userId, hashedPassword)
@@ -111,12 +112,12 @@ export class AuthController {
 
     try {
       if (!req.user) {
-        return res.status(401).json({ message: "Token akses diperlukan" })
+        throw createHttpError(401, "Token akses diperlukan")
       }
 
       const found = await AuthService.findUserById(req.user.id)
       if (!found) {
-        return res.status(404).json({ message: "Pengguna tidak ditemukan" })
+        throw createHttpError(404, "Pengguna tidak ditemukan")
       }
 
       const passwordMatch = isBcryptHash(found.password)
@@ -124,7 +125,7 @@ export class AuthController {
         : currentPassword === found.password
 
       if (!passwordMatch) {
-        return res.status(400).json({ message: "Password saat ini tidak sesuai" })
+        throw createHttpError(400, "Password saat ini tidak sesuai")
       }
 
       const hashedPassword = await bcrypt.hash(newPassword, 10)

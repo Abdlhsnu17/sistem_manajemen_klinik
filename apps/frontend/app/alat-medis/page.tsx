@@ -99,7 +99,7 @@ export default function AlatMedisPage() {
       router.push("/login")
       return
     }
-    if (!hasRole(["admin", "super-admin", "admin-ruangan"])) {
+    if (!hasRole(["admin"])) {
       router.push("/dashboard")
     }
   }, [router])
