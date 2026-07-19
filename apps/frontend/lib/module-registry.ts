@@ -70,7 +70,7 @@ export const moduleSections: ModuleSection[] = [
     hint: "Data acuan pasien dan katalog layanan klinik",
     items: [
       {
-        title: "Rekam Medic Pasien",
+        title: "Rekam Medic",
         description: "Kelola data identitas dan kontak pasien untuk kebutuhan administrasi lanjutan.",
         href: "/pasien",
         icon: Users,
