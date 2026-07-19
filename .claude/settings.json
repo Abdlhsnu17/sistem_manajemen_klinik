@@ -1,9 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(tail -n 30 /tmp/backend-dev.log)",
-      "Read(//private/tmp/**)",
-      "Bash(curl -s -b cookies.txt -X POST http://localhost:4004/api/services -H 'Content-Type: application/json' -d '{\"name\":\"Konsultasi Umum\",\"category\":\"Konsultasi\",\"price\":75000,\"duration\":15,\"status\":\"Aktif\",\"description\":\"Konsultasi dokter umum\"}')"
-    ]
-  }
-}

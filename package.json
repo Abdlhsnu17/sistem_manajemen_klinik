@@ -13,7 +13,7 @@
     "dev": "npm run dev:frontend",
     "dev:all": "concurrently \"npm:dev:backend\" \"npm:dev:frontend\"",
     "dev:frontend": "npm --prefix apps/frontend run dev",
-    "dev:backend": "npm --prefix apps/backend run dev",
+    "dev:backend": "node scripts/free-dev-ports.js && npm --prefix apps/backend run dev",
     "build": "npm run build:backend && npm run build:frontend",
     "build:backend": "npm --prefix apps/backend run build",
     "build:frontend": "npm --prefix apps/frontend run build",

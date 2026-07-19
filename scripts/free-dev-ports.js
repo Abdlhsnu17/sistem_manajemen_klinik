@@ -2,7 +2,8 @@
 
 const { execFileSync } = require("node:child_process")
 
-const ports = process.argv.slice(2)
+const requestedPorts = process.argv.slice(2)
+const ports = requestedPorts.length > 0 ? requestedPorts : [process.env.PORT || "4004"]
 const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 
 function getListeningPids(port) {
@@ -15,11 +16,6 @@ function getListeningPids(port) {
   } catch {
     return []
   }
-}
-
-if (ports.length === 0) {
-  console.error("Usage: node scripts/free-dev-ports.js <port...>")
-  process.exit(1)
 }
 
 for (const port of ports) {
