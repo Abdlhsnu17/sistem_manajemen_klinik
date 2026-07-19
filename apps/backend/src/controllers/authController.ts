@@ -25,7 +25,7 @@ export class AuthController {
       const found = await AuthService.findUserByLogin(identifier)
       if (!found) {
         logWarn(`Login failed for username/email: '${identifier}'. User not found.`)
-        throw createHttpError(401, "Kredensial tidak valid")
+        throw createHttpError(401, "Username atau password salah.")
       }
 
       const hasBrokenAdminSeedPassword =
@@ -38,7 +38,7 @@ export class AuthController {
         : password === found.password
       if (!passwordMatch) {
         logWarn(`Login failed for username/email: '${identifier}'. Incorrect password.`)
-        throw createHttpError(401, "Kredensial tidak valid")
+        throw createHttpError(401, "Username atau password salah.")
       }
 
       if (!isBcryptHash(found.password) || hasBrokenAdminSeedPassword) {

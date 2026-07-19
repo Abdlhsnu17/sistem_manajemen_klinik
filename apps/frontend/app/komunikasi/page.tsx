@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data"
 import { useToast } from "@/hooks/use-toast"
 import {
@@ -16,6 +17,7 @@ import {
 } from "@/lib/clinic-utils"
 import type { Patient, PatientNotification, SatisfactionSurvey } from "@/lib/auth-types"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Bell, MessageSquareText } from "lucide-react"
 
 export default function KomunikasiPage() {
   const { toast } = useToast()
@@ -133,6 +135,19 @@ export default function KomunikasiPage() {
 
   return (
     <div className="space-y-6">
+      <Tabs defaultValue="notifications">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="notifications">
+            <Bell className="mr-2 h-4 w-4" />
+            Notifikasi Pasien
+          </TabsTrigger>
+          <TabsTrigger value="surveys">
+            <MessageSquareText className="mr-2 h-4 w-4" />
+            Survei Kepuasan
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="notifications" className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>Notifikasi Pengingat</CardTitle>
@@ -240,6 +255,9 @@ export default function KomunikasiPage() {
         </CardContent>
       </Card>
 
+        </TabsContent>
+
+        <TabsContent value="surveys" className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>Survei Kepuasan Pasien</CardTitle>
@@ -317,6 +335,8 @@ export default function KomunikasiPage() {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

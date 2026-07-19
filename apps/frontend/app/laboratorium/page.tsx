@@ -19,13 +19,14 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import type { LabOrder, LabResult, Patient, Service, User } from "@/lib/auth-types";
 import { getCurrentUser, hasAdminAccess, hasRole, isAuthenticated } from "@/lib/auth-utils";
 import { getFriendlyApiErrorMessage } from "@/lib/client-error";
 import { createLabResult, deleteLabResult, formatDate } from "@/lib/clinic-utils";
-import { AlertTriangle, FlaskConical, Trash2 } from "lucide-react";
+import { AlertTriangle, FlaskConical, History, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PatientCombobox } from "./patient-combobox";
@@ -251,6 +252,19 @@ export default function LaboratoriumPage() {
 
   return (
     <div className="space-y-6">
+      <Tabs defaultValue="examination">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="examination">
+            <FlaskConical className="mr-2 h-4 w-4" />
+            Pengecekan Laboratorium
+          </TabsTrigger>
+          <TabsTrigger value="results">
+            <History className="mr-2 h-4 w-4" />
+            Hasil Pemeriksaan
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="examination">
       <Card className="max-w-4xl">
         <CardHeader className="space-y-2">
           <div className="flex items-center gap-3">
@@ -396,6 +410,9 @@ export default function LaboratoriumPage() {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
+
+        <TabsContent value="results" className="space-y-6">
       <Card className="mt-6 max-w-4xl">
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
@@ -479,6 +496,8 @@ export default function LaboratoriumPage() {
           </Button>
         </CardContent>
       </Card>
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent>

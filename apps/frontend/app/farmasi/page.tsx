@@ -15,6 +15,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import type { Medicine, PharmacyRequest } from "@/lib/auth-types";
 import { createErrorDescription, logClientError } from "@/lib/client-error";
@@ -28,7 +29,7 @@ import {
     updatePharmacyRequest,
     verifyPharmacyRequestWorkflow,
 } from "@/lib/clinic-utils";
-import { AlertTriangle, Loader2, Package, RotateCw } from "lucide-react";
+import { AlertTriangle, Boxes, ClipboardList, Loader2, Package, RotateCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 const pharmacyStatusOptions: { value: PharmacyRequest['status']; label: string }[] = [
@@ -316,6 +317,19 @@ export default function FarmasiPage() {
         </Card>
       </div>
 
+      <Tabs defaultValue="requests">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="requests">
+            <ClipboardList className="mr-2 h-4 w-4" />
+            Permintaan Farmasi
+          </TabsTrigger>
+          <TabsTrigger value="inventory">
+            <Boxes className="mr-2 h-4 w-4" />
+            Stok &amp; Kedaluwarsa
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="requests" className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>Daftar Permintaan Farmasi</CardTitle>
@@ -491,15 +505,18 @@ export default function FarmasiPage() {
         </Card>
       )}
 
+        </TabsContent>
+
+        <TabsContent value="inventory">
       <Card>
         <CardHeader>
-          <CardTitle>Stok & Kadaluarsa</CardTitle>
+          <CardTitle>Stok & Kedaluwarsa</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <p className="text-sm text-muted-foreground mb-2">
-                Obat yang akan kadaluarsa 90 hari ke depan
+                Obat yang akan kedaluwarsa 90 hari ke depan
               </p>
               {nearExpiry.length === 0 ? (
                 <p className="text-sm">Semua stok aman</p>
@@ -534,6 +551,8 @@ export default function FarmasiPage() {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
+      </Tabs>
       </div>
       <AlertDialog open={!!dialogAction} onOpenChange={(open) => !open && setDialogAction(null)}>
         <AlertDialogContent>
