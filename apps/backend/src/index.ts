@@ -51,6 +51,7 @@ export function createApp() {
 
   const apiRouter = Router()
   apiRouter.use("/auth", authLimiter, authRouter)
+  apiRouter.get("/health", (_req, res) => sendSuccess(res, { status: "ok", timestamp: new Date().toISOString() }))
   apiRouter.use(apiLimiter, requireAuth)
   apiRouter.use("/users", usersRouter)
   apiRouter.use("/patients", patientsRouter)

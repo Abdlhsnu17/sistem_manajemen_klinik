@@ -699,7 +699,7 @@ export default function RekamMedisPage() {
             <DialogDescription>
               {isEditMode
                 ? "Sesuaikan detail pemeriksaan yang sudah tersimpan"
-                : "Pilih pasien yang sudah menjalani pemeriksaan awal perawat/bidan untuk melanjutkan pemeriksaan dokter"}
+                : "Pilih pasien yang sudah menjalani pemeriksaan awal untuk melanjutkan pemeriksaan dokter"}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -1387,7 +1387,7 @@ export default function RekamMedisPage() {
       <Dialog open={Boolean(triageAppointment)} onOpenChange={(open) => !open && closeTriageDialog()}>
         <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Pemeriksaan Awal Perawat/Bidan</DialogTitle>
+            <DialogTitle>Pemeriksaan Awal Pasien</DialogTitle>
             <DialogDescription>
               Data ini langsung diteruskan ke form pemeriksaan dokter untuk {triageAppointment?.patientName ?? "pasien"}.
             </DialogDescription>

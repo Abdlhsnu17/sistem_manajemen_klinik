@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { error as logError } from "../config/logger";
+import { error as logError, warn as logWarn } from "../config/logger";
 import { sendError } from "../utils/apiResponse";
 
 interface AppError extends Error {
@@ -35,14 +35,23 @@ export function errorHandler(err: AppError, req: Request, res: Response, _next: 
   const message = getPublicErrorMessage(err, statusCode);
   const requestId = req.requestId ?? req.headers["x-request-id"] ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
-  logError("Request gagal diproses", err, {
+  const logContext = {
     requestId,
     method: req.method,
     path: req.originalUrl || req.path,
     statusCode,
     userId: req.user?.id ?? null,
     role: req.user?.role ?? null,
-  });
+  }
+
+  if (statusCode >= 500) {
+    logError("Request gagal diproses", err, logContext)
+  } else {
+    // Penolakan 4xx adalah hasil request yang sudah diperkirakan (misalnya sesi
+    // belum ada/kedaluwarsa), bukan kegagalan proses backend. Catat tanpa stack
+    // trace dan tanpa mengirimnya ke stderr sebagai error merah.
+    logWarn("Request ditolak", { ...logContext, message: err.message })
+  }
 
   const errorCode = statusCode >= 500 ? "INTERNAL_SERVER_ERROR" : `HTTP_${statusCode}`
   sendError(res, statusCode, { code: errorCode, message })

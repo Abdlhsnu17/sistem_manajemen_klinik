@@ -1032,7 +1032,7 @@ export default function AntrianPage() {
       }}>
         <DialogContent className="w-full max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Pemeriksaan Awal Perawat/Bidan</DialogTitle>
+            <DialogTitle>Pemeriksaan Awal</DialogTitle>
             <DialogDescription>
               Catat kondisi awal, lalu tentukan dokter dan layanan tujuan pasien.
             </DialogDescription>
