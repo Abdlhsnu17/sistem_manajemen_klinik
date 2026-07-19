@@ -39,7 +39,7 @@ const tableColumns: Record<CollectionName, string[]> = {
   users: ["id", "username", "name", "email", "role", "password", "avatarUrl", "createdAt"],
   patients: ["id", "noRM", "nik", "name", "birthDate", "gender", "address", "phone", "email", "bloodType", "allergies", "emergencyContact", "emergencyPhone", "createdAt", "updatedAt"],
   doctors: ["id", "name", "specialization", "phone", "email", "status", "createdAt"],
-  services: ["id", "name", "category", "price", "duration", "description", "status"],
+  services: ["id", "name", "category", "price", "duration", "description", "status", "applicableSpecializations"],
   appointments: ["id", "patientId", "patientName", "doctorId", "doctorName", "serviceId", "serviceName", "date", "time", "status", "queueNumber", "notes", "createdAt"],
   medicalRecords: ["id", "patientId", "appointmentId", "doctorId", "doctorName", "date", "diagnosis", "symptoms", "treatment", "soap", "diagnosisCodes", "procedureCodes", "clinicalHistory", "clinicalDecision", "referralDestination", "observationNotes", "status", "lockedAt", "lockedBy", "notes", "createdAt", "updatedAt"],
   medicines: ["id", "code", "name", "genericName", "brandName", "category", "form", "strength", "unit", "group", "stock", "minStock", "maxStock", "price", "buyPrice", "sellPrice", "manufacturer", "supplier", "batchNumber", "expiryDate", "location", "barcode", "description", "status", "isActive", "requiresPrescription", "lastStockOpname", "stockOpnameNotes", "createdAt", "updatedAt"],
@@ -130,6 +130,7 @@ const createTableStatements = [
     duration int NOT NULL DEFAULT 0,
     description text DEFAULT NULL,
     status varchar(32) NOT NULL,
+    applicableSpecializations longtext DEFAULT NULL,
     PRIMARY KEY (id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
   `CREATE TABLE IF NOT EXISTS appointments (
@@ -158,6 +159,8 @@ const createTableStatements = [
     bloodPressure varchar(32) DEFAULT NULL,
     heartRate varchar(32) DEFAULT NULL,
     temperature varchar(32) DEFAULT NULL,
+    bloodGlucose varchar(32) DEFAULT NULL,
+    oxygenSaturation varchar(32) DEFAULT NULL,
     weight varchar(32) DEFAULT NULL,
     height varchar(32) DEFAULT NULL,
     respiratoryRate varchar(32) DEFAULT NULL,
@@ -217,6 +220,8 @@ const createTableStatements = [
     bloodPressure varchar(32) DEFAULT NULL,
     heartRate varchar(32) DEFAULT NULL,
     temperature varchar(32) DEFAULT NULL,
+    bloodGlucose varchar(32) DEFAULT NULL,
+    oxygenSaturation varchar(32) DEFAULT NULL,
     weight varchar(32) DEFAULT NULL,
     height varchar(32) DEFAULT NULL,
     respiratoryRate varchar(32) DEFAULT NULL,
@@ -562,9 +567,20 @@ const createTableStatements = [
 ]
 
 const requiredColumns: Record<string, Record<string, string>> = {
+  services: {
+    applicableSpecializations: "longtext DEFAULT NULL",
+  },
   appointments: {
     serviceId: "varchar(64) DEFAULT NULL",
     serviceName: "varchar(128) DEFAULT NULL",
+  },
+  appointment_triage: {
+    bloodGlucose: "varchar(32) DEFAULT NULL",
+    oxygenSaturation: "varchar(32) DEFAULT NULL",
+  },
+  vital_signs: {
+    bloodGlucose: "varchar(32) DEFAULT NULL",
+    oxygenSaturation: "varchar(32) DEFAULT NULL",
   },
   medical_records: {
     soap: "longtext DEFAULT NULL",
@@ -689,7 +705,7 @@ function normalizeValue(value: unknown) {
   return value
 }
 
-const JSON_COLUMNS = new Set(["soap", "diagnosisCodes", "procedureCodes", "clinicalHistory"])
+const JSON_COLUMNS = new Set(["soap", "diagnosisCodes", "procedureCodes", "clinicalHistory", "applicableSpecializations"])
 
 function parseJsonColumn(value: unknown) {
   if (typeof value !== "string" || value.length === 0) return value
@@ -759,14 +775,17 @@ async function insertDetails(collection: CollectionName, item: Row) {
     if (item.triage) {
       await db.query(
         `INSERT INTO appointment_triage (
-          appointmentId, bloodPressure, heartRate, temperature, weight, height,
-          respiratoryRate, complaints, notes, nurseName, recordedAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          appointmentId, bloodPressure, heartRate, temperature, bloodGlucose,
+          oxygenSaturation, weight, height, respiratoryRate, complaints, notes,
+          nurseName, recordedAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           item.id,
           item.triage.vitalSigns?.bloodPressure ?? null,
           item.triage.vitalSigns?.heartRate ?? null,
           item.triage.vitalSigns?.temperature ?? null,
+          item.triage.vitalSigns?.bloodGlucose ?? null,
+          item.triage.vitalSigns?.oxygenSaturation ?? null,
           item.triage.vitalSigns?.weight ?? null,
           item.triage.vitalSigns?.height ?? null,
           item.triage.vitalSigns?.respiratoryRate ?? null,
@@ -794,8 +813,8 @@ async function insertDetails(collection: CollectionName, item: Row) {
     }
     if (item.vitalSigns) {
       await db.query(
-        "INSERT INTO vital_signs (medicalRecordId, bloodPressure, heartRate, temperature, weight, height, respiratoryRate) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [item.id, item.vitalSigns.bloodPressure ?? null, item.vitalSigns.heartRate ?? null, item.vitalSigns.temperature ?? null, item.vitalSigns.weight ?? null, item.vitalSigns.height ?? null, item.vitalSigns.respiratoryRate ?? null],
+        "INSERT INTO vital_signs (medicalRecordId, bloodPressure, heartRate, temperature, bloodGlucose, oxygenSaturation, weight, height, respiratoryRate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [item.id, item.vitalSigns.bloodPressure ?? null, item.vitalSigns.heartRate ?? null, item.vitalSigns.temperature ?? null, item.vitalSigns.bloodGlucose ?? null, item.vitalSigns.oxygenSaturation ?? null, item.vitalSigns.weight ?? null, item.vitalSigns.height ?? null, item.vitalSigns.respiratoryRate ?? null],
       )
     }
   }
@@ -854,6 +873,8 @@ async function hydrateDetails(collection: CollectionName, rows: Row[]) {
                 bloodPressure: triage.bloodPressure ?? undefined,
                 heartRate: triage.heartRate ?? undefined,
                 temperature: triage.temperature ?? undefined,
+                bloodGlucose: triage.bloodGlucose ?? undefined,
+                oxygenSaturation: triage.oxygenSaturation ?? undefined,
                 weight: triage.weight ?? undefined,
                 height: triage.height ?? undefined,
                 respiratoryRate: triage.respiratoryRate ?? undefined,

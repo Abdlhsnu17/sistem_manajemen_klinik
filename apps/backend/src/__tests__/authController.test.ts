@@ -14,7 +14,7 @@ describe("Auth routes", () => {
     it("menolak request tanpa username/password", async () => {
       const res = await request(app).post("/api/auth/login").send({})
       expect(res.status).toBe(400)
-      expect(res.body.message).toBeDefined()
+      expect(res.body.error.message).toBeDefined()
     })
 
     it("menolak kredensial yang tidak valid", async () => {

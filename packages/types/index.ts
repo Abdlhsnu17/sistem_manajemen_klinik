@@ -63,6 +63,8 @@ export interface Service {
   duration: number
   description: string
   status: "Aktif" | "Tidak Aktif"
+  /** Spesialisasi dokter yang cocok dengan layanan ini (kosong = berlaku untuk semua spesialisasi) */
+  applicableSpecializations?: string[]
 }
 
 export interface ClinicSetting {
@@ -319,6 +321,8 @@ export interface VitalSigns {
   bloodPressure?: string
   heartRate?: string
   temperature?: string
+  bloodGlucose?: string
+  oxygenSaturation?: string
   weight?: string
   height?: string
   respiratoryRate?: string

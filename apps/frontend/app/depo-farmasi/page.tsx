@@ -8,13 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import type { Medicine } from "@/lib/auth-types";
 import { createErrorDescription, logClientError } from "@/lib/client-error";
-import { createMedicine, deleteMedicine, getMedicines, updateMedicine, updateMedicineStatus } from "@/lib/clinic-utils";
+import { createMedicine, deleteMedicine, updateMedicine, updateMedicineStatus } from "@/lib/clinic-utils";
 import { allFormulariumMedicines, medicineToCategoryMap } from "@/lib/formularium-data";
 import { AlertTriangle, Loader2, Pencil, PlusCircle, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 type MedicineWithLegacyFields = Omit<Medicine, "category"> & {
   category: string;
@@ -50,8 +51,13 @@ const toMedicineForm = (unit: string): Medicine["form"] => {
 };
 
 export default function ObatPage() {
-  const [medicines, setMedicines] = useState<MedicineWithLegacyFields[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data: medicines,
+    loading,
+    error,
+    refetch: fetchData,
+  } = useClinicData<Medicine>("medicines")
+  const medicinesList = medicines as MedicineWithLegacyFields[]
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
@@ -67,27 +73,6 @@ export default function ObatPage() {
   // State for deleting medicine
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletingMedicineId, setDeletingMedicineId] = useState<string | null>(null);
-
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const data = await getMedicines();
-      setMedicines(data as MedicineWithLegacyFields[]);
-    } catch (error) {
-      logClientError(error, { module: "depo-farmasi", action: "memuat data obat" });
-      toast({
-        title: "Gagal Memuat Data",
-        description: createErrorDescription(error, { module: "depo-farmasi", action: "memuat data obat" }),
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void fetchData();
-  }, []);
 
   // --- Add Medicine Logic ---
   const handleSelectFormulariumMedicine = (medicineName: string) => {
@@ -272,13 +257,8 @@ export default function ObatPage() {
     return <Badge variant="outline" className={className}>{status}</Badge>;
   };
 
-  if (loading) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    );
-  }
+  if (loading) return <DataLoading />;
+  if (error) return <DataError error={error} onRetry={fetchData} />;
 
   return (
     <div className="space-y-6">
@@ -361,7 +341,7 @@ export default function ObatPage() {
       <Card>
         <CardHeader>
           <CardTitle>Daftar Obat</CardTitle>
-          <CardDescription>Total {medicines.length} jenis obat terdaftar.</CardDescription>
+          <CardDescription>Total {medicinesList.length} jenis obat terdaftar.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -378,14 +358,14 @@ export default function ObatPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {medicines.length === 0 ? (
+                {medicinesList.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center py-8">
                       Belum ada data obat.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  medicines.map((medicine) => (
+                  medicinesList.map((medicine) => (
                     <TableRow key={medicine.id}>
                       <TableCell className="font-medium">{medicine.name}</TableCell>
                       <TableCell>{medicine.category}</TableCell>

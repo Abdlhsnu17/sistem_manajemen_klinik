@@ -15,7 +15,7 @@ describe("validate middleware", () => {
     const app = buildTestApp(validate([body("name").isString().notEmpty()]))
     const res = await request(app).post("/test").send({})
     expect(res.status).toBe(400)
-    expect(res.body.errors).toBeDefined()
+    expect(res.body.error.details).toBeDefined()
   })
 
   it("lanjut ke handler jika rule lolos", async () => {

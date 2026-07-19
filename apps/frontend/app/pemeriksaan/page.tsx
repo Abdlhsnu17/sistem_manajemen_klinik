@@ -23,12 +23,14 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import type {
     Appointment,
     ClinicalDecision,
+    Doctor,
     EquipmentUsage,
     InpatientAdmission,
     LabResult,
@@ -48,10 +50,13 @@ import {
     deleteMedicalRecord,
     finishVisitExamWorkflow,
     formatCurrency,
-    formatDate
+    formatDate,
+    startVisitExamWorkflow,
+    updateAppointment,
 } from "@/lib/clinic-utils";
 import {
     Activity,
+    ClipboardPlus,
     FileText,
     Heart,
     Hospital,
@@ -88,6 +93,28 @@ const clinicalDecisionDescriptions: Record<ClinicalDecision, string> = {
   "outpatient-discharge": "Pasien pulang hari ini tanpa resep obat.",
 }
 
+type TriageForm = VitalSigns & {
+  doctorId: string
+  serviceId: string
+  complaints: string
+  notes: string
+}
+
+const createEmptyTriageForm = (): TriageForm => ({
+  doctorId: "",
+  serviceId: "",
+  complaints: "",
+  notes: "",
+  bloodPressure: "",
+  heartRate: "",
+  temperature: "",
+  bloodGlucose: "",
+  oxygenSaturation: "",
+  weight: "",
+  height: "",
+  respiratoryRate: "",
+})
+
 export default function RekamMedisPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -95,6 +122,7 @@ export default function RekamMedisPage() {
   const { data: records = [], loading: recordsLoading, error: recordsError, refetch: refetchRecords } = useClinicData<MedicalRecord>("medical-records");
   const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients");
   const { data: appointments = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments");
+  const { data: doctors = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors");
   const { data: medicines = [], loading: medicinesLoading, error: medicinesError, refetch: refetchMedicines } = useClinicData<Medicine>("medicines");
   const { data: services = [], loading: servicesLoading, error: servicesError, refetch: refetchServices } = useClinicData<Service>("services");
   const { data: payments = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments");
@@ -111,6 +139,9 @@ export default function RekamMedisPage() {
   const [isEditMode, setIsEditMode] = useState(false)
   const [editingRecord, setEditingRecord] = useState<MedicalRecord | null>(null)
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null)
+  const [triageAppointment, setTriageAppointment] = useState<Appointment | null>(null)
+  const [triageForm, setTriageForm] = useState<TriageForm>(createEmptyTriageForm())
+  const [isSavingTriage, setIsSavingTriage] = useState(false)
   const [formData, setFormData] = useState({
     appointmentId: "",
     diagnosis: "",
@@ -122,6 +153,8 @@ export default function RekamMedisPage() {
     bloodPressure: "",
     heartRate: "",
     temperature: "",
+    bloodGlucose: "",
+    oxygenSaturation: "",
     weight: "",
     height: "",
     respiratoryRate: "",
@@ -133,8 +166,23 @@ export default function RekamMedisPage() {
   const [observationNotes, setObservationNotes] = useState("")
   const currentUser = getCurrentUser()
 
-  const handleAppointmentSelect = useCallback((appointmentId: string, openDialog = false) => {
-    const appt = appointments.find((appointment) => appointment.id === appointmentId)
+  const handleAppointmentSelect = useCallback(async (appointmentId: string, openDialog = false) => {
+    let appt = appointments.find((appointment) => appointment.id === appointmentId)
+    if (appt?.status === "Dipanggil") {
+      try {
+        const startedAppointment = await startVisitExamWorkflow(appointmentId)
+        appt = { ...appt, ...startedAppointment }
+        await refetchAppointments()
+      } catch (error) {
+        console.error("Gagal memulai pemeriksaan dari Ruang Pemeriksaan:", error)
+        toast({
+          title: "Pemeriksaan Belum Dimulai",
+          description: "Kunjungan tidak dapat dipindahkan ke pemeriksaan dokter. Muat ulang data lalu coba kembali.",
+          variant: "destructive",
+        })
+        return
+      }
+    }
     setSelectedAppointment(appt || null)
     setFormData((currentFormData) => ({
       ...currentFormData,
@@ -147,6 +195,8 @@ export default function RekamMedisPage() {
         bloodPressure: appt.triage.vitalSigns.bloodPressure ?? "",
         heartRate: appt.triage.vitalSigns.heartRate ?? "",
         temperature: appt.triage.vitalSigns.temperature ?? "",
+        bloodGlucose: appt.triage.vitalSigns.bloodGlucose ?? "",
+        oxygenSaturation: appt.triage.vitalSigns.oxygenSaturation ?? "",
         weight: appt.triage.vitalSigns.weight ?? "",
         height: appt.triage.vitalSigns.height ?? "",
         respiratoryRate: appt.triage.vitalSigns.respiratoryRate ?? "",
@@ -155,13 +205,14 @@ export default function RekamMedisPage() {
     if (openDialog) {
       setIsDialogOpen(true)
     }
-  }, [appointments])
+  }, [appointments, refetchAppointments, toast])
 
   const loadData = useCallback(async () => {
     await Promise.all([
       refetchRecords(),
       refetchPatients(),
       refetchAppointments(),
+      refetchDoctors(),
       refetchMedicines(),
       refetchServices(),
       refetchPayments(),
@@ -169,7 +220,7 @@ export default function RekamMedisPage() {
       refetchLabResults(),
       refetchAdmissions(),
     ]);
-  }, [refetchRecords, refetchPatients, refetchAppointments, refetchMedicines, refetchServices, refetchPayments, refetchEquipments, refetchLabResults]);
+  }, [refetchRecords, refetchPatients, refetchAppointments, refetchDoctors, refetchMedicines, refetchServices, refetchPayments, refetchEquipments, refetchLabResults, refetchAdmissions]);
 
   useEffect(() => {
     if (!currentUser) {
@@ -192,14 +243,43 @@ export default function RekamMedisPage() {
 
   }, [router, currentUser, appointments, records, handleAppointmentSelect])
 
-  // Hasil pemeriksaan hanya dapat dicatat untuk kunjungan yang sudah dimulai.
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      void refetchAppointments()
+    }, 15000)
+
+    return () => window.clearInterval(interval)
+  }, [refetchAppointments])
+
+  // Dokter dapat mengambil pasien yang triase-nya sudah selesai atau melanjutkan
+  // kunjungan yang telah berada dalam pemeriksaan aktif.
   const unrecordedAppointments = appointments.filter((appointment) => {
     const normalizedStatus = appointment.status.trim()
     return (
-      normalizedStatus === "Diperiksa" &&
+      (normalizedStatus === "Diperiksa" ||
+        (normalizedStatus === "Dipanggil" && Boolean(appointment.triage))) &&
       !records.some((record) => record.appointmentId === appointment.id)
     )
   })
+
+  const activeVisitAppointments = appointments
+    .filter(
+      (appointment) =>
+        ["Menunggu", "Dipanggil", "Diperiksa"].includes(appointment.status.trim()) &&
+        !records.some((record) => record.appointmentId === appointment.id),
+    )
+    .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`) || a.queueNumber - b.queueNumber)
+  const waitingTriageAppointments = activeVisitAppointments.filter(
+    (appointment) => appointment.status === "Menunggu" || !appointment.triage,
+  )
+  const readyForDoctorAppointments = activeVisitAppointments.filter(
+    (appointment) => appointment.status === "Dipanggil" && Boolean(appointment.triage),
+  )
+  const inExaminationAppointments = activeVisitAppointments.filter((appointment) => appointment.status === "Diperiksa")
+  const canPerformInitialExam =
+    currentUser?.role === "admin" || currentUser?.role === "perawat" || currentUser?.role === "bidan"
+  const canPerformDoctorExam =
+    currentUser?.role === "admin" || currentUser?.role === "dokter" || currentUser?.role === "bidan"
 
   const selectedPatientLabResults = selectedAppointment
     ? labResults
@@ -342,6 +422,8 @@ export default function RekamMedisPage() {
       bloodPressure: "",
       heartRate: "",
       temperature: "",
+      bloodGlucose: "",
+      oxygenSaturation: "",
       weight: "",
       height: "",
       respiratoryRate: "",
@@ -396,6 +478,8 @@ export default function RekamMedisPage() {
       bloodPressure: record.vitalSigns?.bloodPressure ?? "",
       heartRate: record.vitalSigns?.heartRate ?? "",
       temperature: record.vitalSigns?.temperature ?? "",
+      bloodGlucose: record.vitalSigns?.bloodGlucose ?? "",
+      oxygenSaturation: record.vitalSigns?.oxygenSaturation ?? "",
       weight: record.vitalSigns?.weight ?? "",
       height: record.vitalSigns?.height ?? "",
       respiratoryRate: record.vitalSigns?.respiratoryRate ?? "",
@@ -458,6 +542,89 @@ export default function RekamMedisPage() {
 
   const removePrescription = (index: number) => {
     setPrescriptions(prescriptions.filter((_, i) => i !== index))
+  }
+
+  const openTriageDialog = (appointment: Appointment) => {
+    setTriageAppointment(appointment)
+    setTriageForm({
+      doctorId: appointment.doctorId ?? "",
+      serviceId: appointment.serviceId || appointment.serviceIds?.[0] || "",
+      complaints: appointment.triage?.complaints ?? "",
+      notes: appointment.triage?.notes ?? "",
+      bloodPressure: appointment.triage?.vitalSigns.bloodPressure ?? "",
+      heartRate: appointment.triage?.vitalSigns.heartRate ?? "",
+      temperature: appointment.triage?.vitalSigns.temperature ?? "",
+      bloodGlucose: appointment.triage?.vitalSigns.bloodGlucose ?? "",
+      oxygenSaturation: appointment.triage?.vitalSigns.oxygenSaturation ?? "",
+      weight: appointment.triage?.vitalSigns.weight ?? "",
+      height: appointment.triage?.vitalSigns.height ?? "",
+      respiratoryRate: appointment.triage?.vitalSigns.respiratoryRate ?? "",
+    })
+  }
+
+  const closeTriageDialog = () => {
+    setTriageAppointment(null)
+    setTriageForm(createEmptyTriageForm())
+  }
+
+  const handleTriageSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!triageAppointment) return
+
+    const doctor = doctors.find((item) => item.id === triageForm.doctorId)
+    const service = services.find((item) => item.id === triageForm.serviceId)
+    if (!doctor || !service) {
+      toast({
+        title: "Dokter dan Layanan Belum Dipilih",
+        description: "Tentukan dokter tujuan dan layanan sebelum menyimpan triase.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setIsSavingTriage(true)
+    try {
+      await updateAppointment(triageAppointment.id, {
+        doctorId: doctor.id,
+        doctorName: doctor.name,
+        serviceId: service.id,
+        serviceName: service.name,
+        serviceIds: [service.id],
+        serviceNames: [service.name],
+        status: "Dipanggil",
+        triage: {
+          vitalSigns: {
+            bloodPressure: triageForm.bloodPressure || undefined,
+            heartRate: triageForm.heartRate || undefined,
+            temperature: triageForm.temperature || undefined,
+            bloodGlucose: triageForm.bloodGlucose || undefined,
+            oxygenSaturation: triageForm.oxygenSaturation || undefined,
+            weight: triageForm.weight || undefined,
+            height: triageForm.height || undefined,
+            respiratoryRate: triageForm.respiratoryRate || undefined,
+          },
+          complaints: triageForm.complaints || undefined,
+          notes: triageForm.notes || undefined,
+          nurseName: currentUser?.name,
+          recordedAt: new Date().toISOString(),
+        },
+      })
+      await refetchAppointments()
+      closeTriageDialog()
+      toast({
+        title: "Triase Selesai",
+        description: `${triageAppointment.patientName} otomatis masuk ke antrean dokter ${doctor.name}.`,
+      })
+    } catch (error) {
+      console.error("Gagal menyimpan triase dari Ruang Pemeriksaan:", error)
+      toast({
+        title: "Triase Belum Tersimpan",
+        description: "Data pemeriksaan awal belum berhasil disimpan. Silakan coba kembali.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSavingTriage(false)
+    }
   }
 
   const toggleEquipment = (equipment: MedicalEquipment) => {
@@ -536,13 +703,14 @@ export default function RekamMedisPage() {
         .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())
     : []
 
-  const isLoading = recordsLoading || patientsLoading || appointmentsLoading || medicinesLoading || servicesLoading || paymentsLoading || equipmentsLoading || labResultsLoading || admissionsLoading;
-  const combinedError = recordsError || patientsError || appointmentsError || medicinesError || servicesError || paymentsError || equipmentsError || labResultsError || admissionsError;
+  const isLoading = recordsLoading || patientsLoading || appointmentsLoading || doctorsLoading || medicinesLoading || servicesLoading || paymentsLoading || equipmentsLoading || labResultsLoading || admissionsLoading;
+  const combinedError = recordsError || patientsError || appointmentsError || doctorsError || medicinesError || servicesError || paymentsError || equipmentsError || labResultsError || admissionsError;
 
   const handleRetry = () => {
     if (recordsError) refetchRecords();
     if (patientsError) refetchPatients();
     if (appointmentsError) refetchAppointments();
+    if (doctorsError) refetchDoctors();
     if (medicinesError) refetchMedicines();
     if (servicesError) refetchServices();
     if (paymentsError) refetchPayments();
@@ -566,20 +734,20 @@ export default function RekamMedisPage() {
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button onClick={() => resetForm()}>
+            <Button onClick={() => resetForm()} disabled={unrecordedAppointments.length === 0}>
               <Plus className="w-4 h-4 mr-2" />
-              Buat Pemeriksaan
+              Pemeriksaan Dokter
             </Button>
           </DialogTrigger>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {isEditMode ? "Perbarui Hasil Pemeriksaan" : "Buat Hasil Pemeriksaan Baru"}
+              {isEditMode ? "Perbarui Hasil Pemeriksaan" : "Mulai Pemeriksaan Dokter"}
             </DialogTitle>
             <DialogDescription>
               {isEditMode
                 ? "Sesuaikan detail pemeriksaan yang sudah tersimpan"
-                : "Pilih kunjungan berstatus Diperiksa untuk mencatat hasil pemeriksaan"}
+                : "Pilih pasien yang sudah menjalani pemeriksaan awal perawat/bidan untuk melanjutkan pemeriksaan dokter"}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -596,12 +764,12 @@ export default function RekamMedisPage() {
                     <SelectContent>
                       {unrecordedAppointments.length === 0 ? (
                         <SelectItem value="none" disabled>
-                          Tidak ada kunjungan yang perlu direkam
+                          Belum ada pasien dengan triase selesai
                         </SelectItem>
                       ) : (
                         unrecordedAppointments.map((appt) => (
                           <SelectItem key={appt.id} value={appt.id}>
-                            {appt.patientName} - {formatDate(appt.date)} (
+                            {appt.patientName} - {formatDate(appt.date)} · {appt.status} (
                             {appt.serviceNames?.length
                               ? appt.serviceNames.join(", ")
                               : appt.serviceName}
@@ -846,6 +1014,26 @@ export default function RekamMedisPage() {
                           />
                         </div>
                         <div className="space-y-2">
+                          <Label>Gula Darah</Label>
+                          <Input
+                            placeholder="110 mg/dL"
+                            value={vitalSigns.bloodGlucose}
+                            onChange={(e) =>
+                              setVitalSigns({ ...vitalSigns, bloodGlucose: e.target.value })
+                            }
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Saturasi Oksigen</Label>
+                          <Input
+                            placeholder="98%"
+                            value={vitalSigns.oxygenSaturation}
+                            onChange={(e) =>
+                              setVitalSigns({ ...vitalSigns, oxygenSaturation: e.target.value })
+                            }
+                          />
+                        </div>
+                        <div className="space-y-2">
                           <Label>Berat Badan</Label>
                           <Input
                             placeholder="70 kg"
@@ -886,7 +1074,7 @@ export default function RekamMedisPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2 border rounded-lg">
                           {availableMedicines.length === 0 ? (
                             <p className="text-sm text-muted-foreground col-span-2 text-center py-4">
-                              Tidak ada obat tersedia
+                              Belum ada obat tersedia
                             </p>
                           ) : (
                             availableMedicines.map((med) => (
@@ -993,7 +1181,7 @@ export default function RekamMedisPage() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-2 border rounded-lg">
                         {availableEquipments.length === 0 ? (
                           <p className="text-sm text-muted-foreground col-span-2 text-center py-4">
-                            Tidak ada alat medis tersedia
+                            Belum ada alat medis tersedia
                           </p>
                         ) : (
                           availableEquipments.map((eq) => {
@@ -1095,7 +1283,7 @@ export default function RekamMedisPage() {
             <Stethoscope className="w-4 h-4 text-chart-4" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{unrecordedAppointments.length}</div>
+            <div className="text-2xl font-bold">{activeVisitAppointments.length}</div>
           </CardContent>
         </Card>
         <Card>
@@ -1125,6 +1313,178 @@ export default function RekamMedisPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-base">Alur Pemeriksaan Pasien</CardTitle>
+              <CardDescription>
+                Data pendaftaran masuk otomatis. Triase perawat/bidan diteruskan langsung ke dokter tanpa pendaftaran ulang.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <Badge variant="outline">Menunggu triase: {waitingTriageAppointments.length}</Badge>
+              <Badge variant="secondary">Siap dokter: {readyForDoctorAppointments.length}</Badge>
+              <Badge>Sedang diperiksa: {inExaminationAppointments.length}</Badge>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-16">No.</TableHead>
+                  <TableHead>Pasien</TableHead>
+                  <TableHead>Status Alur</TableHead>
+                  <TableHead>Dokter / Layanan</TableHead>
+                  <TableHead>Hasil Triase</TableHead>
+                  <TableHead className="text-right">Tindakan Berikutnya</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {activeVisitAppointments.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                      Belum ada pasien aktif dari pendaftaran.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  activeVisitAppointments.map((appointment) => (
+                    <TableRow key={appointment.id}>
+                      <TableCell className="font-semibold">{appointment.queueNumber}</TableCell>
+                      <TableCell>
+                        <p className="font-medium">{appointment.patientName}</p>
+                        <p className="text-xs text-muted-foreground">{formatDate(appointment.date)} · {appointment.time}</p>
+                      </TableCell>
+                      <TableCell>
+                        {appointment.status === "Menunggu" || !appointment.triage ? (
+                          <Badge variant="outline">Menunggu Triase</Badge>
+                        ) : appointment.status === "Dipanggil" ? (
+                          <Badge variant="secondary">Siap Dokter</Badge>
+                        ) : (
+                          <Badge>Sedang Diperiksa</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <p className="text-sm">{appointment.doctorId ? appointment.doctorName : "Belum ditentukan"}</p>
+                        <p className="text-xs text-muted-foreground">{getAppointmentServiceLabel(appointment)}</p>
+                      </TableCell>
+                      <TableCell>
+                        {appointment.triage ? (
+                          <div className="text-xs">
+                            <p className="font-medium">Tercatat oleh {appointment.triage.nurseName || "petugas"}</p>
+                            <p className="text-muted-foreground">
+                              {appointment.triage.vitalSigns.bloodPressure || "Tensi -"} · {appointment.triage.vitalSigns.temperature || "Suhu -"}
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Belum diperiksa</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {canPerformInitialExam && appointment.status !== "Diperiksa" && (
+                            <Button size="sm" variant={appointment.triage ? "outline" : "secondary"} onClick={() => openTriageDialog(appointment)}>
+                              <ClipboardPlus className="mr-1 h-4 w-4" />
+                              {appointment.triage ? "Ubah Triase" : "Isi Triase"}
+                            </Button>
+                          )}
+                          {canPerformDoctorExam && appointment.status === "Dipanggil" && appointment.triage && (
+                            <Button size="sm" onClick={() => void handleAppointmentSelect(appointment.id, true)}>
+                              <Stethoscope className="mr-1 h-4 w-4" />
+                              Periksa Dokter
+                            </Button>
+                          )}
+                          {canPerformDoctorExam && appointment.status === "Diperiksa" && (
+                            <Button size="sm" onClick={() => void handleAppointmentSelect(appointment.id, true)}>
+                              <Stethoscope className="mr-1 h-4 w-4" />
+                              Lanjutkan
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Dialog open={Boolean(triageAppointment)} onOpenChange={(open) => !open && closeTriageDialog()}>
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Pemeriksaan Awal Perawat/Bidan</DialogTitle>
+            <DialogDescription>
+              Data ini langsung diteruskan ke form pemeriksaan dokter untuk {triageAppointment?.patientName ?? "pasien"}.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleTriageSubmit} className="space-y-5">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Dokter Tujuan *</Label>
+                <Select value={triageForm.doctorId} onValueChange={(doctorId) => setTriageForm((current) => ({ ...current, doctorId }))}>
+                  <SelectTrigger><SelectValue placeholder="Pilih dokter" /></SelectTrigger>
+                  <SelectContent>
+                    {doctors.filter((doctor) => doctor.status === "Aktif").map((doctor) => (
+                      <SelectItem key={doctor.id} value={doctor.id}>{doctor.name} · {doctor.specialization}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Layanan *</Label>
+                <Select value={triageForm.serviceId} onValueChange={(serviceId) => setTriageForm((current) => ({ ...current, serviceId }))}>
+                  <SelectTrigger><SelectValue placeholder="Pilih layanan" /></SelectTrigger>
+                  <SelectContent>
+                    {services.filter((service) => service.status === "Aktif").map((service) => (
+                      <SelectItem key={service.id} value={service.id}>{service.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Keluhan Awal</Label>
+              <Textarea value={triageForm.complaints} onChange={(event) => setTriageForm((current) => ({ ...current, complaints: event.target.value }))} placeholder="Keluhan yang disampaikan pasien" />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
+              {([
+                ["bloodPressure", "Tekanan Darah", "120/80 mmHg"],
+                ["heartRate", "Detak Jantung", "72 bpm"],
+                ["temperature", "Suhu Tubuh", "36.5 °C"],
+                ["bloodGlucose", "Gula Darah", "110 mg/dL"],
+                ["oxygenSaturation", "Saturasi Oksigen", "98%"],
+                ["weight", "Berat Badan", "70 kg"],
+                ["height", "Tinggi Badan", "170 cm"],
+                ["respiratoryRate", "Laju Pernapasan", "16/menit"],
+              ] as const).map(([field, label, placeholder]) => (
+                <div key={field} className="space-y-2">
+                  <Label>{label}</Label>
+                  <Input
+                    value={triageForm[field] ?? ""}
+                    onChange={(event) => setTriageForm((current) => ({ ...current, [field]: event.target.value }))}
+                    placeholder={placeholder}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="space-y-2">
+              <Label>Catatan Perawat/Bidan</Label>
+              <Textarea value={triageForm.notes} onChange={(event) => setTriageForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Catatan risiko atau perhatian khusus untuk dokter" />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={closeTriageDialog}>Batal</Button>
+              <Button type="submit" disabled={isSavingTriage || !triageForm.doctorId || !triageForm.serviceId}>
+                {isSavingTriage ? "Menyimpan..." : "Simpan & Teruskan ke Dokter"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Search and Table */}
       <Card>
@@ -1183,7 +1543,7 @@ export default function RekamMedisPage() {
                 </div>
               ) : (
                 <div className="text-center py-10">
-                  <p className="text-muted-foreground">Tidak ada aktivitas medis yang tercatat untuk pasien ini.</p>
+                  <p className="text-muted-foreground">Belum ada aktivitas medis yang tercatat untuk pasien ini.</p>
                 </div>
               )
             ) : (
@@ -1298,6 +1658,18 @@ export default function RekamMedisPage() {
                             <div className="rounded border border-border/60 bg-transparent p-2">
                               <p className="text-xs text-muted-foreground">Suhu</p>
                               <p className="font-medium">{viewingRecord.vitalSigns.temperature}</p>
+                            </div>
+                          )}
+                          {viewingRecord.vitalSigns.bloodGlucose && (
+                            <div className="rounded border border-border/60 bg-transparent p-2">
+                              <p className="text-xs text-muted-foreground">Gula Darah</p>
+                              <p className="font-medium">{viewingRecord.vitalSigns.bloodGlucose}</p>
+                            </div>
+                          )}
+                          {viewingRecord.vitalSigns.oxygenSaturation && (
+                            <div className="rounded border border-border/60 bg-transparent p-2">
+                              <p className="text-xs text-muted-foreground">Saturasi Oksigen</p>
+                              <p className="font-medium">{viewingRecord.vitalSigns.oxygenSaturation}</p>
                             </div>
                           )}
                           {viewingRecord.vitalSigns.weight && (

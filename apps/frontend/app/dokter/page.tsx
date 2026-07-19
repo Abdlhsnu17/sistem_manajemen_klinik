@@ -36,6 +36,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Doctor, DoctorSchedule } from "@/lib/auth-types";
 import { getCurrentUser, hasAdminAccess } from "@/lib/auth-utils";
 import { createDoctor, deleteDoctor, updateDoctor } from "@/lib/clinic-utils";
+import { SPECIALIZATIONS } from "@/lib/specializations";
 import {
     Edit,
     AlertTriangle,
@@ -50,20 +51,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
-const SPECIALIZATIONS = [
-  "Umum",
-  "Penyakit Dalam",
-  "Anak",
-  "Kandungan",
-  "Bedah",
-  "Mata",
-  "THT",
-  "Kulit",
-  "Gigi",
-  "Jantung",
-  "Paru",
-  "Saraf",
-]
 
 export default function DokterPage() {
   const router = useRouter()

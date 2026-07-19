@@ -24,6 +24,7 @@ import {
     Eye,
     EyeOff,
     KeyRound,
+    Loader2,
     Palette,
     RefreshCcw,
     Save,
@@ -352,6 +353,13 @@ export default function PengaturanPage() {
             <CardDescription>Informasi dasar tentang klinik Anda (hanya dapat diakses Admin).</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {isLoading ? (
+              <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Memuat pengaturan klinik...
+              </div>
+            ) : (
+            <>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="name">Nama Klinik</Label>
@@ -419,6 +427,8 @@ export default function PengaturanPage() {
                 Reset ke Default
               </Button>
             </div>
+            </>
+            )}
           </CardContent>
         </Card>
           </>

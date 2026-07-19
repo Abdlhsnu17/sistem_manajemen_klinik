@@ -44,73 +44,31 @@ type CacheEntry<T> = {
 const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
 
 class DataCache {
-  private patients: CacheEntry<Patient[]> | null = null
-  private doctors: CacheEntry<Doctor[]> | null = null
-  private services: CacheEntry<Service[]> | null = null
-  private appointments: CacheEntry<Appointment[]> | null = null
-  private medicalRecords: CacheEntry<MedicalRecord[]> | null = null
-  private medicines: CacheEntry<Medicine[]> | null = null
-  private stockMovements: CacheEntry<StockMovement[]> | null = null
-  private equipments: CacheEntry<MedicalEquipment[]> | null = null
-  private payments: CacheEntry<PaymentRecord[]> | null = null
-  private billingRecords: CacheEntry<BillingRecord[]> | null = null
-  private labOrders: CacheEntry<LabOrder[]> | null = null
-  private labResults: CacheEntry<LabResult[]> | null = null
-  private pharmacyRequests: CacheEntry<PharmacyRequest[]> | null = null
-  private insuranceProfiles: CacheEntry<InsuranceProfile[]> | null = null
-  private insuranceBridgeMembers: CacheEntry<InsuranceBridgeMember[]> | null = null
-  private beds: CacheEntry<Bed[]> | null = null
-  private inpatientAdmissions: CacheEntry<InpatientAdmission[]> | null = null
-  private doctorVisitNotes: CacheEntry<DoctorVisitNote[]> | null = null
-  private patientNotifications: CacheEntry<PatientNotification[]> | null = null
-  private satisfactionSurveys: CacheEntry<SatisfactionSurvey[]> | null = null
-  private clinicSettings: CacheEntry<ClinicSetting[]> | null = null
-  private auditLogs: CacheEntry<AuditLog[]> | null = null
+  private entries = new Map<string, CacheEntry<unknown>>()
 
-  private isExpired(entry: CacheEntry<any> | null): boolean {
+  private isExpired(entry: CacheEntry<unknown> | undefined): boolean {
     if (!entry) return true
     return Date.now() - entry.timestamp > CACHE_DURATION
   }
 
-  get(key: string): any {
-    const entry = (this as any)[key]
+  get<T = unknown>(key: string): T | null {
+    const entry = this.entries.get(key)
     if (this.isExpired(entry)) {
-      (this as any)[key] = null
+      this.entries.delete(key)
       return null
     }
-    return entry?.data ?? null
+    return (entry?.data as T) ?? null
   }
 
-  set(key: string, data: any): void {
-    (this as any)[key] = { data, timestamp: Date.now() }
+  set<T>(key: string, data: T): void {
+    this.entries.set(key, { data, timestamp: Date.now() })
   }
 
   clear(key?: string): void {
     if (key) {
-      (this as any)[key] = null
+      this.entries.delete(key)
     } else {
-      this.patients = null
-      this.doctors = null
-      this.services = null
-      this.appointments = null
-      this.medicalRecords = null
-      this.medicines = null
-      this.stockMovements = null
-      this.equipments = null
-      this.payments = null
-      this.billingRecords = null
-      this.labOrders = null
-      this.labResults = null
-      this.pharmacyRequests = null
-      this.insuranceProfiles = null
-      this.insuranceBridgeMembers = null
-      this.beds = null
-      this.inpatientAdmissions = null
-      this.doctorVisitNotes = null
-      this.patientNotifications = null
-      this.satisfactionSurveys = null
-      this.clinicSettings = null
-      this.auditLogs = null
+      this.entries.clear()
     }
   }
 }
@@ -158,7 +116,7 @@ export async function generateNoRM(): Promise<string> {
 
 // Doctor functions
 export async function getDoctors(): Promise<Doctor[]> {
-  const cached = cache.get("doctors")
+  const cached = cache.get<Doctor[]>("doctors")
   if (cached) return cached
   
   const data = await apiClient.getDoctors()
@@ -189,7 +147,7 @@ export async function deleteDoctor(id: string): Promise<void> {
 
 // Service functions
 export async function getServices(): Promise<Service[]> {
-  const cached = cache.get("services")
+  const cached = cache.get<Service[]>("services")
   if (cached) return cached
   
   const data = await apiClient.getServices()
@@ -219,7 +177,7 @@ export async function deleteService(id: string): Promise<void> {
 }
 
 export async function getClinicSettings(): Promise<ClinicSetting[]> {
-  const cached = cache.get("clinicSettings")
+  const cached = cache.get<ClinicSetting[]>("clinicSettings")
   if (cached) return cached
 
   const data = await apiClient.getClinicSettings()
@@ -243,7 +201,7 @@ export async function updateClinicSetting(id: string, payload: Partial<ClinicSet
 
 // Appointment functions
 export async function getAppointments(): Promise<Appointment[]> {
-  const cached = cache.get("appointments")
+  const cached = cache.get<Appointment[]>("appointments")
   if (cached) return cached
 
   try {
@@ -359,7 +317,7 @@ export async function getPatientAppointments(patientId: string): Promise<Appoint
 
 // Medical Record functions
 export async function getMedicalRecords(): Promise<MedicalRecord[]> {
-  const cached = cache.get("medicalRecords")
+  const cached = cache.get<MedicalRecord[]>("medicalRecords")
   if (cached) return cached
   
   const data = await apiClient.getMedicalRecords()
@@ -406,7 +364,7 @@ export async function getPatientMedicalRecords(patientId: string): Promise<Medic
 }
 
 export async function getLabResults(): Promise<LabResult[]> {
-  const cached = cache.get("labResults")
+  const cached = cache.get<LabResult[]>("labResults")
   if (cached) return cached
   
   const data = await apiClient.getLabResults()
@@ -485,7 +443,7 @@ export async function deleteDocument(id: string): Promise<void> {
 }
 
 export async function getPayments(): Promise<PaymentRecord[]> {
-  const cached = cache.get("payments")
+  const cached = cache.get<PaymentRecord[]>("payments")
   if (cached) return cached
   
   const data = await apiClient.getPayments()
@@ -620,7 +578,7 @@ export function calculateAge(birthDate: string): number {
 
 // Medicine functions
 export async function getMedicines(): Promise<Medicine[]> {
-  const cached = cache.get("medicines")
+  const cached = cache.get<Medicine[]>("medicines")
   if (cached) return cached
   
   try {
@@ -640,7 +598,7 @@ export async function getMedicine(id: string): Promise<Medicine> {
 }
 
 export async function getStockMovements(limit = 100): Promise<StockMovement[]> {
-  const cached = cache.get("stockMovements")
+  const cached = cache.get<StockMovement[]>("stockMovements")
   if (cached) return cached.slice(0, limit)
   const data = await apiClient.getStockMovements(limit)
   cache.set("stockMovements", data)
@@ -683,7 +641,7 @@ export function updateMedicineStatus(medicine: Pick<Medicine, "stock" | "minStoc
 
 // Medical Equipment functions
 export async function getMedicalEquipments(): Promise<MedicalEquipment[]> {
-  const cached = cache.get("equipments")
+  const cached = cache.get<MedicalEquipment[]>("equipments")
   if (cached) return cached
   
   const data = await apiClient.getMedicalEquipments()
@@ -720,7 +678,7 @@ export async function generateEquipmentCode(): Promise<string> {
 
 // Pharmacy functions
 export async function getPharmacyRequests(): Promise<PharmacyRequest[]> {
-  const cached = cache.get("pharmacyRequests")
+  const cached = cache.get<PharmacyRequest[]>("pharmacyRequests")
   if (cached) return cached
   const data = await apiClient.getPharmacyRequests()
   cache.set("pharmacyRequests", data)
@@ -728,7 +686,7 @@ export async function getPharmacyRequests(): Promise<PharmacyRequest[]> {
 }
 
 export async function getLabOrders(): Promise<LabOrder[]> {
-  const cached = cache.get("labOrders")
+  const cached = cache.get<LabOrder[]>("labOrders")
   if (cached) return cached
   const data = await apiClient.getLabOrders()
   cache.set("labOrders", data)
@@ -742,7 +700,7 @@ export async function updateLabOrder(id: string, payload: Partial<LabOrder>): Pr
 }
 
 export async function getBillingRecords(): Promise<BillingRecord[]> {
-  const cached = cache.get("billingRecords")
+  const cached = cache.get<BillingRecord[]>("billingRecords")
   if (cached) return cached
   const data = await apiClient.getBillingRecords()
   cache.set("billingRecords", data)
@@ -750,7 +708,7 @@ export async function getBillingRecords(): Promise<BillingRecord[]> {
 }
 
 export async function getAuditLogs(): Promise<AuditLog[]> {
-  const cached = cache.get("auditLogs")
+  const cached = cache.get<AuditLog[]>("auditLogs")
   if (cached) return cached
   const data = await apiClient.getAuditLogs()
   cache.set("auditLogs", data)
@@ -828,7 +786,7 @@ export async function getFinancialReport(): Promise<FinancialSummary> {
 
 // Insurance helpers
 export async function getInsuranceProfiles(): Promise<InsuranceProfile[]> {
-  const cached = cache.get("insuranceProfiles")
+  const cached = cache.get<InsuranceProfile[]>("insuranceProfiles")
   if (cached) return cached
   const data = await apiClient.getInsuranceProfiles()
   cache.set("insuranceProfiles", data)
@@ -847,7 +805,7 @@ export async function deleteInsuranceProfile(id: string): Promise<void> {
 }
 
 export async function getInsuranceBridgeMembers(): Promise<InsuranceBridgeMember[]> {
-  const cached = cache.get("insuranceBridgeMembers")
+  const cached = cache.get<InsuranceBridgeMember[]>("insuranceBridgeMembers")
   if (cached) return cached
   const data = await apiClient.getInsuranceBridgeMembers()
   cache.set("insuranceBridgeMembers", data)
@@ -860,7 +818,7 @@ export async function verifyBpjsMember(participantNumber: string) {
 
 // Hospital helpers
 export async function getBeds(): Promise<Bed[]> {
-  const cached = cache.get("beds")
+  const cached = cache.get<Bed[]>("beds")
   if (cached) return cached
   const data = await apiClient.getBeds()
   cache.set("beds", data)
@@ -874,7 +832,7 @@ export async function updateBed(id: string, payload: Partial<Bed>): Promise<Bed>
 }
 
 export async function getAdmissions(): Promise<InpatientAdmission[]> {
-  const cached = cache.get("inpatientAdmissions")
+  const cached = cache.get<InpatientAdmission[]>("inpatientAdmissions")
   if (cached) return cached
   const data = await apiClient.getAdmissions()
   cache.set("inpatientAdmissions", data)
@@ -917,7 +875,7 @@ export async function dischargeAdmission(
 }
 
 export async function getVisitNotes(): Promise<DoctorVisitNote[]> {
-  const cached = cache.get("doctorVisitNotes")
+  const cached = cache.get<DoctorVisitNote[]>("doctorVisitNotes")
   if (cached) return cached
   const data = await apiClient.getVisitNotes()
   cache.set("doctorVisitNotes", data)
@@ -949,7 +907,7 @@ export async function deleteVisitNote(id: string): Promise<boolean> {
 
 // Communications & engagement
 export async function getPatientNotifications(): Promise<PatientNotification[]> {
-  const cached = cache.get("patientNotifications")
+  const cached = cache.get<PatientNotification[]>("patientNotifications")
   if (cached) return cached
   const data = await apiClient.getPatientNotifications()
   cache.set("patientNotifications", data)
@@ -969,7 +927,7 @@ export async function markNotificationAsSent(id: string): Promise<PatientNotific
 }
 
 export async function getSatisfactionSurveys(): Promise<SatisfactionSurvey[]> {
-  const cached = cache.get("satisfactionSurveys")
+  const cached = cache.get<SatisfactionSurvey[]>("satisfactionSurveys")
   if (cached) return cached
   const data = await apiClient.getSatisfactionSurveys()
   cache.set("satisfactionSurveys", data)

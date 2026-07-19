@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express"
 import { body, validationResult, type ValidationChain } from "express-validator"
+import { sendError } from "../utils/apiResponse"
 
 export function validate(rules: ValidationChain[]) {
   return async (req: Request, res: Response, next: NextFunction) => {
@@ -8,9 +9,10 @@ export function validate(rules: ValidationChain[]) {
     }
     const result = validationResult(req)
     if (!result.isEmpty()) {
-      return res.status(400).json({
+      return sendError(res, 400, {
+        code: "VALIDATION_ERROR",
         message: "Data yang dikirim tidak valid",
-        errors: result.array().map((e) => ({ field: "path" in e ? e.path : undefined, message: e.msg })),
+        details: result.array().map((e) => ({ field: "path" in e ? e.path : undefined, message: e.msg })),
       })
     }
     next()

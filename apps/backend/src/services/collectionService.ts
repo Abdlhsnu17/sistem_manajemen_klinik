@@ -31,8 +31,9 @@ export class CollectionService {
   }
 
   private static buildItem<K extends CollectionName>(collection: K, payload: Partial<ItemOf<K>>, existing: DefaultData[K]): ItemOf<K> {
-    const generatedId = (payload as any).id || generateId()
-    const createdAt = (payload as any).createdAt || now()
+    const identifiable = payload as Partial<{ id: string; createdAt: string }>
+    const generatedId = identifiable.id || generateId()
+    const createdAt = identifiable.createdAt || now()
     const normalized = { ...(payload as ItemOf<K>), id: generatedId, createdAt } as ItemOf<K>
 
     if (collection === "appointments") {
@@ -48,16 +49,18 @@ export class CollectionService {
     }
 
     if (collection === "radiologyOrders") {
-      Object.assign(normalized, {
-        priority: (normalized as any).priority ?? "routine",
-        status: (normalized as any).status ?? "requested",
-        requestedAt: (normalized as any).requestedAt ?? now(),
+      const order = normalized as ItemOf<K> & { priority?: string; status?: string; requestedAt?: string }
+      Object.assign(order, {
+        priority: order.priority ?? "routine",
+        status: order.status ?? "requested",
+        requestedAt: order.requestedAt ?? now(),
       })
     }
 
     if (collection === "clinicalDocuments") {
-      Object.assign(normalized, {
-        status: (normalized as any).status ?? "draft",
+      const document = normalized as ItemOf<K> & { status?: string }
+      Object.assign(document, {
+        status: document.status ?? "draft",
       })
     }
 

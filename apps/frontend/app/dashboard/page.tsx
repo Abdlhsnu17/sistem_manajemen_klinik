@@ -63,6 +63,39 @@ type ReportRow = {
   detail?: string
 }
 
+type DashboardStats = {
+  totalPatients: number
+  newPatientsThisMonth: number
+  totalDoctors: number
+  activeDoctors: number
+  todayAppointments: number
+  waitingQueue: number
+  inProgress: number
+  completed: number
+  todayRevenue: number
+  todayPayments: number
+  activeAdmissions: number
+  waitingAdmissions: number
+  occupiedBeds: number
+  availableBeds: number
+  todayLabResults: number
+  pendingLabResults: number
+  activePharmacyRequests: number
+  completedPharmacyRequests: number
+  pendingNotifications: number
+}
+
+type WeeklyVisitDatum = {
+  name: string
+  kunjungan: number
+}
+
+type QueueDatum = {
+  name: string
+  value: number
+  color: string
+}
+
 type OperationalStage = {
   title: string
   description: string
@@ -74,9 +107,9 @@ type OperationalStage = {
 }
 
 function buildReportRows(args: {
-  stats: any,
-  weeklyData: any[],
-  queueData: any[],
+  stats: DashboardStats,
+  weeklyData: WeeklyVisitDatum[],
+  queueData: QueueDatum[],
   doctors: Doctor[]
   patients: Patient[]
   appointments: Appointment[]

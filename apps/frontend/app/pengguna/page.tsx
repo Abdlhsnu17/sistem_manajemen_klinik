@@ -64,7 +64,7 @@ const ROLE_DETAILS: Record<User["role"], { label: string; className: string }> =
   admin: { label: "Administrator", className: "bg-destructive text-destructive-foreground" },
   dokter: { label: "Dokter", className: "bg-primary text-primary-foreground" },
   perawat: { label: "Perawat", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300" },
-  bidan: { label: "Bidan", className: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/50 dark:text-fuchsia-300" },
+  bidan: { label: "Bidan", className: "bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300" },
   teknis: { label: "Teknis", className: "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300" },
   umum: { label: "Umum", className: "border border-border bg-transparent text-foreground" },
 };

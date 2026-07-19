@@ -32,11 +32,13 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
 import type { Service } from "@/lib/auth-types";
 import { getCurrentUser, hasAdminAccess } from "@/lib/auth-utils";
 import { createService, deleteService, formatCurrency, updateService } from "@/lib/clinic-utils";
+import { SPECIALIZATIONS } from "@/lib/specializations";
 import {
     AlertTriangle,
     Banknote,
@@ -74,6 +76,7 @@ export default function LayananPage() {
     duration: 15,
     description: "",
     status: "Aktif",
+    applicableSpecializations: [],
   };
   const [formData, setFormData] = useState<Omit<Service, "id">>(initialFormData);
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -131,8 +134,17 @@ export default function LayananPage() {
 
   const handleEdit = (service: Service) => {
     setEditingService(service)
-    setFormData(service)
+    setFormData({ ...service, applicableSpecializations: service.applicableSpecializations ?? [] })
     setIsDialogOpen(true)
+  }
+
+  const toggleFormSpecialization = (specialization: string, shouldSelect: boolean) => {
+    setFormData((prev) => ({
+      ...prev,
+      applicableSpecializations: shouldSelect
+        ? [...(prev.applicableSpecializations ?? []), specialization]
+        : (prev.applicableSpecializations ?? []).filter((item) => item !== specialization),
+    }))
   }
 
   const openDeleteDialog = (service: Service) => {
@@ -327,6 +339,24 @@ export default function LayananPage() {
                 />
               </div>
 
+              <div className="space-y-2">
+                <Label>Spesialisasi Dokter Terkait</Label>
+                <p className="text-xs text-muted-foreground">
+                  Kosongkan jika layanan ini berlaku untuk semua spesialisasi. Dipakai untuk auto-pilih layanan saat dokter dipilih di modul Antrian.
+                </p>
+                <div className="grid grid-cols-2 gap-2 rounded-md border p-3 sm:grid-cols-3">
+                  {SPECIALIZATIONS.map((spec) => (
+                    <label key={spec} className="flex items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={(formData.applicableSpecializations ?? []).includes(spec)}
+                        onCheckedChange={(checked) => toggleFormSpecialization(spec, checked === true)}
+                      />
+                      {spec}
+                    </label>
+                  ))}
+                </div>
+              </div>
+
               <DialogFooter>
                 <Button type="submit" disabled={!formData.name || isSubmitting}>
                   {isSubmitting
@@ -475,6 +505,11 @@ export default function LayananPage() {
                         <Badge className={categoryBadgeClass}>
                           {service.category}
                         </Badge>
+                        {service.applicableSpecializations && service.applicableSpecializations.length > 0 && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {service.applicableSpecializations.join(", ")}
+                          </p>
+                        )}
                       </TableCell>
                       <TableCell className="hidden md:table-cell font-medium">
                         {formatCurrency(service.price)}

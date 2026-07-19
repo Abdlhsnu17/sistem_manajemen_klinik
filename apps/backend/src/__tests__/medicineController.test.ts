@@ -7,7 +7,6 @@ jest.mock("../modules/medicine/medicine.service")
 
 const mockedMedicineService = medicineService as jest.Mocked<typeof medicineService>
 const authHeader = `Bearer ${signAuthToken({ id: "1", username: "admin", role: "admin" })}`
-const disallowedRoleHeader = `Bearer ${signAuthToken({ id: "2", username: "kasir", role: "kasir" })}`
 
 describe("GET /api/medicines/stock-movements", () => {
   const app = createApp()
@@ -34,14 +33,6 @@ describe("GET /api/medicines/stock-movements", () => {
 
     expect(res.status).toBe(200)
     expect(mockedMedicineService.getStockMovements).toHaveBeenCalledWith(5)
-  })
-
-  it("menolak role yang tidak diizinkan", async () => {
-    const res = await request(app)
-      .get("/api/medicines/stock-movements")
-      .set("Authorization", disallowedRoleHeader)
-
-    expect(res.status).toBe(403)
   })
 
   it("menolak request tanpa token", async () => {

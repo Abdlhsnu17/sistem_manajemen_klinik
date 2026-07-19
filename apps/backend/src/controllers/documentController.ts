@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { access, unlink } from "fs/promises";
+import { warn as logWarn } from "../config/logger";
 import { DocumentService } from "../services/documentService";
 import type { DocumentCategory } from "../types";
 import { sendSuccess } from "../utils/apiResponse";
@@ -22,7 +23,10 @@ async function cleanupUploadedFile(file?: Express.Multer.File) {
     await unlink(file.path)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      console.warn("[documents] failed to cleanup rejected upload", (error as Error)?.message ?? error)
+      logWarn("Gagal membersihkan file upload yang ditolak", {
+        file: file.filename,
+        error: (error as Error)?.message ?? error,
+      })
     }
   }
 }

@@ -172,14 +172,11 @@ export default function Header({
     }
   }, [dismissedSignatures])
 
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString("id-ID", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    })
-  }
+  const formatTime = (date: Date) => ({
+    hours: String(date.getHours()).padStart(2, "0"),
+    minutes: String(date.getMinutes()).padStart(2, "0"),
+    seconds: String(date.getSeconds()).padStart(2, "0"),
+  })
 
   const formatDate = (date: Date) => {
     const days = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
@@ -197,6 +194,7 @@ export default function Header({
   }
 
   const { dayName, day, month, year } = formatDate(currentTime)
+  const { hours, minutes, seconds } = formatTime(currentTime)
   const visibleNotifications = useMemo(
     () =>
       rawNotifications.filter(
@@ -234,17 +232,25 @@ export default function Header({
           {isMobileSidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </Button>
         <div className="flex min-h-10 flex-1 items-center justify-between gap-4 px-1">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground">
-              <Clock3 className="h-4 w-4" />
+          <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/70 bg-linear-to-br from-white/90 via-white/65 to-primary/10 px-2.5 py-1.5 shadow-[0_10px_26px_rgba(31,35,64,0.10),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl dark:border-white/10 dark:from-white/10 dark:via-white/5 dark:to-primary/10 dark:shadow-[0_12px_30px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-secondary text-primary-foreground shadow-[0_6px_16px_rgba(103,103,255,0.28)]">
+              <Clock3 className="h-4 w-4" strokeWidth={2.2} />
             </div>
-            <div className="flex min-w-0 items-baseline gap-3 whitespace-nowrap">
-              <span className="text-[0.58rem] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+            <div className="flex min-w-0 items-center gap-3 whitespace-nowrap">
+              <span className="hidden text-[0.58rem] font-bold uppercase tracking-[0.28em] text-muted-foreground sm:inline">
                 Waktu
               </span>
-              <div className="font-mono text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                {formatTime(currentTime)}
-              </div>
+              <time
+                dateTime={`${hours}:${minutes}:${seconds}`}
+                aria-label={`Pukul ${hours} ${minutes} ${seconds}`}
+                className="flex items-baseline font-mono text-base font-bold tabular-nums tracking-[-0.04em] text-foreground sm:text-lg"
+              >
+                <span>{hours}</span>
+                <span className="mx-0.5 text-primary/65">:</span>
+                <span>{minutes}</span>
+                <span className="mx-0.5 text-primary/65">:</span>
+                <span className="text-[0.78em] text-muted-foreground">{seconds}</span>
+              </time>
             </div>
           </div>
           <div className="shrink-0 text-right text-xs font-medium text-muted-foreground sm:text-sm">

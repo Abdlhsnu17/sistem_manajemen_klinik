@@ -819,7 +819,7 @@ export default function RawatInapPage() {
                 </TableBody>
               </Table>
             </div>
-          ) : <p className="text-sm text-muted-foreground">Tidak ada pasien yang menunggu penerimaan.</p>}
+          ) : <p className="text-sm text-muted-foreground">Belum ada pasien yang menunggu penerimaan.</p>}
         </CardContent>
       </Card>
         </TabsContent>
@@ -846,7 +846,7 @@ export default function RawatInapPage() {
                 {ongoingAdmissions.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                      Tidak ada pasien yang sedang dirawat.
+                      Belum ada pasien yang sedang dirawat.
                     </TableCell>
                   </TableRow>
                 ) : ongoingAdmissions.map((admission) => {
@@ -1110,7 +1110,7 @@ export default function RawatInapPage() {
                     {ongoingAdmissions.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                          Tidak ada pasien aktif yang perlu diselesaikan.
+                          Belum ada pasien aktif yang perlu diselesaikan.
                         </TableCell>
                       </TableRow>
                     ) : ongoingAdmissions.map((admission) => (

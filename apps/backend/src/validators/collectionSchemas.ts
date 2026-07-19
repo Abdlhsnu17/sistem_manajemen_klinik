@@ -49,6 +49,7 @@ export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationC
     body("duration").isInt({ min: 0 }),
     optionalString("description"),
     body("status").isIn(["Aktif", "Tidak Aktif"]),
+    body("applicableSpecializations").optional().isArray(),
   ],
   appointments: [
     requiredString("patientId"),
@@ -311,6 +312,7 @@ export const collectionUpdateSchemas: Partial<Record<CollectionName, ValidationC
     body("duration").optional().isInt({ min: 0 }),
     optionalString("description"),
     body("status").optional().isIn(["Aktif", "Tidak Aktif"]),
+    body("applicableSpecializations").optional().isArray(),
   ],
   appointments: [
     requireNonEmptyObject,

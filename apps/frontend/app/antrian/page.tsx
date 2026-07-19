@@ -133,6 +133,8 @@ const createEmptyTriageForm = (): TriageForm => ({
   bloodPressure: "",
   heartRate: "",
   temperature: "",
+  bloodGlucose: "",
+  oxygenSaturation: "",
   weight: "",
   height: "",
   respiratoryRate: "",
@@ -168,6 +170,7 @@ export default function AntrianPage() {
   const [selectedDate, setSelectedDate] = useState(getLocalDateKey())
   const [queueSearchTerm, setQueueSearchTerm] = useState("")
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [deletingAppointmentId, setDeletingAppointmentId] = useState<string | null>(null)
   const [patientEntryMode, setPatientEntryMode] = useState<PatientEntryMode>("existing")
   const [formData, setFormData] = useState<AppointmentForm>(createEmptyForm())
   const [newPatientForm, setNewPatientForm] = useState<QuickPatientForm>(createEmptyQuickPatientForm())
@@ -431,6 +434,8 @@ export default function AntrianPage() {
       bloodPressure: appointment.triage?.vitalSigns.bloodPressure ?? "",
       heartRate: appointment.triage?.vitalSigns.heartRate ?? "",
       temperature: appointment.triage?.vitalSigns.temperature ?? "",
+      bloodGlucose: appointment.triage?.vitalSigns.bloodGlucose ?? "",
+      oxygenSaturation: appointment.triage?.vitalSigns.oxygenSaturation ?? "",
       weight: appointment.triage?.vitalSigns.weight ?? "",
       height: appointment.triage?.vitalSigns.height ?? "",
       respiratoryRate: appointment.triage?.vitalSigns.respiratoryRate ?? "",
@@ -450,6 +455,27 @@ export default function AntrianPage() {
       serviceIds: shouldSelect
         ? Array.from(new Set([...prev.serviceIds, serviceId]))
         : prev.serviceIds.filter((id) => id !== serviceId),
+    }))
+  }
+
+  const handleTriageDoctorSelect = (doctorId: string) => {
+    const doctor = doctors.find((item) => item.id === doctorId)
+    const matchingServiceIds = doctor
+      ? services
+          .filter((service) => service.status === "Aktif")
+          .filter(
+            (service) =>
+              !service.applicableSpecializations ||
+              service.applicableSpecializations.length === 0 ||
+              service.applicableSpecializations.includes(doctor.specialization),
+          )
+          .map((service) => service.id)
+      : []
+
+    setTriageForm((prev) => ({
+      ...prev,
+      doctorId,
+      serviceIds: matchingServiceIds,
     }))
   }
 
@@ -488,6 +514,8 @@ export default function AntrianPage() {
             bloodPressure: triageForm.bloodPressure || undefined,
             heartRate: triageForm.heartRate || undefined,
             temperature: triageForm.temperature || undefined,
+            bloodGlucose: triageForm.bloodGlucose || undefined,
+            oxygenSaturation: triageForm.oxygenSaturation || undefined,
             weight: triageForm.weight || undefined,
             height: triageForm.height || undefined,
             respiratoryRate: triageForm.respiratoryRate || undefined,
@@ -514,10 +542,29 @@ export default function AntrianPage() {
     }
   }
 
-  const handleDeleteAppointment = async (id: string) => {
-    if (!confirm("Yakin ingin menghapus antrian ini?")) return
-    await deleteAppointment(id)
-    await loadData()
+  const handleDeleteAppointment = (id: string) => {
+    setDeletingAppointmentId(id)
+  }
+
+  const confirmDeleteAppointment = async () => {
+    if (!deletingAppointmentId) return
+    try {
+      await deleteAppointment(deletingAppointmentId)
+      await loadData()
+      toast({
+        title: "Berhasil Dihapus",
+        description: "Antrian telah dihapus.",
+      })
+    } catch (error) {
+      console.error("Gagal menghapus antrian:", error)
+      toast({
+        title: "Gagal Menghapus Antrian",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan saat menghapus antrian.",
+        variant: "destructive",
+      })
+    } finally {
+      setDeletingAppointmentId(null)
+    }
   }
 
   const isLoading = appointmentsLoading || patientsLoading || doctorsLoading || servicesLoading
@@ -986,7 +1033,7 @@ export default function AntrianPage() {
                 <Label>Dokter Tujuan *</Label>
                 <Select
                   value={triageForm.doctorId}
-                  onValueChange={(value) => setTriageForm({ ...triageForm, doctorId: value })}
+                  onValueChange={handleTriageDoctorSelect}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Pilih dokter" />
@@ -1024,7 +1071,7 @@ export default function AntrianPage() {
                   <PopoverContent align="start" className="w-full max-w-md p-4">
                     <div className="flex max-h-72 flex-col gap-3 overflow-y-auto">
                       {services.filter((service) => service.status === "Aktif").length === 0 ? (
-                        <p className="text-xs text-muted-foreground">Tidak ada layanan aktif saat ini.</p>
+                        <p className="text-xs text-muted-foreground">Belum ada layanan aktif saat ini.</p>
                       ) : (
                         services
                           .filter((service) => service.status === "Aktif")
@@ -1072,6 +1119,14 @@ export default function AntrianPage() {
                 <Input value={triageForm.temperature} onChange={(event) => setTriageForm({ ...triageForm, temperature: event.target.value })} placeholder="36.5 C" />
               </div>
               <div className="space-y-2">
+                <Label>Gula Darah</Label>
+                <Input value={triageForm.bloodGlucose} onChange={(event) => setTriageForm({ ...triageForm, bloodGlucose: event.target.value })} placeholder="110 mg/dL" />
+              </div>
+              <div className="space-y-2">
+                <Label>Saturasi Oksigen</Label>
+                <Input value={triageForm.oxygenSaturation} onChange={(event) => setTriageForm({ ...triageForm, oxygenSaturation: event.target.value })} placeholder="98%" />
+              </div>
+              <div className="space-y-2">
                 <Label>Berat Badan</Label>
                 <Input value={triageForm.weight} onChange={(event) => setTriageForm({ ...triageForm, weight: event.target.value })} placeholder="70 kg" />
               </div>
@@ -1102,6 +1157,25 @@ export default function AntrianPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(deletingAppointmentId)} onOpenChange={(open) => !open && setDeletingAppointmentId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Hapus Antrian</DialogTitle>
+            <DialogDescription>
+              Apakah Anda yakin ingin menghapus antrian ini? Tindakan ini tidak dapat dibatalkan.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeletingAppointmentId(null)}>
+              Batal
+            </Button>
+            <Button variant="destructive" onClick={confirmDeleteAppointment}>
+              Hapus
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -1147,7 +1221,7 @@ function QueueTable({
           {appointments.length === 0 ? (
             <TableRow>
               <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                Tidak ada data antrian
+                Belum ada data antrian.
               </TableCell>
             </TableRow>
           ) : (
