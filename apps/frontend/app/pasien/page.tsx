@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
     Table,
     TableBody,
@@ -14,22 +16,29 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
-import type { Appointment, MedicalRecord, Patient } from "@/lib/auth-types";
+import type { Appointment, InpatientAdmission, LabResult, MedicalRecord, Patient, PaymentRecord } from "@/lib/auth-types";
 import { getCurrentUser } from "@/lib/auth-utils";
 import {
     calculateAge,
+    formatCurrency,
     formatDate,
     getPatientAppointments,
     getPatientMedicalRecords
 } from "@/lib/clinic-utils";
-import { CalendarClock, Eye, FileText, Plus, Search, UserPlus, Users } from "lucide-react";
+import { CalendarClock, Eye, FileText, Hospital, Plus, Search, Stethoscope, Thermometer, UserPlus, Users, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 export default function PasienPage() {
   const router = useRouter()
   const { data: patients, loading, error, refetch } = useClinicData<Patient>("patients")
+  const { data: appointments = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments")
+  const { data: records = [], loading: recordsLoading, error: recordsError, refetch: refetchRecords } = useClinicData<MedicalRecord>("medical-records")
+  const { data: labResults = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results")
+  const { data: payments = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments")
+  const { data: admissions = [], loading: admissionsLoading, error: admissionsError, refetch: refetchAdmissions } = useClinicData<InpatientAdmission>("inpatient-admissions")
   const [searchTerm, setSearchTerm] = useState("")
+  const [selectedPatientId, setSelectedPatientId] = useState("")
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null)
   const [patientRecords, setPatientRecords] = useState<MedicalRecord[]>([])
@@ -57,8 +66,14 @@ export default function PasienPage() {
     router.push(`/antrian?action=daftar&patientId=${patientId}`);
   }
 
-  if (loading) return <DataLoading />
-  if (error) return <DataError error={error} onRetry={refetch} />
+  const isLoading = loading || appointmentsLoading || recordsLoading || labResultsLoading || paymentsLoading || admissionsLoading
+  const combinedError = error || appointmentsError || recordsError || labResultsError || paymentsError || admissionsError
+  const refetchAll = async () => {
+    await Promise.all([refetch(), refetchAppointments(), refetchRecords(), refetchLabResults(), refetchPayments(), refetchAdmissions()])
+  }
+
+  if (isLoading) return <DataLoading />
+  if (combinedError) return <DataError error={combinedError} onRetry={refetchAll} />
 
   const filteredPatients = patients.filter(
     (p) =>
@@ -67,6 +82,40 @@ export default function PasienPage() {
       p.nik.includes(searchTerm) ||
       p.phone.includes(searchTerm)
   )
+
+  const getAppointmentServiceLabel = (appointment: Appointment) =>
+    appointment.serviceNames?.length ? appointment.serviceNames.join(", ") : appointment.serviceName || "Layanan klinik"
+
+  const timelineEvents = selectedPatientId
+    ? [
+        ...appointments.filter((item) => item.patientId === selectedPatientId).map((item) => ({ type: "Kunjungan", date: item.date, data: item, icon: Stethoscope })),
+        ...records.filter((item) => item.patientId === selectedPatientId).map((item) => ({ type: "Pemeriksaan", date: item.date, data: item, icon: FileText })),
+        ...labResults.filter((item) => item.patientId === selectedPatientId).map((item) => ({ type: "Laboratorium", date: item.performedAt, data: item, icon: Thermometer })),
+        ...payments.filter((item) => item.patientId === selectedPatientId).map((item) => ({ type: "Pembayaran", date: item.paidAt, data: item, icon: Wallet })),
+        ...admissions.filter((item) => item.patientId === selectedPatientId).map((item) => ({ type: "Rawat Inap", date: item.admittedAt, data: item, icon: Hospital })),
+      ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    : []
+
+  const renderTimelineEvent = (event: (typeof timelineEvents)[number]) => {
+    if (event.type === "Kunjungan") {
+      const appointment = event.data as Appointment
+      return `Kunjungan ke ${appointment.doctorName || "dokter belum ditentukan"} untuk ${getAppointmentServiceLabel(appointment)}. Status: ${appointment.status}.`
+    }
+    if (event.type === "Pemeriksaan") {
+      const record = event.data as MedicalRecord
+      return `Diagnosis: ${record.diagnosis}. Tindakan: ${record.treatment}.`
+    }
+    if (event.type === "Laboratorium") {
+      const result = event.data as LabResult
+      return `Hasil ${result.testName}: ${result.resultValue}.`
+    }
+    if (event.type === "Pembayaran") {
+      const payment = event.data as PaymentRecord
+      return `Pembayaran ${formatCurrency(payment.amount)} melalui ${payment.method}.`
+    }
+    const admission = event.data as InpatientAdmission
+    return `Rawat inap di ${admission.ward || "ruang perawatan"}. Status: ${admission.status}.`
+  }
 
   return (
     <div className="space-y-6">
@@ -205,6 +254,69 @@ export default function PasienPage() {
                 )}
               </TableBody>
             </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Linimasa Rekam Medis Pasien</CardTitle>
+          <CardDescription>
+            Pilih pasien untuk melihat riwayat lengkap aktivitas medis mereka secara kronologis.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-6">
+            <div className="max-w-sm space-y-2">
+              <Label>Pilih Pasien</Label>
+              <Select value={selectedPatientId} onValueChange={setSelectedPatientId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Cari nama atau No. RM pasien..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {patients.map((patient) => (
+                    <SelectItem key={patient.id} value={patient.id}>
+                      {patient.name} ({patient.noRM})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {selectedPatientId ? (
+              timelineEvents.length > 0 ? (
+                <div className="space-y-4">
+                  {timelineEvents.map((event, index) => {
+                    const Icon = event.icon
+                    return (
+                      <div key={`${event.type}-${event.date}-${index}`} className="flex items-stretch gap-4">
+                        <div className="flex flex-col items-center">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border bg-background shadow-sm">
+                            <Icon className="h-5 w-5 text-primary" />
+                          </div>
+                          {index < timelineEvents.length - 1 && <div className="mt-1 w-px grow bg-border" />}
+                        </div>
+                        <div className="min-w-0 flex-1 pb-5 pt-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="font-semibold">{event.type}</p>
+                            <p className="text-xs text-muted-foreground">{formatDate(event.date)}</p>
+                          </div>
+                          <p className="mt-1 text-sm text-muted-foreground">{renderTimelineEvent(event)}</p>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="py-10 text-center text-muted-foreground">
+                  Belum ada aktivitas medis yang tercatat untuk pasien ini.
+                </div>
+              )
+            ) : (
+              <div className="py-10 text-center text-muted-foreground">
+                Silakan pilih pasien untuk menampilkan linimasa rekam medis.
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
