@@ -97,7 +97,20 @@ async function listenOnPort(app: ReturnType<typeof express>, port: number): Prom
       resolve(port)
     })
 
-    server.on("error", (error) => {
+    server.on("error", (error: NodeJS.ErrnoException) => {
+      if (error.code === "EADDRINUSE") {
+        reject(
+          new Error(
+            `Port ${port} sudah dipakai proses lain.\n` +
+              `  Perbaikan:\n` +
+              `  1. Cari proses yang menempati port: lsof -nP -iTCP:${port} -sTCP:LISTEN\n` +
+              `  2. Hentikan proses tersebut: kill <PID>\n` +
+              `  3. Atau jalankan backend di port lain: PORT=<port_lain> npm run dev:backend\n` +
+              `  Jika menjalankan lewat Docker, pastikan tidak ada instance lain (Docker maupun lokal) yang memakai port ${port} secara bersamaan.`
+          )
+        )
+        return
+      }
       reject(error)
     })
   })
@@ -112,7 +125,7 @@ if (require.main === module) {
   })
 
   bootstrap().catch((error) => {
-    console.error("Failed to start backend", error)
+    console.error(`Gagal menjalankan backend: ${error instanceof Error ? error.message : error}`)
     process.exit(1)
   })
 }

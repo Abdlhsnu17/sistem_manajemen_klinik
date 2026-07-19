@@ -142,7 +142,7 @@ apps/frontend/
 
 > **Skema database dibuat otomatis oleh backend saat start** (lihat `apps/backend/src/models/store.ts`, fungsi `initDataStore`) — backend menjalankan `CREATE TABLE IF NOT EXISTS` untuk seluruh tabel setiap kali dijalankan, jadi **tidak perlu** import SQL manual pada instalasi baru.
 >
-> Folder `packages/database/schema/` berisi `schema.sql` yang merupakan dump lama (phpMyAdmin) dan **sudah tidak dipakai** — strukturnya berbeda dari skema yang dibuat `store.ts` (mis. kolom `total` vs `totalAmount`, enum status berbeda) dan akan menyebabkan error/crash saat backend mencoba menyinkronkan billing jika file itu di-import ke database kosong. Jangan gunakan file ini untuk inisialisasi database.
+> Folder `packages/database/schema/schema.sql` berisi dump struktur (tanpa data) yang di-generate dari hasil bootstrap `store.ts` — disediakan sebagai referensi/dokumentasi struktur tabel terkini, bukan wajib diimport. Regenerasi setelah mengubah struktur tabel di `store.ts`: `mysqldump --no-data --skip-comments sistem_klinik > packages/database/schema/schema.sql`.
 
 ### 4. File Konfigurasi Root
 
@@ -339,7 +339,7 @@ Jika ingin menjalankan MySQL lokal sementara beserta phpMyAdmin, gunakan file `d
    DB_NAME=sistem_klinik
    ```
 
-4. **Tidak perlu import schema manual.** Cukup jalankan backend (`npm run dev:backend`) — `initDataStore()` akan otomatis membuat seluruh tabel yang dibutuhkan di database kosong tersebut. Jangan import `packages/database/schema/schema.sql`, file itu usang dan strukturnya tidak cocok dengan kode backend saat ini.
+4. **Tidak perlu import schema manual pada database kosong.** Cukup jalankan backend (`npm run dev:backend`) — `initDataStore()` akan otomatis membuat seluruh tabel yang dibutuhkan. `packages/database/schema/schema.sql` hanya dump referensi, bukan skrip inisialisasi wajib.
 
 ## Script Root yang Tersedia
 
