@@ -247,6 +247,15 @@ class ApiClient {
     return this.request("/clinic-settings")
   }
 
+  async createClinicSetting(
+    payload: Omit<ClinicSetting, "id" | "createdAt" | "updatedAt">,
+  ): Promise<ClinicSetting> {
+    return this.request("/clinic-settings", {
+      method: "POST",
+      body: payload,
+    })
+  }
+
   async updateClinicSetting(id: string, payload: Partial<ClinicSetting>): Promise<ClinicSetting> {
     return this.request(`/clinic-settings/${id}`, {
       method: "PUT",

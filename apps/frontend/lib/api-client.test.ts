@@ -31,4 +31,37 @@ describe("ApiClient authorization errors", () => {
     await expect(request.catch((error) => isForbiddenApiError(error))).resolves.toBe(true)
     expect(consoleError).not.toHaveBeenCalled()
   })
+
+  it("membuat profil klinik saat data awal belum tersedia", async () => {
+    const payload = {
+      name: "Klinik Abdi Care",
+      address: "Jl. Kesehatan No. 123",
+      phone: "021-12345678",
+      email: "info@kliniksehat.com",
+      operationalHours: "Senin - Sabtu: 08:00 - 20:00",
+      description: "Klinik kesehatan terpercaya.",
+    }
+    const saved = {
+      id: "clinic-setting-1",
+      ...payload,
+      createdAt: "2026-07-19T00:00:00.000Z",
+      updatedAt: "2026-07-19T00:00:00.000Z",
+    }
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: saved }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await expect(apiClient.createClinicSetting(payload)).resolves.toEqual(saved)
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/clinic-settings"),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    )
+  })
 })

@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { ClinicSetting } from "@/lib/auth-types";
 import { changeUserPassword, hasAdminAccess, logout, updateUserAvatar } from "@/lib/auth-utils";
 import {
+    createClinicSetting,
     getClinicSettings,
     updateClinicSetting
 } from "@/lib/clinic-utils";
@@ -64,6 +65,7 @@ export default function PengaturanPage() {
   const [settingsId, setSettingsId] = useState<string | null>(null)
   const [settingsError, setSettingsError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [isSavingSettings, setIsSavingSettings] = useState(false)
   const { currentUser, refetchUser } = useUser();
   const { theme, resolvedTheme, setTheme, isReady: isThemeReady } = useThemeMode()
   const { toast } = useToast();
@@ -114,11 +116,14 @@ export default function PengaturanPage() {
   }, [currentUser])
 
   const handleSave = async () => {
-    if (!settingsId) return;
-
+    setIsSavingSettings(true)
     try {
-      const updated = await updateClinicSetting(settingsId, settings)
-      setSettings(toPayload(updated))
+      const saved = settingsId
+        ? await updateClinicSetting(settingsId, settings)
+        : await createClinicSetting(settings)
+      setSettings(toPayload(saved))
+      setSettingsId(saved.id)
+      setSettingsError(null)
       toast({
         title: "Pengaturan Disimpan",
         description: "Informasi profil klinik telah berhasil diperbarui.",
@@ -130,15 +135,20 @@ export default function PengaturanPage() {
         description: "Pengaturan klinik belum dapat disimpan. Periksa kembali isian lalu coba lagi.",
         variant: "destructive",
       });
+    } finally {
+      setIsSavingSettings(false)
     }
   }
 
   const executeReset = async () => {
-    if (!settingsId) return
-
+    setIsSavingSettings(true)
     try {
-      const updated = await updateClinicSetting(settingsId, DEFAULT_SETTINGS)
-      setSettings(toPayload(updated))
+      const saved = settingsId
+        ? await updateClinicSetting(settingsId, DEFAULT_SETTINGS)
+        : await createClinicSetting(DEFAULT_SETTINGS)
+      setSettings(toPayload(saved))
+      setSettingsId(saved.id)
+      setSettingsError(null)
       toast({ title: "Pengaturan Direset", description: "Profil klinik telah dikembalikan ke pengaturan default." });
     } catch (error) {
       console.error("Gagal mengembalikan pengaturan default:", error);
@@ -147,8 +157,10 @@ export default function PengaturanPage() {
         description: "Pengaturan default belum dapat diterapkan. Coba lagi beberapa saat.",
         variant: "destructive",
       });
+    } finally {
+      setIsSavingSettings(false)
+      setIsResetDialogOpen(false);
     }
-    setIsResetDialogOpen(false);
   }
 
   const handleAvatarFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -394,14 +406,14 @@ export default function PengaturanPage() {
               />
             </div>
             <div className="flex gap-2 pt-4">
-              <Button onClick={handleSave} disabled={isLoading || !settingsId}>
+              <Button onClick={handleSave} disabled={isLoading || isSavingSettings}>
                 <Save className="w-4 h-4 mr-2" />
-                Simpan Perubahan
+                {isSavingSettings ? "Menyimpan..." : "Simpan Perubahan"}
               </Button>
               <Button
                 variant="outline"
                 onClick={() => setIsResetDialogOpen(true)}
-                disabled={isLoading || !settingsId}
+                disabled={isLoading || isSavingSettings}
               >
                 <RefreshCcw className="w-4 h-4 mr-2" />
                 Reset ke Default

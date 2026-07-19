@@ -1,21 +1,16 @@
 import { Router } from 'express';
+import { collectionPermissions } from '../config/collectionPermissions';
+import { requireRole } from '../middlewares/auth';
 import { medicineController } from '../modules/medicine';
 
 const router = Router();
 
-// Endpoint untuk mengambil semua obat (sudah ada di halaman farmasi)
-router.get('/', medicineController.getAllMedicines);
-
-// Endpoint kartu stok dan riwayat pergerakan obat
-router.get('/stock-movements', medicineController.getStockMovements);
-
-// Endpoint untuk menambah obat baru
-router.post('/', medicineController.createMedicine);
-
-// Endpoint untuk memperbarui obat
-router.put('/:id', medicineController.updateMedicine);
-
-// Endpoint untuk menghapus obat
-router.delete('/:id', medicineController.deleteMedicine);
+// CRUD obat (create/read/update/delete) dilayani oleh generic collection route
+// ("/medicines" via registerCollectionRoutes di index.ts), yang sudah punya
+// validasi dan role permission untuk collection "medicines". Router ini hanya
+// menangani endpoint tambahan yang tidak dicakup collection route tersebut,
+// dan harus dimount SEBELUM registerCollectionRoutes agar tidak tertutup
+// oleh pola generic "/:id".
+router.get('/stock-movements', requireRole(...collectionPermissions.medicines.read), medicineController.getStockMovements);
 
 export default router;

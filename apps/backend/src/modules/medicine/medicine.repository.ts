@@ -17,22 +17,8 @@ const findById = async (id: string): Promise<Medicine | null> => {
   return (rows as Medicine[])[0];
 };
 
-const findAll = async (): Promise<Medicine[]> => {
-  const [rows] = await db.query('SELECT * FROM medicines ORDER BY name ASC');
-  return rows as Medicine[];
-};
-
-const create = async (medicine: Medicine): Promise<void> => {
-  await db.query('INSERT INTO medicines SET ?', [medicine]);
-};
-
 const update = async (id: string, data: Partial<Medicine>): Promise<void> => {
   await db.query('UPDATE medicines SET ? WHERE id = ?', [data, id]);
-};
-
-const remove = async (id: string): Promise<number> => {
-  const [result] = await db.query('DELETE FROM medicines WHERE id = ?', [id]);
-  return (result as any).affectedRows;
 };
 
 const recordStockMovement = async (payload: StockMovementPayload): Promise<void> => {
@@ -64,4 +50,4 @@ const findStockMovements = async (limit = 100): Promise<StockMovement[]> => {
   return rows as StockMovement[];
 };
 
-export const medicineRepository = { findById, findAll, create, update, remove, recordStockMovement, findStockMovements };
+export const medicineRepository = { findById, update, recordStockMovement, findStockMovements };

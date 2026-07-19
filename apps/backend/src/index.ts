@@ -54,13 +54,17 @@ export function createApp() {
   apiRouter.use(apiLimiter, requireAuth)
   apiRouter.use("/users", usersRouter)
   apiRouter.use("/patients", patientsRouter)
+  // medicineRouter menangani endpoint spesifik ("/medicines/stock-movements") dan
+  // harus dimount SEBELUM registerCollectionRoutes, sebab collection route generik
+  // mendaftarkan "/medicines/:id" yang kalau lebih dulu akan menangkap semua
+  // sub-path "/medicines/*" (termasuk "/stock-movements") sebelum sempat dicocokkan.
+  apiRouter.use("/medicines", medicineRouter)
   registerCollectionRoutes(apiRouter)
   apiRouter.use("/reports", reportsRouter)
   apiRouter.use("/insurance", insuranceRouter)
   apiRouter.use("/hospital", hospitalRouter)
   apiRouter.use("/communications", communicationRouter)
   apiRouter.use("/documents", documentsRouter)
-  apiRouter.use("/medicines", medicineRouter)
   apiRouter.use("/workflows", workflowRouter)
 
   app.use("/api", apiRouter)

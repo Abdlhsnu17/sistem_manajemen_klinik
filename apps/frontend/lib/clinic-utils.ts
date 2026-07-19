@@ -227,6 +227,14 @@ export async function getClinicSettings(): Promise<ClinicSetting[]> {
   return data
 }
 
+export async function createClinicSetting(
+  payload: Omit<ClinicSetting, "id" | "createdAt" | "updatedAt">,
+): Promise<ClinicSetting> {
+  const created = await apiClient.createClinicSetting(payload)
+  cache.clear("clinicSettings")
+  return created
+}
+
 export async function updateClinicSetting(id: string, payload: Partial<ClinicSetting>): Promise<ClinicSetting> {
   const updated = await apiClient.updateClinicSetting(id, payload)
   cache.clear("clinicSettings")

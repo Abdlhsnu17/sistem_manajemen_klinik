@@ -1,41 +1,6 @@
-import type { Medicine, NewMedicinePayload, StockMovement } from '@sistem-klinik/types';
-import { generateId } from '@sistem-klinik/utils';
+import type { Medicine, StockMovement } from '@sistem-klinik/types';
 import { createHttpError } from '../../utils/httpError';
 import { medicineRepository } from './medicine.repository';
-
-/**
- * Creates a new medicine record.
- * @param payload New medicine data from the frontend.
- * @returns The complete medicine data that was saved.
- */
-const create = async (payload: NewMedicinePayload): Promise<Medicine> => {
-    const newMedicine: Medicine = {
-        id: generateId(),
-        code: `OBT-${Date.now()}`,
-        status: 'Tersedia',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        ...payload,
-        // Ensure required fields that might be optional in payload have defaults
-        minStock: payload.minStock ?? 0,
-        price: payload.price ?? 0,
-        sellPrice: payload.sellPrice ?? payload.price ?? 0,
-        genericName: payload.name,
-        unit: payload.unit ?? 'Tablet',
-        form: payload.form ?? 'Tablet',
-        manufacturer: payload.manufacturer ?? '',
-        description: payload.description ?? '',
-    };
-
-    await medicineRepository.create(newMedicine);
-    
-    const createdMedicine = await medicineRepository.findById(newMedicine.id);
-    if (!createdMedicine) {
-        throw createHttpError(500, 'Gagal membuat atau mengambil data obat setelah proses simpan.');
-    }
-
-    return createdMedicine;
-};
 
 /**
  * Updates an existing medicine record.
@@ -76,30 +41,8 @@ const update = async (id: string, payload: Partial<Medicine>): Promise<Medicine>
     return updatedMedicine;
 };
 
-/**
- * Retrieves all medicines.
- */
-const getAll = async (): Promise<Medicine[]> => {
-    return medicineRepository.findAll();
-}
-
 const getStockMovements = async (limit?: number): Promise<StockMovement[]> => {
     return medicineRepository.findStockMovements(limit);
 }
 
-/**
- * Deletes a medicine.
- * @param id The ID of the medicine to delete.
- */
-const remove = async (id: string): Promise<void> => {
-    // Here you could add business logic checks, e.g., check if the medicine is in any active prescriptions.
-    // This example keeps it simple.
-    const affectedRows = await medicineRepository.remove(id);
-    if (affectedRows === 0) {
-        // This could mean the medicine was already deleted, or never existed.
-        // Depending on requirements, you might want to throw an error here.
-        console.warn(`[medicine.service] Delete operation for ID ${id} affected 0 rows.`);
-    }
-};
-
-export const medicineService = { create, getAll, getStockMovements, update, remove };
+export const medicineService = { getStockMovements, update };
