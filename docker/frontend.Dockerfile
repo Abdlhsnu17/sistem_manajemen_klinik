@@ -33,7 +33,8 @@ COPY packages/config/package.json packages/config/package.json
 COPY packages/database/package.json packages/database/package.json
 COPY packages/types/package.json packages/types/package.json
 COPY packages/utils/package.json packages/utils/package.json
-RUN npm ci --omit=dev --workspace @sistem-klinik/frontend --include-workspace-root && npm cache clean --force
+RUN npm ci --omit=dev --workspace @sistem-klinik/frontend --include-workspace-root \
+  && npm cache clean --force
 
 COPY --from=build /app/apps/frontend/.next apps/frontend/.next
 COPY --from=build /app/apps/frontend/public apps/frontend/public

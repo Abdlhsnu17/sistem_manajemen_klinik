@@ -13,9 +13,11 @@ out
 .git
 .agents
 .codex
+.claude
 .DS_Store
 
 .env
 .env.*
 *.log
 *.tsbuildinfo
+reports

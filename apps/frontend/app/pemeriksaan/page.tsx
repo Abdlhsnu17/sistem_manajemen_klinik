@@ -1160,7 +1160,7 @@ export default function RekamMedisPage() {
                             <Icon className="h-5 w-5 text-muted-foreground" />
                           </div>
                           {index < timelineEvents().length - 1 && (
-                            <div className="w-px flex-grow bg-border" />
+                            <div className="w-px grow bg-border" />
                           )}
                         </div>
                         <div className="flex-1 pt-1.5">
@@ -1444,7 +1444,7 @@ export default function RekamMedisPage() {
                           <Button
                             variant="secondary"
                             size="sm"
-                            onClick={() => router.push("/pembayaran")}
+                            onClick={() => router.push(`/pembayaran?medicalRecordId=${viewingRecord.id}`)}
                             disabled={viewingRecordPaid}
                           >
                             {viewingRecordPaid ? "Sudah Dibayar" : "Buka Modul Pembayaran"}

@@ -1,3 +1,10 @@
+-- DEPRECATED — DO NOT USE THIS FILE.
+-- Struktur tabel di sini (mis. billing_records.totalAmount, status enum unpaid/partially_paid/paid/void)
+-- sudah tidak sesuai dengan kode backend saat ini. Backend membuat skemanya sendiri secara otomatis
+-- saat start via `initDataStore()` di apps/backend/src/models/store.ts (CREATE TABLE IF NOT EXISTS).
+-- Meng-import file ini ke database kosong akan membuat backend crash saat sinkronisasi billing.
+-- Dipertahankan hanya sebagai arsip/referensi historis.
+--
 -- phpMyAdmin SQL Dump
 --
 -- Database: `sistem_klinik`

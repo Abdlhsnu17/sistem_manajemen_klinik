@@ -12,31 +12,41 @@ import { PharmacyService } from "../services/pharmacyService";
 import type { LabResult, MedicalRecord, PaymentRecord, PharmacyRequest } from "../types";
 import { sanitizeUser } from "../utils";
 
+const WORKFLOW_ONLY_APPOINTMENT_STATUSES = ["Diperiksa", "Selesai"]
+
 export class CollectionController {
-  static async list<K extends CollectionName>(req: Request, res: Response, collection: K) {
-    if (collection === "users") {
-      const users = await AuthService.listUsers()
-      return res.json(users.map(sanitizeUser))
-    }
+  static async list<K extends CollectionName>(req: Request, res: Response, collection: K, next: NextFunction) {
+    try {
+      if (collection === "users") {
+        const users = await AuthService.listUsers()
+        return res.json(users.map(sanitizeUser))
+      }
 
-    if (collection === "billingRecords") {
-      await BillingService.syncAll()
-    }
+      if (collection === "billingRecords") {
+        await BillingService.syncAll()
+      }
 
-    const data = await CollectionService.list(collection)
-    return res.json(data)
+      const data = await CollectionService.list(collection)
+      return res.json(data)
+    } catch (error) {
+      next(error)
+    }
   }
 
-  static async getOne<K extends CollectionName>(req: Request, res: Response, collection: K) {
-    if (collection === "users") {
-      const user = await AuthService.findUserById(req.params.id)
-      if (!user) return res.status(404).json({ message: "Item tidak ditemukan" })
-      return res.json(sanitizeUser(user))
-    }
+  static async getOne<K extends CollectionName>(req: Request, res: Response, collection: K, next: NextFunction) {
+    try {
+      if (collection === "users") {
+        const user = await AuthService.findUserById(req.params.id)
+        if (!user) return res.status(404).json({ message: "Item tidak ditemukan" })
+        return res.json(sanitizeUser(user))
+      }
 
-    const item = await CollectionService.findById(collection, req.params.id)
-    if (!item) return res.status(404).json({ message: "Item tidak ditemukan" })
-    return res.json(item)
+      const item = await CollectionService.findById(collection, req.params.id)
+      if (!item) return res.status(404).json({ message: "Item tidak ditemukan" })
+      return res.json(item)
+    } catch (error) {
+      next(error)
+    }
   }
 
   static async create<K extends CollectionName>(req: Request, res: Response, collection: K, next: NextFunction) {
@@ -45,6 +55,22 @@ export class CollectionController {
         const hashedPassword = await bcrypt.hash(req.body.password, 10)
         const user = await AuthService.createUserWithPassword(req.body, hashedPassword)
         return res.status(201).json(sanitizeUser(user))
+      }
+
+      if (
+        collection === "appointments" &&
+        typeof req.body.status === "string" &&
+        WORKFLOW_ONLY_APPOINTMENT_STATUSES.includes(req.body.status)
+      ) {
+        return res.status(409).json({
+          message: `Status kunjungan "${req.body.status}" hanya dapat dibuat melalui alur pemeriksaan (/workflows/visits).`,
+        })
+      }
+
+      if (collection === "billingRecords" && req.body.total !== undefined) {
+        return res.status(409).json({
+          message: "Total tagihan dihitung otomatis dan tidak dapat diisi manual. Gunakan endpoint /workflows/billing/sync.",
+        })
       }
 
       const createPayload = collection === "medicalRecords"
@@ -101,6 +127,22 @@ export class CollectionController {
         return res.status(409).json({ message: "Rekam medis sudah dikunci dan tidak dapat diubah." })
       }
 
+      if (
+        collection === "appointments" &&
+        typeof req.body.status === "string" &&
+        WORKFLOW_ONLY_APPOINTMENT_STATUSES.includes(req.body.status)
+      ) {
+        return res.status(409).json({
+          message: `Status kunjungan tidak dapat diubah langsung menjadi "${req.body.status}". Gunakan endpoint /workflows/visits/start-exam atau /workflows/visits/finish-exam.`,
+        })
+      }
+
+      if (collection === "billingRecords" && req.body.total !== undefined) {
+        return res.status(409).json({
+          message: "Total tagihan dihitung otomatis dan tidak dapat diubah manual. Gunakan endpoint /workflows/billing/sync.",
+        })
+      }
+
       let updatePayload = req.body
       if (collection === "medicalRecords" && req.body.status === "locked") {
         updatePayload = {
@@ -153,40 +195,44 @@ export class CollectionController {
     }
   }
 
-  static async remove<K extends CollectionName>(req: Request, res: Response, collection: K) {
-    if (collection === "users") {
-      const deleted = await AuthService.deleteUser(req.params.id)
-      if (!deleted) return res.status(404).json({ message: "Item tidak ditemukan" })
-      return res.status(204).end()
-    }
-
-    const before = await CollectionService.findById(collection, req.params.id)
-    if (!before) return res.status(404).json({ message: "Item tidak ditemukan" })
-    if (collection === "medicalRecords" && (before as MedicalRecord).status === "locked") {
-      return res.status(409).json({ message: "Rekam medis sudah dikunci dan tidak dapat dihapus." })
-    }
-
-    const deleted = await CollectionService.deleteItem(collection, req.params.id)
-    if (!deleted) return res.status(404).json({ message: "Item tidak ditemukan" })
-    if (collection === "payments") {
-      await BillingService.syncByRecordId((before as PaymentRecord).medicalRecordId)
-    }
-    if (collection === "labResults") {
-      const orderId = (before as { labOrderId?: string }).labOrderId
-      if (orderId) {
-        await LabResultService.syncFromOrderId(orderId)
+  static async remove<K extends CollectionName>(req: Request, res: Response, collection: K, next: NextFunction) {
+    try {
+      if (collection === "users") {
+        const deleted = await AuthService.deleteUser(req.params.id)
+        if (!deleted) return res.status(404).json({ message: "Item tidak ditemukan" })
+        return res.status(204).end()
       }
+
+      const before = await CollectionService.findById(collection, req.params.id)
+      if (!before) return res.status(404).json({ message: "Item tidak ditemukan" })
+      if (collection === "medicalRecords" && (before as MedicalRecord).status === "locked") {
+        return res.status(409).json({ message: "Rekam medis sudah dikunci dan tidak dapat dihapus." })
+      }
+
+      const deleted = await CollectionService.deleteItem(collection, req.params.id)
+      if (!deleted) return res.status(404).json({ message: "Item tidak ditemukan" })
+      if (collection === "payments") {
+        await BillingService.syncByRecordId((before as PaymentRecord).medicalRecordId)
+      }
+      if (collection === "labResults") {
+        const orderId = (before as { labOrderId?: string }).labOrderId
+        if (orderId) {
+          await LabResultService.syncFromOrderId(orderId)
+        }
+      }
+      if (collection === "medicalRecords") {
+        await MedicalEquipmentService.releaseFromMedicalRecord(before as MedicalRecord)
+      }
+      await AuditService.record({
+        collection,
+        itemId: req.params.id,
+        action: "delete",
+        user: req.user,
+        before,
+      })
+      return res.status(204).end()
+    } catch (error) {
+      next(error)
     }
-    if (collection === "medicalRecords") {
-      await MedicalEquipmentService.releaseFromMedicalRecord(before as MedicalRecord)
-    }
-    await AuditService.record({
-      collection,
-      itemId: req.params.id,
-      action: "delete",
-      user: req.user,
-      before,
-    })
-    return res.status(204).end()
   }
 }

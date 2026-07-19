@@ -15,7 +15,8 @@ import { useToast } from "@/hooks/use-toast";
 import type { BillingRecord, Patient, PaymentMethod, PaymentRecord } from "@/lib/auth-types";
 import { createPayment, formatCurrency } from "@/lib/clinic-utils";
 import { Banknote, CheckCircle, CircleDollarSign, FileText, History, ReceiptText, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const PAYMENT_METHODS: { label: string; value: PaymentMethod }[] = [
   { label: "Tunai", value: "tunai" },
@@ -54,6 +55,9 @@ export default function PembayaranPage() {
   const { data: billingRecords = [], loading: billingsLoading, error: billingsError, refetch: refetchBillings } = useClinicData<BillingRecord>("billing-records");
   const { data: paymentRecords = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments");
   const { toast } = useToast();
+  const searchParams = useSearchParams();
+  const medicalRecordIdParam = searchParams.get("medicalRecordId");
+  const autoOpenedRecordId = useRef<string | null>(null);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [historySearchTerm, setHistorySearchTerm] = useState("");
@@ -119,6 +123,15 @@ export default function PembayaranPage() {
     setPaymentMethod("tunai");
     setIsPayDialogOpen(true);
   };
+
+  useEffect(() => {
+    if (!medicalRecordIdParam || autoOpenedRecordId.current === medicalRecordIdParam) return;
+    const billing = billingRecords.find((record) => record.medicalRecordId === medicalRecordIdParam);
+    if (billing) {
+      autoOpenedRecordId.current = medicalRecordIdParam;
+      handleOpenPayDialog(billing);
+    }
+  }, [medicalRecordIdParam, billingRecords]);
 
   const handleProcessPayment = async () => {
     if (!selectedBilling) return;

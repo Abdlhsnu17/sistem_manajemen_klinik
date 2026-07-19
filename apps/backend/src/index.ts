@@ -6,7 +6,7 @@ import helmet from "helmet";
 import path from "path";
 import swaggerUi from "swagger-ui-express";
 import { DEFAULT_PORT, FRONTEND_ORIGINS, FRONTEND_URL, NODE_ENV, buildBackendUrl } from "./config/appConfig";
-import { info, success } from "./config/logger";
+import { error as logError, info, success } from "./config/logger";
 import { createSwaggerSpec } from "./config/swagger";
 import { requireAuth, sanitizeRequestParams } from "./middlewares/auth";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler";
@@ -104,6 +104,13 @@ async function listenOnPort(app: ReturnType<typeof express>, port: number): Prom
 }
 
 if (require.main === module) {
+  process.on("unhandledRejection", (reason) => {
+    logError("Unhandled promise rejection", reason)
+  })
+  process.on("uncaughtException", (err) => {
+    logError("Uncaught exception", err)
+  })
+
   bootstrap().catch((error) => {
     console.error("Failed to start backend", error)
     process.exit(1)

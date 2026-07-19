@@ -53,24 +53,38 @@ Pendekatan ini memudahkan pengembangan, pemeliharaan, serta pengujian sistem sec
 
 ```text
 .
+├── .github/              # Workflow CI/CD
+├── apps/
+│   ├── backend/          # REST API Express + TypeScript
+│   └── frontend/         # Aplikasi web Next.js
+├── docker/               # Dockerfile dan Compose terpusat
+├── docs/                 # Dokumentasi produk dan teknis
 ├── packages/
-│   ├── backend/   # Kode sisi server (Backend API)
-│   ├── frontend/  # Kode sisi klien (Frontend web)
-│   └── db/        # Skema database SQL
+│   ├── config/           # Konfigurasi bersama
+│   ├── database/         # Client dan artefak database
+│   ├── types/            # Tipe TypeScript bersama
+│   └── utils/            # Utilitas bersama
+├── reports/              # Hasil laporan yang dibuat secara lokal
+├── scripts/              # Script otomasi repository
+├── .dockerignore
+├── .env.example
+├── .gitignore
+├── .nvmrc
 ├── package.json
 ├── package-lock.json
+├── railway.json
 ├── tsconfig.json
 └── README.md
 ```
 
-### 1. `packages/backend/`
+### 1. `apps/backend/`
 
 **Fungsi:** Menyediakan REST API, otentikasi, logika bisnis, unggahan dokumen, serta akses data ke MySQL, Redis, dan file JSON cadangan.
 
 **Struktur:**
 
 ```text
-packages/backend/
+apps/backend/
 ├── src/
 │   ├── config/         # Konfigurasi aplikasi, logger, MySQL, Redis
 │   ├── controllers/    # Penghubung request/response ke service
@@ -97,14 +111,14 @@ packages/backend/
 - `types/`: Definisi struktur data utama seperti `Patient`, `Doctor`, `MedicalRecord`, `Medicine`, `PaymentRecord`, dan lainnya.
 - `index.ts`: File utama untuk bootstrap server Express.
 
-### 2. `packages/frontend/`
+### 2. `apps/frontend/`
 
 **Fungsi:** Menyediakan antarmuka pengguna berbasis web dengan Next.js App Router.
 
 **Struktur:**
 
 ```text
-packages/frontend/
+apps/frontend/
 ├── app/                # Halaman, layout, dan route aplikasi
 ├── components/         # Komponen UI reusable
 ├── hooks/              # Custom hooks frontend
@@ -122,17 +136,13 @@ packages/frontend/
 - `lib/`: API client, helper autentikasi, type frontend, dan utility functions.
 - `public/`: Logo, ilustrasi, dan aset visual lain.
 
-### 3. `packages/db/`
+### 3. `packages/database/`
 
-**Fungsi:** Menyimpan skema atau dump SQL utama yang digunakan untuk inisialisasi database aplikasi.
+**Fungsi:** Menyediakan koneksi pool MySQL yang dipakai backend (`src/client.ts`).
 
-**Struktur:**
-
-```text
-packages/db/
-├── schema.sql   # Skema utama untuk struktur tabel
-└── 01-seed.sql  # (File seed lama, data awal kini dikelola oleh backend)
-```
+> **Skema database dibuat otomatis oleh backend saat start** (lihat `apps/backend/src/models/store.ts`, fungsi `initDataStore`) — backend menjalankan `CREATE TABLE IF NOT EXISTS` untuk seluruh tabel setiap kali dijalankan, jadi **tidak perlu** import SQL manual pada instalasi baru.
+>
+> Folder `packages/database/schema/` berisi `schema.sql` yang merupakan dump lama (phpMyAdmin) dan **sudah tidak dipakai** — strukturnya berbeda dari skema yang dibuat `store.ts` (mis. kolom `total` vs `totalAmount`, enum status berbeda) dan akan menyebabkan error/crash saat backend mencoba menyinkronkan billing jika file itu di-import ke database kosong. Jangan gunakan file ini untuk inisialisasi database.
 
 ### 4. File Konfigurasi Root
 
@@ -244,13 +254,13 @@ Root project sudah menggunakan NPM workspaces untuk `backend`, `frontend`, dan `
 
 Repo ini sudah memiliki file environment lokal:
 
-- `packages/backend/.env`
-- `packages/frontend/.env.local`
+- `apps/backend/.env`
+- `apps/frontend/.env.local`
 
 Nilai penting yang digunakan saat ini:
 
 ```env
-# packages/backend/.env
+# apps/backend/.env
 PORT=4004
 FRONTEND_URL=http://localhost:3000
 DB_HOST=127.0.0.1
@@ -264,7 +274,7 @@ REDIS_PORT=6379
 ```
 
 ```env
-# packages/frontend/.env.local
+# apps/frontend/.env.local
 NEXT_PUBLIC_API_URL=http://localhost:4004
 ```
 
@@ -297,53 +307,39 @@ http://localhost:3000
 ### 6. Menjalankan Secara Manual per Package
 
 ```bash
-cd packages/backend
+cd apps/backend
 npm run dev
 ```
 
 ```bash
-cd packages/frontend
+cd apps/frontend
 npm run dev
 ```
 
 ## Local MySQL + phpMyAdmin
 
-Jika ingin menjalankan MySQL lokal sementara beserta phpMyAdmin, gunakan file `packages/backend/docker-compose.yml`.
+Jika ingin menjalankan MySQL lokal sementara beserta phpMyAdmin, gunakan file `docker/compose.yml`.
 
-1. Jalankan service database dan phpMyAdmin dari root project:
+1. Jalankan service database (dan opsional phpMyAdmin) dari root project:
 
    ```bash
-   docker compose -f packages/backend/docker-compose.yml up mysql phpmyadmin
+   docker compose -f docker/compose.yml up -d mysql
+   # phpMyAdmin (opsional): docker compose -f docker/compose.yml --profile tools up -d phpmyadmin
    ```
 
-2. MySQL akan tersedia di port `3306` dan phpMyAdmin di:
+2. MySQL akan tersedia di host di port `3307` (dipetakan ke port `3306` di dalam container, lihat `MYSQL_HOST_PORT` di `docker/compose.yml`). phpMyAdmin (jika dijalankan) ada di `http://localhost:8082`, login `root` tanpa password.
 
-   ```text
-   http://localhost:8081
-   ```
-
-3. Login ke phpMyAdmin menggunakan:
-
-   - Username: `root`
-   - Password: kosongkan
-
-4. Pastikan database `sistem_klinik` tersedia, lalu import file:
-
-   ```text
-   packages/db/schema.sql
-   ```
-
-5. Ubah `packages/backend/.env` agar backend memakai kredensial Docker:
+3. Salin `apps/backend/.env.example` menjadi `apps/backend/.env`, lalu sesuaikan port database ke port host Docker:
 
    ```env
    DB_USER=root
    DB_PASSWORD=
    DB_HOST=127.0.0.1
-   DB_PORT=3306
+   DB_PORT=3307
    DB_NAME=sistem_klinik
    ```
 
-Setelah schema diimport, backend dan frontend dapat terhubung ke database lokal tersebut.
+4. **Tidak perlu import schema manual.** Cukup jalankan backend (`npm run dev:backend`) — `initDataStore()` akan otomatis membuat seluruh tabel yang dibutuhkan di database kosong tersebut. Jangan import `packages/database/schema/schema.sql`, file itu usang dan strukturnya tidak cocok dengan kode backend saat ini.
 
 ## Script Root yang Tersedia
 
@@ -357,10 +353,15 @@ npm run build
 npm run build:backend
 npm run build:frontend
 npm run start:frontend
+npm run lint
 npm run lint:frontend
+npm test
+npm run docker:up
+npm run docker:dev
+npm run docker:down
 ```
 
-Catatan: root project sudah menyediakan script build backend dan frontend. Test package tetap dijalankan dari package masing-masing, misalnya `npm test --prefix packages/backend` dan `npm test --prefix packages/frontend`.
+Catatan: root project sudah menyediakan script build backend dan frontend. Test package tetap dijalankan dari package masing-masing, misalnya `npm test --prefix apps/backend` dan `npm test --prefix apps/frontend`.
 
 ## Ringkasan Implementasi Kode
 
@@ -371,12 +372,12 @@ Secara umum, kode aplikasi ini dibangun dengan pola berikut:
 - Backend Express memisahkan routing, controller, dan service agar logika bisnis tidak tercampur dengan handler HTTP.
 - Registrasi publik membuat akun `pasien`; pembuatan dan perubahan akun petugas dilakukan oleh admin melalui modul pengguna.
 - Data utama diupayakan tersimpan ke MySQL, lalu dicache ke Redis bila tersedia.
-- Backend juga menyimpan backup/fallback data ke file JSON dalam `packages/backend/src/data`.
-- Dokumen diunggah ke folder `packages/backend/uploads` melalui endpoint dokumen khusus dengan validasi tipe file.
+- Backend juga menyimpan backup/fallback data ke file JSON dalam `apps/backend/src/data`.
+- Dokumen diunggah ke folder `apps/backend/uploads` melalui endpoint dokumen khusus dengan validasi tipe file.
 
 ## Ringkasan Struktur Halaman Frontend
 
-Halaman utama yang tersedia pada folder `packages/frontend/app` meliputi:
+Halaman utama yang tersedia pada folder `apps/frontend/app` meliputi:
 
 - `dashboard`
 - `login`

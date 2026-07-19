@@ -48,8 +48,8 @@ function createCollectionRouter<K extends CollectionName>(collection: K) {
   const requireRead = requireRole(...read)
   const requireWrite = requireRole(...write)
 
-  router.get("/", requireRead, (req, res) => CollectionController.list(req, res, collection))
-  router.get("/:id", requireRead, (req, res) => CollectionController.getOne(req, res, collection))
+  router.get("/", requireRead, (req, res, next) => CollectionController.list(req, res, collection, next))
+  router.get("/:id", requireRead, (req, res, next) => CollectionController.getOne(req, res, collection, next))
   router.post("/", requireWrite, createValidation, (req, res, next) => CollectionController.create(req, res, collection, next))
 
   if (collection === "users") {
@@ -63,7 +63,7 @@ function createCollectionRouter<K extends CollectionName>(collection: K) {
     )
   }
 
-  router.delete("/:id", requireWrite, (req, res) => CollectionController.remove(req, res, collection))
+  router.delete("/:id", requireWrite, (req, res, next) => CollectionController.remove(req, res, collection, next))
 
   return router
 }

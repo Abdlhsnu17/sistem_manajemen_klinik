@@ -29,6 +29,10 @@ yarn-error.log*
 lerna-debug.log*
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
+# Generated reports (keep the directory itself)
+reports/*
+!reports/.gitkeep
+
 # Runtime data
 pids/
 *.pid

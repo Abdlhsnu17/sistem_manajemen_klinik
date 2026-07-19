@@ -1,3 +1,5 @@
+# Default deployment image (Railway): backend API.
+# Docker Compose uses backend.Dockerfile and frontend.Dockerfile explicitly.
 FROM node:20-alpine AS dependencies
 
 WORKDIR /app
@@ -34,7 +36,8 @@ COPY packages/config/package.json packages/config/package.json
 COPY packages/database/package.json packages/database/package.json
 COPY packages/types/package.json packages/types/package.json
 COPY packages/utils/package.json packages/utils/package.json
-RUN npm ci --omit=dev --workspace @sistem-klinik/backend --include-workspace-root && npm cache clean --force
+RUN npm ci --omit=dev --workspace @sistem-klinik/backend --include-workspace-root \
+  && npm cache clean --force
 
 COPY packages packages
 COPY --from=build /app/apps/backend/dist apps/backend/dist
