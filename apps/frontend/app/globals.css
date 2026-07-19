@@ -4,16 +4,16 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #ffffff;
-  --background-gradient: linear-gradient(145deg, #ffffff, #ffffff);
+  --background: #eef1f8;
+  --background-gradient: linear-gradient(145deg, #f2f4fa, #e6e9f4);
   --foreground: #1f2340;
   --surface: #ffffff;
-  --surface-soft: #ffffff;
-  --surface-strong: #ffffff;
+  --surface-soft: #f6f7fc;
+  --surface-strong: #e5e8f5;
   --shadow-light: rgba(255, 255, 255, 0.9);
   --shadow-dark: rgba(24, 30, 91, 0.08);
   --shadow-card: 0 18px 35px rgba(24, 30, 91, 0.12), 0 8px 20px rgba(24, 30, 91, 0.06);
-  --border: rgba(255, 255, 255, 0.6);
+  --border: rgba(15, 23, 42, 0.12);
   --border-soft: rgba(16, 24, 40, 0.08);
   --primary: #6767ff;
   --primary-foreground: #ffffff;
@@ -29,9 +29,9 @@
   --card-foreground: var(--foreground);
   --popover: var(--surface-soft);
   --popover-foreground: var(--foreground);
-  --muted: #ffffff;
+  --muted: #e9ecf5;
   --muted-foreground: rgba(31, 35, 64, 0.65);
-  --sidebar: rgba(248, 249, 255, 0.7);
+  --sidebar: rgba(255, 255, 255, 0.85);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: #5b5ce2;
   --sidebar-primary-foreground: #ffffff;
