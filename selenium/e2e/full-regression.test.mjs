@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { after, before, test as nodeTest } from "node:test";
+import { after, before, test } from "node:test";
 import { By, until } from "selenium-webdriver";
 import {
     baseUrl,
     createDriver,
+    getSevereBrowserLogs,
     openPath,
     saveScreenshot,
     timeout,
@@ -12,18 +13,11 @@ import {
 } from "../support/browser.mjs";
 import { adminPassword, adminUsername } from "../support/config.mjs";
 
-// PENTING: skenario di file ini masih ditulis untuk aplikasi manajemen aset
-// "SIPENA" (peminjaman, aset medis, dst.) dari sebelum refactor ke aplikasi
-// klinik saat ini (pasien, dokter, rawat inap, dst.). Rute dan selector di
-// bawah tidak lagi cocok dengan apps/frontend/app/*. Seluruh test di-skip
-// agar suite tidak melaporkan gagal palsu; jadikan referensi struktur saat
-// menulis ulang skenario regresi untuk alur bisnis klinik yang sebenarnya.
-const SKIP_REASON =
-  "Rewrite pending: skenario ditulis untuk aplikasi SIPENA lama, belum disesuaikan dengan aplikasi klinik saat ini.";
-function test(name, fn) {
-  return nodeTest(name, { skip: SKIP_REASON }, fn);
-}
-
+// Skenario regresi alur bisnis klinik nyata: pendaftaran -> pemeriksaan ->
+// rawat inap / farmasi / laboratorium -> pembayaran, ditambah otentikasi dan
+// manajemen pengguna berbasis role. Rute dan kontrak teks mengikuti struktur
+// modul saat ini (lib/module-registry.ts), diverifikasi terhadap
+// apps/frontend/app/* dan apps/backend/src/* sebelum ditulis.
 const runId = `${Date.now()}-${Math.floor(Math.random() * 9000 + 1000)}`;
 const configuredEvidenceDelay = Number(process.env.SELENIUM_EVIDENCE_DELAY_MS);
 const evidenceDelayMs = Number.isFinite(configuredEvidenceDelay)
@@ -33,31 +27,77 @@ const configuredStepDelay = Number(process.env.SELENIUM_STEP_DELAY_MS);
 const stepDelayMs = Number.isFinite(configuredStepDelay)
   ? Math.max(0, configuredStepDelay)
   : process.env.SELENIUM_HEADLESS === "false" ? 600 : 0;
-const normalUser = {
-  nip: `E2E${Date.now().toString().slice(-13)}`,
-  password: "E2eUserTest123",
-  email: `selenium-${runId}@example.invalid`,
-  phoneNumber: `08${Date.now().toString().slice(-10)}`,
+
+const newPatient = {
+  name: `Pasien Selenium ${runId}`,
+  nik: `35${Date.now().toString().slice(-14)}`,
+  birthDate: "1993-05-14",
+  phone: `08${Date.now().toString().slice(-10)}`,
+  address: `Jl. Uji Regresi No. ${runId}`,
 };
-const asset = {
-  assetCode: `SEL-AST-${runId}`,
-  name: `Aset Selenium ${runId}`,
-  category: "Peralatan Uji",
-  type: "medical",
+
+const inpatientPatient = {
+  noRM: `RM-SEL-${runId}-B`,
+  nik: `36${Date.now().toString().slice(-14)}`,
+  name: `Pasien Rawat Inap Selenium ${runId}`,
+  birthDate: "1988-02-20",
+  gender: "Perempuan",
+  address: `Jl. Rawat Inap Selenium No. ${runId}`,
+  phone: `08${(Date.now() + 1).toString().slice(-10)}`,
+};
+
+const labPatient = {
+  noRM: `RM-SEL-${runId}-C`,
+  nik: `37${Date.now().toString().slice(-14)}`,
+  name: `Pasien Laboratorium Selenium ${runId}`,
+  birthDate: "1979-11-02",
+  gender: "Laki-laki",
+  address: `Jl. Laboratorium Selenium No. ${runId}`,
+  phone: `08${(Date.now() + 2).toString().slice(-10)}`,
+};
+
+const newBed = {
+  bedNumber: `SEL-${runId}`,
+  ward: "Ruang Uji Selenium",
   status: "available",
-  condition: "good",
+};
+
+const doctorRoleUser = {
+  username: `selenium.dokter.${runId}`,
+  name: `Dokter Selenium ${runId}`,
+  email: `selenium.dokter.${runId}@example.invalid`,
+  password: "SeleniumDokter123",
+  role: "dokter",
+};
+
+const umumRoleUser = {
+  username: `selenium.umum.${runId}`,
+  name: `Pengguna Umum Selenium ${runId}`,
+  email: `selenium.umum.${runId}@example.invalid`,
+  password: "SeleniumUmum123",
 };
 
 const state = {
-  admin: null,
-  user: null,
-  assetId: 0,
-  disposableAssetId: 0,
-  rejectionAssetId: 0,
-  overdueAssetId: 0,
-  timelyBorrowingId: 0,
-  scheduleId: 0,
-  borrowingIds: [],
+  patientId: "",
+  appointmentId: "",
+  medicalRecordId: "",
+  doctorId: "",
+  doctorName: "",
+  serviceId: "",
+  serviceName: "",
+  medicineId: "",
+  pharmacyRequestId: "",
+  inpatientPatientId: "",
+  inpatientAppointmentId: "",
+  inpatientMedicalRecordId: "",
+  admissionId: "",
+  bedId: "",
+  labPatientId: "",
+  labAppointmentId: "",
+  labMedicalRecordId: "",
+  labOrderId: "",
+  labResultId: "",
+  createdUserIds: [],
 };
 
 let driver;
@@ -75,30 +115,29 @@ after(async () => {
   }
 });
 
-function assertStatus(response, expected) {
+function assertStatus(response, expected, context = "") {
   assert.equal(
     response.status,
     expected,
-    `Status ${response.status}, respons: ${JSON.stringify(response.body)}`,
+    `${context} Status ${response.status}, respons: ${JSON.stringify(response.body)}`,
   );
 }
 
 function extractRows(response) {
-  if (Array.isArray(response.body)) return response.body;
-  if (Array.isArray(response.body?.data)) return response.body.data;
-  return [];
+  const payload = response.body?.data ?? response.body;
+  return Array.isArray(payload) ? payload : [];
 }
 
-async function api(method, endpoint, token, body) {
+async function api(method, endpoint, body) {
   return driver.executeAsyncScript(
-    function request(methodArg, endpointArg, tokenArg, bodyArg, done) {
+    function request(methodArg, endpointArg, bodyArg, done) {
       const headers = {};
       if (bodyArg !== null) headers["Content-Type"] = "application/json";
-      if (tokenArg) headers.Authorization = `Bearer ${tokenArg}`;
 
       fetch(endpointArg, {
         method: methodArg,
         headers,
+        credentials: "include",
         body: bodyArg === null ? undefined : JSON.stringify(bodyArg),
       })
         .then(async (response) => {
@@ -115,72 +154,53 @@ async function api(method, endpoint, token, body) {
     },
     method,
     `/api${endpoint}`,
-    token || null,
     body ?? null,
   );
 }
 
+async function loginAsAdminViaApi() {
+  await api("POST", "/auth/login", { username: adminUsername, password: adminPassword });
+}
+
 async function cleanupCreatedData() {
-  const token = state.admin?.token;
-  if (!driver || !token) return;
+  if (!driver) return;
 
   const safeApi = async (method, endpoint, body = null) => {
     try {
-      await api(method, endpoint, token, body);
+      await api(method, endpoint, body);
     } catch {
       // Cleanup bersifat best-effort agar kegagalan asli tetap terlihat.
     }
   };
 
-  if (state.assetId && state.scheduleId) {
-    try {
-      const maintenance = await api(
-        "GET",
-        `/maintenance?assetId=${state.assetId}&assetType=medical&limit=100`,
-        token,
-      );
-      for (const item of extractRows(maintenance)) {
-        if (Number(item.scheduleId ?? item.schedule_id) === state.scheduleId) {
-          await safeApi("DELETE", `/maintenance/${item.id}`, {
-            deleteReason: "Pembersihan data Selenium",
-          });
-        }
-      }
-    } catch {
-      // Lanjutkan cleanup entitas lain.
-    }
+  try {
+    await driver.get(`${baseUrl}/login`);
+    await loginAsAdminViaApi();
+  } catch {
+    // Jika login gagal, lanjutkan best-effort agar sisa cleanup tetap dicoba.
   }
 
-  for (const id of [...state.borrowingIds].reverse()) {
-    await safeApi("DELETE", `/borrowing/${id}`);
-  }
-  state.borrowingIds = [];
+  if (state.labResultId) await safeApi("DELETE", `/lab-results/${state.labResultId}`);
+  if (state.labOrderId) await safeApi("DELETE", `/lab-orders/${state.labOrderId}`);
+  if (state.labMedicalRecordId) await safeApi("DELETE", `/medical-records/${state.labMedicalRecordId}`);
+  if (state.labAppointmentId) await safeApi("DELETE", `/appointments/${state.labAppointmentId}`);
+  if (state.labPatientId) await safeApi("DELETE", `/patients/${state.labPatientId}`);
 
-  if (state.scheduleId) {
-    await safeApi("DELETE", `/maintenance-schedule/${state.scheduleId}`);
-    state.scheduleId = 0;
-  }
+  if (state.admissionId) await safeApi("DELETE", `/hospital/admissions/${state.admissionId}`);
+  if (state.bedId) await safeApi("DELETE", `/beds/${state.bedId}`);
+  if (state.inpatientMedicalRecordId) await safeApi("DELETE", `/medical-records/${state.inpatientMedicalRecordId}`);
+  if (state.inpatientAppointmentId) await safeApi("DELETE", `/appointments/${state.inpatientAppointmentId}`);
+  if (state.inpatientPatientId) await safeApi("DELETE", `/patients/${state.inpatientPatientId}`);
 
-  if (state.user?.user?.id) {
-    await safeApi("DELETE", `/users/${state.user.user.id}`, {
-      deleteReason: "Pembersihan data Selenium",
-    });
-    state.user = null;
-  }
+  if (state.pharmacyRequestId) await safeApi("DELETE", `/pharmacy-requests/${state.pharmacyRequestId}`);
+  if (state.medicalRecordId) await safeApi("DELETE", `/medical-records/${state.medicalRecordId}`);
+  if (state.appointmentId) await safeApi("DELETE", `/appointments/${state.appointmentId}`);
+  if (state.patientId) await safeApi("DELETE", `/patients/${state.patientId}`);
 
-  const assetIds = [
-    state.assetId,
-    state.disposableAssetId,
-    state.rejectionAssetId,
-    state.overdueAssetId,
-  ].filter(Boolean);
-  for (const id of assetIds) {
-    await safeApi("DELETE", `/assets/${id}?type=medical`);
+  for (const id of state.createdUserIds) {
+    await safeApi("DELETE", `/users/${id}`, { deleteReason: "Pembersihan data Selenium" });
   }
-  state.assetId = 0;
-  state.disposableAssetId = 0;
-  state.rejectionAssetId = 0;
-  state.overdueAssetId = 0;
+  state.createdUserIds = [];
 }
 
 async function showEvidence(title, detail, passed) {
@@ -244,9 +264,7 @@ async function pauseForEvidence() {
 async function clearEvidence() {
   if (!driver) return;
   try {
-    await driver.executeScript(
-      "document.getElementById('selenium-evidence')?.remove()",
-    );
+    await driver.executeScript("document.getElementById('selenium-evidence')?.remove()");
   } catch {
     // Navigasi dapat mengganti document tepat saat panel dibersihkan.
   }
@@ -279,6 +297,7 @@ function scenario(number, title, evidencePath, callback) {
   const screenshotName = `${String(number).padStart(2, "0")}-${title}`;
   test(title, async () => {
     await clearEvidence();
+    await getSevereBrowserLogs(driver); // Kosongkan buffer log agar dump saat gagal relevan dengan skenario ini saja.
     try {
       const detail = await callback();
       await openEvidencePath(evidencePath);
@@ -288,6 +307,10 @@ function scenario(number, title, evidencePath, callback) {
       await clearEvidence();
       await pauseStep(0.5);
     } catch (error) {
+      const browserLogs = await getSevereBrowserLogs(driver);
+      if (browserLogs.length > 0) {
+        console.error(`  Browser console (SEVERE) saat "${title}" gagal:\n${browserLogs.map((line) => `    ${line}`).join("\n")}`);
+      }
       await openEvidencePath(evidencePath);
       try {
         await showEvidence(title, error instanceof Error ? error.message : String(error), false);
@@ -329,6 +352,91 @@ async function clickButton(label) {
   );
 }
 
+// Dialog/AlertDialog Radix merender di portal terpisah dan dapat memuat tombol
+// dengan label yang sama seperti tombol pemicu di halaman utama (mis. "Tambah
+// Pengguna"). Batasi pencarian ke elemen berperan dialog agar selalu mengklik
+// tombol di dalam dialog yang sedang terbuka, bukan tombol pemicu di baliknya.
+async function clickDialogButton(label) {
+  return clickVisibleByXpath(
+    `//*[@role="dialog" or @role="alertdialog"]//button[normalize-space(.)=${JSON.stringify(label)}]`,
+    `Tombol dialog "${label}"`,
+  );
+}
+
+async function fillById(id, value) {
+  const field = await driver.wait(until.elementLocated(By.id(id)), timeout);
+  await driver.wait(until.elementIsVisible(field), timeout);
+  await field.clear();
+  await field.sendKeys(value);
+  await pauseStep(0.3);
+}
+
+async function expectVisibleText(text) {
+  await driver.wait(async () => {
+    const bodyText = await driver.findElement(By.css("body")).getText();
+    return bodyText.replace(/\s+/g, " ").includes(text);
+  }, timeout, `Teks "${text}" tidak tampil`);
+}
+
+async function submitLogin(username, password) {
+  const usernameInput = await driver.wait(until.elementLocated(By.id("username")), timeout);
+  const passwordInput = await driver.wait(until.elementLocated(By.id("password")), timeout);
+  await usernameInput.clear();
+  await passwordInput.clear();
+  if (username) await usernameInput.sendKeys(username);
+  if (password) await passwordInput.sendKeys(password);
+  await pauseStep(0.75);
+  await driver.findElement(By.xpath('//button[@type="submit"][normalize-space()="Login"]')).click();
+  await pauseStep();
+}
+
+async function loginViaUi(username, password) {
+  // Hapus seluruh cookie lebih dulu agar tidak ada cookie sesi lama (mis. dari
+  // akun yang login otomatis lewat registrasi) yang tersisa berdampingan
+  // dengan cookie sesi baru.
+  await driver.manage().deleteAllCookies();
+  await openPath(driver, "/login");
+  await submitLogin(username, password);
+  await waitForPath(driver, "/dashboard");
+}
+
+async function logoutViaUi() {
+  const logoutButton = await driver.wait(
+    until.elementLocated(By.css('button[aria-label="Keluar"]')),
+    timeout,
+  );
+  await driver.wait(until.elementIsVisible(logoutButton), timeout);
+  await logoutButton.click();
+  await waitForPath(driver, "/login");
+}
+
+// Backend membatasi laju request (lihat apps/backend/src/index.ts, apiLimiter
+// dan authLimiter). driver.wait() dengan kondisi async mengulang fungsinya
+// nyaris tanpa jeda, sehingga menyertakan panggilan api() di dalamnya dapat
+// menghabiskan kuota rate limit dalam hitungan detik. Gunakan helper ini
+// untuk polling API dengan jeda nyata dan jumlah percobaan terbatas.
+async function pollUntilTruthy(fn, attempts = 6, delayMs = 1500) {
+  let lastResult;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    lastResult = await fn();
+    if (lastResult) return lastResult;
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return lastResult;
+}
+
+async function goToLoginPage() {
+  await openPath(driver, "/login");
+  await driver.wait(until.elementLocated(By.id("username")), timeout);
+}
+
+async function readBrowserSession() {
+  return driver.executeScript(() => {
+    const raw = localStorage.getItem("clinic_current_user");
+    return raw ? JSON.parse(raw) : null;
+  });
+}
+
 async function clickTab(label) {
   const tab = await clickVisibleByXpath(
     `//*[@role="tab" and normalize-space(.)=${JSON.stringify(label)}]`,
@@ -340,415 +448,471 @@ async function clickTab(label) {
   ), timeout, `Tab "${label}" tidak menjadi aktif setelah diklik`);
 }
 
-async function expectVisibleText(text) {
-  await driver.wait(async () => {
-    const bodyText = await driver.findElement(By.css("body")).getText();
-    return bodyText.replace(/\s+/g, " ").includes(text);
-  }, timeout, `Teks "${text}" tidak tampil`);
+async function findRowButton(rowText, buttonLabel) {
+  return clickVisibleByXpath(
+    `//tr[contains(., ${JSON.stringify(rowText)})]//button[normalize-space(.)=${JSON.stringify(buttonLabel)}]`,
+    `Tombol "${buttonLabel}" pada baris "${rowText}"`,
+  );
 }
 
-async function submitLogin(username, password) {
-  const usernameInput = await driver.wait(until.elementLocated(By.id("nip")), timeout);
-  const passwordInput = await driver.wait(until.elementLocated(By.id("password")), timeout);
-  await usernameInput.clear();
-  await passwordInput.clear();
-  if (username) await usernameInput.sendKeys(username);
-  if (password) await passwordInput.sendKeys(password);
-  await pauseStep(0.75);
-  await driver.findElement(By.xpath('//button[normalize-space()="Masuk"]')).click();
-  await pauseStep();
-}
-
-async function waitForLoginError(pattern, description) {
-  await driver.wait(async () => {
-    const bodyText = await driver.findElement(By.css("body")).getText();
-    return pattern.test(bodyText);
-  }, timeout, description);
-}
-
-async function readBrowserSession() {
-  return driver.executeScript(() => {
-    const token = localStorage.getItem("token") || sessionStorage.getItem("token");
-    const rawUser = localStorage.getItem("user")
-      || localStorage.getItem("hospital_current_user")
-      || sessionStorage.getItem("user");
-    return { token, user: rawUser ? JSON.parse(rawUser) : null };
-  });
-}
-
-async function createAuxiliaryAsset(suffix, name) {
-  const response = await api("POST", "/assets", state.admin.token, {
-    ...asset,
-    assetCode: `${asset.assetCode}-${suffix}`,
-    name,
-  });
-  assertStatus(response, 201);
-  assert.equal(response.body.success, true);
-  return Number(response.body.data.id);
-}
-
-scenario(1, "Login dengan akun valid", "/", async () => {
-  await openPath(driver, "/login");
-  await submitLogin(adminUsername, adminPassword);
-  await waitForPath(driver, "/");
-
+scenario(1, "Login dengan akun admin valid", "/dashboard", async () => {
+  await loginViaUi(adminUsername, adminPassword);
   const session = await readBrowserSession();
-  assert.ok(session.token);
-  assert.equal(session.user?.role, "admin", "Akun pengujian harus memiliki role admin");
-  state.admin = session;
-  return `NIP: ${adminUsername}\nRole: ${session.user.role}\nDashboard berhasil dibuka.`;
+  assert.ok(session, "Sesi pengguna tidak tersimpan setelah login");
+  assert.equal(session.role, "admin", "Akun pengujian harus memiliki role admin");
+  return `Username: ${adminUsername}\nRole: ${session.role}\nDashboard berhasil dibuka.`;
 });
 
-scenario(2, "Password salah", "/login", async () => {
-  const logoutButton = await driver.wait(
-    until.elementLocated(By.xpath('//button[contains(normalize-space(), "Keluar") or contains(normalize-space(), "Logout")]')),
-    timeout,
-  );
-  await driver.wait(until.elementIsVisible(logoutButton), timeout);
-  await logoutButton.click();
-  await pauseStep();
-  await waitForPath(driver, "/login");
-
+scenario(2, "Password salah ditolak", "/login", async () => {
+  // Navigasi langsung ke /login (bukan lewat tombol keluar) agar tidak
+  // memakai kuota rate limit /auth/logout secara tidak perlu; halaman login
+  // tidak mengalihkan pengguna yang sudah punya sesi aktif.
+  await goToLoginPage();
   await submitLogin(adminUsername, `${adminPassword}-salah`);
-  await waitForLoginError(/password.*salah/i, "Pesan password salah tidak tampil");
+  await driver.wait(async () => {
+    const bodyText = await driver.findElement(By.css("body")).getText();
+    return /username atau password salah/i.test(bodyText);
+  }, timeout, "Pesan password salah tidak tampil");
   assert.equal(new URL(await driver.getCurrentUrl()).pathname, "/login");
   return "Validasi UI berhasil.\nPassword yang salah ditolak dan pengguna tetap di halaman login.";
 });
 
-scenario(3, "Field kosong", "/login", async () => {
-  await submitLogin("", "");
-  await waitForLoginError(/username atau email wajib diisi/i, "Pesan field login wajib tidak tampil");
+scenario(3, "Login dengan field kosong ditolak backend", "/login", async () => {
+  const response = await api("POST", "/auth/login", { username: "", password: "" });
+  assert.ok([400, 401, 422].includes(response.status), `Field kosong seharusnya ditolak, diterima status ${response.status}`);
   assert.equal(new URL(await driver.getCurrentUrl()).pathname, "/login");
-  return "Validasi UI berhasil.\nField login kosong ditolak sebelum sesi dibuat.";
+  return `HTTP ${response.status}\nUsername dan password kosong ditolak sebelum sesi dibuat.`;
 });
 
-scenario(4, "Tambah user baru valid", "/users", async () => {
-  await submitLogin(adminUsername, adminPassword);
-  await waitForPath(driver, "/");
-  const session = await readBrowserSession();
-  assert.ok(session.token);
-  assert.equal(session.user?.role, "admin");
-  state.admin = session;
+scenario(4, "Pendaftaran pasien baru ke antrean pemeriksaan awal", "/antrian", async () => {
+  await loginViaUi(adminUsername, adminPassword);
+  await openPath(driver, "/antrian");
 
-  const response = await api("POST", "/users", state.admin.token, {
-    ...normalUser,
-    name: "Pengguna Selenium",
-    role: "user",
-    staffAccessType: "all",
-    gender: "Laki-laki",
-    accountStatus: "active",
-    mustChangePassword: false,
-  });
-  assertStatus(response, 201);
-  assert.equal(response.body.success, true);
+  await clickButton("Mulai Pendaftaran");
+  await driver.wait(until.elementLocated(By.xpath('//*[normalize-space(.)="Form Pendaftaran Pasien"]')), timeout);
+  await clickDialogButton("Pasien Baru");
 
-  const loginResponse = await api("POST", "/auth/login", null, {
-    nip: normalUser.nip,
-    password: normalUser.password,
-  });
-  assertStatus(loginResponse, 200);
-  state.user = loginResponse.body.data;
-  await openPath(driver, "/users");
-  await expectVisibleText("Pengguna Selenium");
-  return `User ${normalUser.nip} berhasil dibuat.\nRole: ${state.user.user.role}`;
-});
-
-scenario(5, "Tambah barang valid", "/medical-assets", async () => {
-  const response = await api("POST", "/assets", state.admin.token, asset);
-  assertStatus(response, 201);
-  assert.equal(response.body.success, true);
-  state.assetId = Number(response.body.data.id);
-  assert.ok(state.assetId > 0);
-  return `${asset.assetCode}\n${asset.name}\nID: ${state.assetId}`;
-});
-
-scenario(6, "Kode barang duplikat", "/medical-assets", async () => {
-  const response = await api("POST", "/assets", state.admin.token, { ...asset, name: "Duplikat" });
-  assertStatus(response, 201);
-  assert.equal(response.body.success, false);
-  assert.match(response.body.message, /kode aset sudah digunakan/i);
-  return `HTTP ${response.status}\n${response.body.message}`;
-});
-
-scenario(7, "Edit data barang", "/medical-assets", async () => {
-  const updatedName = `${asset.name} Diperbarui`;
-  const response = await api("PUT", `/assets/${state.assetId}`, state.admin.token, {
-    ...asset,
-    name: updatedName,
-  });
-  assertStatus(response, 200);
-  assert.equal(response.body.data.name, updatedName);
-  asset.name = updatedName;
-  return `ID: ${state.assetId}\nNama baru: ${updatedName}`;
-});
-
-scenario(8, "Hapus barang", "/medical-assets", async () => {
-  state.disposableAssetId = await createAuxiliaryAsset("DELETE", "Aset Hapus Selenium");
-  const response = await api("DELETE", `/assets/${state.disposableAssetId}?type=medical`, state.admin.token);
-  assertStatus(response, 200);
-  assert.equal(response.body.success, true);
-  return `Aset uji ID ${state.disposableAssetId} berhasil dihapus.`;
-});
-
-scenario(9, "Pencarian barang", "/medical-assets", async () => {
-  const response = await api(
-    "GET",
-    `/assets?search=${encodeURIComponent(asset.assetCode)}&type=medical&limit=100`,
-    state.admin.token,
+  await fillById("new-patient-name", newPatient.name);
+  await fillById("new-patient-nik", newPatient.nik);
+  // Input tanggal native tidak bisa diisi lewat sendKeys dengan format ISO
+  // secara andal (Chrome mengharapkan urutan ketikan per sub-field sesuai
+  // locale). Set value lewat native setter React lalu picu event "input".
+  const birthDateInput = await driver.wait(until.elementLocated(By.id("new-patient-birthDate")), timeout);
+  await driver.executeScript(
+    function setDateValue(element, value) {
+      const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      nativeSetter.call(element, value);
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+      element.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+    birthDateInput,
+    newPatient.birthDate,
   );
-  assertStatus(response, 200);
-  const found = extractRows(response).some((item) => (item.assetCode || item.asset_code) === asset.assetCode);
-  assert.equal(found, true);
-  return `Kata kunci: ${asset.assetCode}\nBarang ditemukan.`;
-});
+  await fillById("new-patient-phone", newPatient.phone);
+  await fillById("new-patient-address", newPatient.address);
 
-scenario(10, "Ajukan peminjaman valid", "/borrowing", async () => {
-  const response = await api("POST", "/borrowing", state.user.token, {
-    assetId: state.assetId,
-    assetType: "medical",
-    borrowDate: new Date().toISOString(),
-    dueDate: new Date(Date.now() + 86_400_000).toISOString(),
-    purpose: "Uji Selenium",
-    quantity: 1,
-  });
-  assertStatus(response, 201);
-  assert.equal(response.body.success, true);
-  state.timelyBorrowingId = Number(response.body.data.id);
-  state.borrowingIds.push(state.timelyBorrowingId);
-  return `Peminjaman ID ${state.timelyBorrowingId}\nStatus: ${response.body.data.status}`;
-});
-
-scenario(11, "Jumlah pinjam melebihi stok", "/borrowing", async () => {
-  const response = await api("POST", "/borrowing", state.user.token, {
-    assetId: state.assetId,
-    assetType: "medical",
-    borrowDate: new Date().toISOString(),
-    purpose: "Melebihi stok",
-    quantity: 2,
-  });
-  assert.equal(response.body.success, false);
-  assert.ok([400, 409, 201].includes(response.status));
-  return `HTTP ${response.status}\n${response.body.message}`;
-});
-
-scenario(12, "Setujui peminjaman", "/borrowing", async () => {
-  const response = await api("PATCH", `/borrowing/${state.timelyBorrowingId}/approve`, state.admin.token);
-  assertStatus(response, 200);
-  assert.equal(response.body.data.status, "approved");
-  return `Peminjaman ID ${state.timelyBorrowingId}\nStatus: approved`;
-});
-
-scenario(13, "Tolak peminjaman", "/borrowing", async () => {
-  state.rejectionAssetId = await createAuxiliaryAsset("REJECT", "Aset Tolak Selenium");
-  const created = await api("POST", "/borrowing", state.user.token, {
-    assetId: state.rejectionAssetId,
-    assetType: "medical",
-    borrowDate: new Date().toISOString(),
-    purpose: "Uji penolakan Selenium",
-    quantity: 1,
-  });
-  assertStatus(created, 201);
-  const borrowingId = Number(created.body.data.id);
-  state.borrowingIds.push(borrowingId);
-  const response = await api("PATCH", `/borrowing/${borrowingId}/reject`, state.admin.token, {
-    reason: "Ditolak untuk pengujian Selenium",
-  });
-  assertStatus(response, 200);
-  assert.equal(response.body.data.status, "rejected");
-  return `Peminjaman ID ${borrowingId}\nStatus: rejected`;
-});
-
-scenario(14, "Kembalikan barang tepat waktu", "/returns", async () => {
-  const returned = await api("PATCH", `/borrowing/${state.timelyBorrowingId}/return`, state.user.token, {
-    condition: "good",
-    notes: "Kembali tepat waktu",
-  });
-  assertStatus(returned, 200);
-  assert.equal(returned.body.data.status, "returned");
-  const validated = await api("PATCH", `/borrowing/${state.timelyBorrowingId}/validate-return`, state.admin.token);
-  assertStatus(validated, 200);
-  return `Peminjaman ID ${state.timelyBorrowingId}\nDikembalikan dan divalidasi tepat waktu.`;
-});
-
-scenario(15, "Pengembalian terlambat", "/returns", async () => {
-  state.overdueAssetId = await createAuxiliaryAsset("OVERDUE", "Aset Terlambat Selenium");
-  const created = await api("POST", "/borrowing", state.user.token, {
-    assetId: state.overdueAssetId,
-    assetType: "medical",
-    borrowDate: new Date(Date.now() - 2 * 86_400_000).toISOString(),
-    dueDate: new Date(Date.now() - 86_400_000).toISOString(),
-    purpose: "Uji keterlambatan Selenium",
-    quantity: 1,
-  });
-  assertStatus(created, 201);
-  const borrowingId = Number(created.body.data.id);
-  state.borrowingIds.push(borrowingId);
-  assertStatus(await api("PATCH", `/borrowing/${borrowingId}/approve`, state.admin.token), 200);
-  const returned = await api("PATCH", `/borrowing/${borrowingId}/return`, state.user.token, {
-    condition: "good",
-    notes: "Kembali terlambat",
-  });
-  assertStatus(returned, 200);
-  const overdueDays = Number(returned.body.data.overdueDays ?? returned.body.data.overdue_days ?? 0);
-  assert.ok(overdueDays > 0);
-  assertStatus(await api("PATCH", `/borrowing/${borrowingId}/validate-return`, state.admin.token), 200);
-  return `Peminjaman ID ${borrowingId}\nTerlambat: ${overdueDays} hari.`;
-});
-
-scenario(16, "Buat jadwal pemeliharaan", "/maintenance-schedule", async () => {
-  const tanggal = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 19).replace("T", " ");
-  const response = await api("POST", "/maintenance-schedule", state.admin.token, {
-    assetId: state.assetId,
-    assetType: "medical",
-    tanggal,
-    deskripsi: "Jadwal Selenium",
-    status: "terjadwal",
-  });
-  assertStatus(response, 201);
-  assert.equal(response.body.success, true);
-  state.scheduleId = Number(response.body.data.id);
-  return `Jadwal ID ${state.scheduleId}\nTanggal: ${tanggal}`;
-});
-
-scenario(17, "Update status pemeliharaan", "/maintenance", async () => {
-  const response = await api("PATCH", `/maintenance-schedule/${state.scheduleId}/status`, state.admin.token, {
-    status: "proses",
-  });
-  assertStatus(response, 200);
-  assert.equal(response.body.data.status, "proses");
-  return `Jadwal ID ${state.scheduleId}\nStatus: proses`;
-});
-
-scenario(18, "Input karakter tidak valid", "/users", async () => {
-  const response = await api("POST", "/users", state.admin.token, {
-    ...normalUser,
-    nip: "<script>",
-    email: `invalid-${runId}@example.invalid`,
-    phoneNumber: `09${Date.now().toString().slice(-10)}`,
-    name: "Input Tidak Valid",
-    role: "user",
-  });
-  assertStatus(response, 400);
-  assert.equal(response.body.success, false);
-  return `HTTP ${response.status}\nKarakter terlarang pada NIP ditolak.`;
-});
-
-scenario(19, "User biasa akses halaman admin", "/users", async () => {
-  const response = await api("GET", "/users", state.user.token);
-  assertStatus(response, 403);
-  return `HTTP ${response.status}\nRole user tidak dapat mengakses data admin.`;
-});
-
-scenario(20, "Kontrol seluruh fitur dapat diklik", "/", async () => {
-  const checked = [];
-
-  await openEvidencePath("/activity-archive");
-  await clickButton("Riwayat Penggunaan & Peminjaman");
-  await expectVisibleText("Riwayat Penggunaan");
-  await clickButton("Riwayat Peminjaman");
-  await clickButton("Riwayat Penggunaan");
-  await clickButton("Riwayat Aktivitas");
-  checked.push("Arsip & Riwayat: aktivitas dan riwayat inventaris");
-
-  await openEvidencePath("/");
-  for (const text of ["Inventaris Non Medis", "Inventaris Medis", "Peminjaman Aktif"]) await expectVisibleText(text);
-  checked.push("Dashboard: kartu ringkasan");
-
-  await openEvidencePath("/uml");
-  await clickVisibleByXpath('//*[@aria-label="Lihat Use Case Diagram"]', "Kartu Use Case Diagram");
-  await expectVisibleText("Use Case Diagram");
-  await clickVisibleByXpath('//*[@aria-label="Lihat Activity Diagram"]', "Kartu Activity Diagram");
-  await expectVisibleText("Activity Diagram");
-  checked.push("Dokumentasi Sistem: activity dan use case diagram");
-
-  await openEvidencePath("/medical-assets");
-  await clickButton("Tambah Inventaris");
-  await expectVisibleText("Tambah Inventaris Medis Baru");
-  await clickButton("Batal");
-  checked.push("Inventaris Medis: buka/tutup formulir");
-
-  await openEvidencePath("/non-medical-assets");
-  await clickButton("Tambah Inventaris");
-  await expectVisibleText("Tambah Inventaris Non-Medis Baru");
-  await clickButton("Batal");
-  checked.push("Inventaris Non-Medis: buka/tutup formulir");
-
-  await openEvidencePath("/maintenance-schedule");
-  const scheduleInputs = await driver.findElements(By.css('input[placeholder="ID aset"], input[type="datetime-local"], input[placeholder="Deskripsi"]'));
-  assert.equal(scheduleInputs.length, 3, "Kolom jadwal pemeliharaan tidak lengkap");
-  assert.equal(await driver.findElement(By.xpath('//button[normalize-space(.)="Simpan jadwal"]')).isEnabled(), false);
-  checked.push("Jadwal Pemeliharaan: validasi kolom dan tombol");
-
-  await openEvidencePath("/reports");
-  for (const label of ["Aset", "Pemeliharaan", "Peminjaman", "Penggunaan", "Ringkasan"]) await clickTab(label);
-  checked.push("Laporan & Analitik: seluruh tab analitik");
-
-  await openEvidencePath("/users");
-  await clickButton("Hak Akses Role");
-  await expectVisibleText("Menu yang Diizinkan");
-  await clickButton("Data Pengguna");
-  checked.push("Manajemen Pengguna: data dan hak akses");
-
-  await openEvidencePath("/sanctions");
-  for (const label of ["Selesai", "Semua", "Aktif"]) await clickTab(label);
-  checked.push("Manajemen Sanksi: seluruh tab status");
-
-  await openEvidencePath("/maintenance");
-  await clickTab("Riwayat Pemeliharaan Sarana");
-  await clickTab("Daftar Pemeliharaan Sarana");
-  checked.push("Pemeliharaan Sarana: perpindahan tab");
-
-  await openEvidencePath("/borrowing");
-  await clickButton("Tambah Peminjaman");
-  await expectVisibleText("Simpan Peminjaman");
-  await clickButton("Batal");
-  checked.push("Peminjaman: buka/tutup formulir");
-
-  await openEvidencePath("/settings");
-  for (const text of ["Profil Akun", "Ganti Sandi", "Informasi Sistem"]) await expectVisibleText(text);
-  checked.push("Pengaturan: profil, sandi, dan informasi sistem");
-
-  await openEvidencePath("/returns");
-  await clickTab("Riwayat Pengembalian");
-  await clickTab("Alat yang Perlu Dikembalikan");
-  checked.push("Pengembalian: perpindahan tab");
-
-  await openEvidencePath("/asset-usage");
-  await clickButton("Tambah Penggunaan");
-  await expectVisibleText("Jenis Pemakaian");
-  await clickVisibleByXpath('//*[@aria-label="Tutup formulir penggunaan"]', "Tutup formulir penggunaan");
-  checked.push("Penggunaan: buka/tutup formulir");
-
-  await openEvidencePath("/disposal");
-  for (const label of ["Disetujui", "Ditolak", "Semua", "Menunggu"]) await clickTab(label);
-  checked.push("Penghapusan Aset: seluruh tab status");
-
-  await openEvidencePath("/dss");
-  for (const label of ["Ranking Prioritas", "Riwayat Perhitungan", "Bobot Kriteria"]) await clickTab(label);
-  checked.push("SPK Prioritas Aset: bobot, ranking, dan riwayat");
-
-  await openEvidencePath("/unggahan");
-  assert.ok((await driver.findElements(By.css('input[type="file"]'))).length > 0, "Kontrol unggah file tidak ditemukan");
-  checked.push("Unggah Dokumen: kontrol pemilihan file");
-
-  return `${checked.length} kelompok fitur diverifikasi lewat kontrol UI.\n${checked.join("\n")}`;
-});
-
-scenario(21, "Logout dari sistem", "/login", async () => {
-  await cleanupCreatedData();
-
-  await driver.executeScript(() => document.getElementById("selenium-evidence")?.remove());
-  await driver.get(baseUrl);
-  const logoutButton = await driver.wait(
-    until.elementLocated(By.xpath('//button[contains(normalize-space(), "Keluar") or contains(normalize-space(), "Logout")]')),
+  await clickDialogButton("Daftarkan ke Antrean Awal");
+  await driver.wait(
+    async () => !(await driver.findElements(By.xpath('//*[normalize-space(.)="Form Pendaftaran Pasien"]'))).length,
     timeout,
+    "Dialog pendaftaran tidak tertutup setelah disimpan",
   );
-  await driver.wait(until.elementIsVisible(logoutButton), timeout);
-  await logoutButton.click();
-  await waitForPath(driver, "/login");
-  const token = await driver.executeScript(
-    "return localStorage.getItem('token') || sessionStorage.getItem('token')",
+
+  let createdPatient = null;
+  let createdAppointment = null;
+  await pollUntilTruthy(async () => {
+    const patients = extractRows(await api("GET", "/patients"));
+    createdPatient = patients.find((item) => item.nik === newPatient.nik);
+    if (!createdPatient) return false;
+    const appointments = extractRows(await api("GET", "/appointments"));
+    createdAppointment = appointments.find((item) => item.patientId === createdPatient.id);
+    return Boolean(createdAppointment);
+  });
+
+  assert.ok(createdPatient, "Pasien baru tidak ditemukan lewat API setelah pendaftaran");
+  state.patientId = createdPatient.id;
+  assert.ok(createdAppointment, "Antrean untuk pasien baru tidak ditemukan");
+  state.appointmentId = createdAppointment.id;
+  assert.equal(createdAppointment.status, "Menunggu");
+
+  return `Pasien: ${newPatient.name}\nNo. RM: ${createdPatient.noRM}\nStatus antrean: ${createdAppointment.status}`;
+});
+
+scenario(5, "Tetapkan dokter dan layanan lalu mulai pemeriksaan", "/pemeriksaan", async () => {
+  const doctors = extractRows(await api("GET", "/doctors"));
+  assert.ok(doctors.length > 0, "Data dokter kosong, tidak dapat melanjutkan pemeriksaan");
+  const doctor = doctors[0];
+
+  const services = extractRows(await api("GET", "/services"));
+  const service = services.find((item) => Number(item.price) > 0);
+  assert.ok(service, "Tidak ada layanan berbayar untuk diuji");
+
+  state.doctorId = doctor.id;
+  state.doctorName = doctor.name;
+  state.serviceId = service.id;
+  state.serviceName = service.name;
+
+  const assignResponse = await api("PUT", `/appointments/${state.appointmentId}`, {
+    doctorId: doctor.id,
+    doctorName: doctor.name,
+    serviceId: service.id,
+    serviceName: service.name,
+    serviceIds: [service.id],
+    serviceNames: [service.name],
+    status: "Dipanggil",
+  });
+  assertStatus(assignResponse, 200, "Menetapkan dokter dan layanan:");
+
+  const startResponse = await api("POST", `/workflows/visits/${state.appointmentId}/start-exam`);
+  assertStatus(startResponse, 200, "Memulai pemeriksaan:");
+  assert.equal(startResponse.body.data.status, "Diperiksa");
+
+  return `Dokter: ${doctor.name}\nLayanan: ${service.name}\nStatus kunjungan: Diperiksa`;
+});
+
+scenario(6, "Selesaikan pemeriksaan dan catat resep obat", "/pemeriksaan", async () => {
+  const medicines = extractRows(await api("GET", "/medicines"));
+  const medicine = medicines.find((item) => Number(item.stock) >= 2);
+  assert.ok(medicine, "Tidak ada obat dengan stok cukup untuk diuji");
+  state.medicineId = medicine.id;
+
+  const finishResponse = await api("POST", `/workflows/visits/${state.appointmentId}/finish-exam`, {
+    diagnosis: "Diagnosis uji regresi Selenium",
+    symptoms: "Keluhan uji regresi Selenium",
+    treatment: "Tindakan uji regresi Selenium",
+    vitalSigns: {
+      bloodPressure: "120/80 mmHg",
+      heartRate: "78 bpm",
+      temperature: "36.6°C",
+    },
+    prescription: [
+      {
+        medicineId: medicine.id,
+        medicineName: medicine.name,
+        dosage: "500mg",
+        frequency: "3x sehari",
+        duration: "3 hari",
+        quantity: 2,
+      },
+    ],
+    clinicalDecision: "prescription",
+  });
+  assertStatus(finishResponse, 200, "Menyelesaikan pemeriksaan:");
+  const medicalRecord = finishResponse.body.data.medicalRecord;
+  assert.equal(medicalRecord.status, "completed");
+  state.medicalRecordId = medicalRecord.id;
+
+  const billingRecords = extractRows(await api("GET", "/billing-records"));
+  const billing = billingRecords.find((item) => item.medicalRecordId === state.medicalRecordId);
+  assert.ok(billing, "Tagihan tidak otomatis terbentuk dari rekam medis");
+  assert.ok(billing.total > 0, "Total tagihan seharusnya lebih dari nol");
+
+  return `Diagnosis tersimpan untuk ${newPatient.name}\nTotal tagihan: ${billing.total}`;
+});
+
+scenario(7, "Proses pembayaran tagihan pasien di kasir", "/pembayaran", async () => {
+  await openPath(driver, "/pembayaran");
+  await findRowButton(newPatient.name, "Bayar");
+  await driver.wait(until.elementLocated(By.xpath('//*[normalize-space(.)="Proses Pembayaran"]')), timeout);
+  await clickButton("Konfirmasi Pembayaran");
+  await expectVisibleText("Pembayaran Berhasil");
+
+  const billingRecords = extractRows(await api("GET", "/billing-records"));
+  const billing = billingRecords.find((item) => item.medicalRecordId === state.medicalRecordId);
+  assert.ok(billing, "Tagihan tidak ditemukan setelah pembayaran");
+  assert.equal(billing.status, "paid", `Status tagihan seharusnya lunas, diterima "${billing.status}"`);
+
+  return `Pasien: ${newPatient.name}\nStatus tagihan: ${billing.status}`;
+});
+
+scenario(8, "Verifikasi dan serahkan resep di farmasi", "/farmasi", async () => {
+  const requests = extractRows(await api("GET", "/pharmacy-requests"));
+  const request = requests.find((item) => item.medicalRecordId === state.medicalRecordId);
+  assert.ok(request, "Permintaan farmasi tidak otomatis terbentuk dari resep");
+  state.pharmacyRequestId = request.id;
+
+  const verifyResponse = await api("POST", `/workflows/pharmacy/requests/${request.id}/verify`, { notes: "Diverifikasi Selenium" });
+  assertStatus(verifyResponse, 200, "Verifikasi permintaan farmasi:");
+
+  const processResponse = await api("POST", `/workflows/pharmacy/requests/${request.id}/process`, { notes: "Diproses Selenium" });
+  assertStatus(processResponse, 200, "Memproses permintaan farmasi:");
+
+  const dispenseResponse = await api("POST", `/workflows/pharmacy/requests/${request.id}/dispense`, { notes: "Diserahkan Selenium" });
+  assertStatus(dispenseResponse, 200, "Menyerahkan resep farmasi:");
+  assert.equal(dispenseResponse.body.data.status, "dispensed");
+
+  await openPath(driver, "/farmasi");
+  await expectVisibleText("Daftar Permintaan Farmasi");
+
+  return `Permintaan farmasi untuk ${newPatient.name}\nStatus akhir: dispensed`;
+});
+
+scenario(9, "Rekomendasi rawat inap disetujui dan pasien diadmisi", "/rawat-inap", async () => {
+  const createPatientResponse = await api("POST", "/patients", inpatientPatient);
+  assertStatus(createPatientResponse, 201, "Membuat pasien rawat inap:");
+  state.inpatientPatientId = createPatientResponse.body.data.id;
+
+  const registerResponse = await api("POST", "/workflows/visits/register", {
+    patientId: state.inpatientPatientId,
+    date: new Date().toISOString().slice(0, 10),
+    time: "09:00",
+    notes: "Kunjungan uji rawat inap Selenium",
+  });
+  assertStatus(registerResponse, 201, "Registrasi kunjungan rawat inap:");
+  state.inpatientAppointmentId = registerResponse.body.data.id;
+
+  await api("PUT", `/appointments/${state.inpatientAppointmentId}`, {
+    doctorId: state.doctorId,
+    doctorName: state.doctorName,
+    serviceId: state.serviceId,
+    serviceName: state.serviceName,
+    serviceIds: [state.serviceId],
+    serviceNames: [state.serviceName],
+    status: "Dipanggil",
+  });
+  const startResponse = await api("POST", `/workflows/visits/${state.inpatientAppointmentId}/start-exam`);
+  assertStatus(startResponse, 200, "Memulai pemeriksaan rawat inap:");
+
+  const finishResponse = await api("POST", `/workflows/visits/${state.inpatientAppointmentId}/finish-exam`, {
+    diagnosis: "Diagnosis uji rawat inap Selenium",
+    symptoms: "Keluhan uji rawat inap Selenium",
+    treatment: "Rekomendasi rawat inap Selenium",
+    clinicalDecision: "inpatient-required",
+  });
+  assertStatus(finishResponse, 200, "Menyelesaikan pemeriksaan rawat inap:");
+  state.inpatientMedicalRecordId = finishResponse.body.data.medicalRecord.id;
+
+  const admissionResponse = await api("POST", "/hospital/admissions", {
+    patientId: state.inpatientPatientId,
+    patientName: inpatientPatient.name,
+    medicalRecordId: state.inpatientMedicalRecordId,
+    attendingDoctorId: state.doctorId,
+    attendingDoctorName: state.doctorName,
+    admittedAt: new Date().toISOString(),
+    status: "pending",
+  });
+  assertStatus(admissionResponse, 201, "Membuat rekomendasi admisi:");
+  state.admissionId = admissionResponse.body.data.id;
+
+  const bedResponse = await api("POST", "/beds", newBed);
+  assertStatus(bedResponse, 201, "Membuat bed uji:");
+  state.bedId = bedResponse.body.data.id;
+
+  await openPath(driver, "/rawat-inap");
+  // Tab default halaman ini adalah "Manajemen Bed"; tabel "Pasien Menunggu
+  // Penerimaan" ada di tab "Admisi & Assessment" dan baru terlihat/aktif
+  // setelah tab tersebut diklik.
+  await clickTab("Admisi & Assessment");
+  await findRowButton(inpatientPatient.name, "Proses Penerimaan");
+  // Dropdown "Pilih Bed" adalah combobox kedua di dalam form admisi (yang
+  // pertama adalah "Dokter Penanggung Jawab"). Ditarget lewat posisi, bukan
+  // teks placeholder, karena placeholder Radix Select tidak selalu terbaca
+  // sebagai teks biasa oleh WebDriver.
+  await clickVisibleByXpath(
+    '//*[@id="admission-form"]//button[@role="combobox"][2]',
+    "Dropdown Pilih Bed",
   );
-  assert.equal(token, null);
-  return "Sesi berakhir, token terhapus, dan halaman login ditampilkan.";
+  await clickVisibleByXpath(
+    `//*[@role="option"][contains(., ${JSON.stringify(newBed.bedNumber)})]`,
+    `Opsi bed ${newBed.bedNumber}`,
+  );
+  await clickButton("Selesaikan Penerimaan & Simpan");
+  await expectVisibleText("Admisi Berhasil");
+
+  return `Pasien: ${inpatientPatient.name}\nBed: ${newBed.bedNumber} - ${newBed.ward}`;
+});
+
+scenario(10, "Order laboratorium otomatis terbentuk dan hasil dicatat", "/laboratorium", async () => {
+  const createPatientResponse = await api("POST", "/patients", labPatient);
+  assertStatus(createPatientResponse, 201, "Membuat pasien laboratorium:");
+  state.labPatientId = createPatientResponse.body.data.id;
+
+  const registerResponse = await api("POST", "/workflows/visits/register", {
+    patientId: state.labPatientId,
+    date: new Date().toISOString().slice(0, 10),
+    time: "10:00",
+    notes: "Kunjungan uji laboratorium Selenium",
+  });
+  assertStatus(registerResponse, 201, "Registrasi kunjungan laboratorium:");
+  state.labAppointmentId = registerResponse.body.data.id;
+
+  await api("PUT", `/appointments/${state.labAppointmentId}`, {
+    doctorId: state.doctorId,
+    doctorName: state.doctorName,
+    serviceId: state.serviceId,
+    serviceName: state.serviceName,
+    serviceIds: [state.serviceId],
+    serviceNames: [state.serviceName],
+    status: "Dipanggil",
+  });
+  await api("POST", `/workflows/visits/${state.labAppointmentId}/start-exam`);
+
+  const finishResponse = await api("POST", `/workflows/visits/${state.labAppointmentId}/finish-exam`, {
+    diagnosis: "Diagnosis uji laboratorium Selenium",
+    symptoms: "Keluhan uji laboratorium Selenium",
+    treatment: "Rujukan pemeriksaan laboratorium Selenium",
+    clinicalDecision: "lab-required",
+  });
+  assertStatus(finishResponse, 200, "Menyelesaikan pemeriksaan laboratorium:");
+  state.labMedicalRecordId = finishResponse.body.data.medicalRecord.id;
+
+  const labOrders = extractRows(await api("GET", "/lab-orders"));
+  const labOrder = labOrders.find((item) => item.medicalRecordId === state.labMedicalRecordId);
+  assert.ok(labOrder, "Order laboratorium tidak otomatis terbentuk");
+  assert.equal(labOrder.status, "requested");
+  state.labOrderId = labOrder.id;
+
+  const resultResponse = await api("POST", "/lab-results", {
+    patientId: state.labPatientId,
+    labOrderId: labOrder.id,
+    testName: labOrder.tests?.[0] ?? "Pemeriksaan Laboratorium",
+    resultValue: "5.6 mmol/L",
+    unit: "mmol/L",
+    notes: "Dicatat oleh Selenium",
+    performedAt: new Date().toISOString(),
+  });
+  assertStatus(resultResponse, 201, "Mencatat hasil laboratorium:");
+  state.labResultId = resultResponse.body.data.id;
+
+  await openPath(driver, "/laboratorium");
+  await expectVisibleText("Pengecekan Laboratorium");
+  await expectVisibleText("Hasil Pemeriksaan");
+
+  return `Pasien: ${labPatient.name}\nOrder: ${labOrder.tests?.join(", ")}\nHasil tersimpan.`;
+});
+
+scenario(11, "Registrasi akun dan duplikasi username ditolak", "/daftar", async () => {
+  const registerPayload = {
+    username: umumRoleUser.username,
+    password: umumRoleUser.password,
+    name: umumRoleUser.name,
+    email: umumRoleUser.email,
+  };
+
+  const firstResponse = await api("POST", "/auth/register", registerPayload);
+  assertStatus(firstResponse, 201, "Registrasi akun baru:");
+  assert.equal(firstResponse.body.data.user.role, "umum");
+  state.createdUserIds.push(firstResponse.body.data.user.id);
+
+  const duplicateResponse = await api("POST", "/auth/register", registerPayload);
+  assertStatus(duplicateResponse, 409, "Registrasi duplikat:");
+  assert.match(duplicateResponse.body.error.message, /sudah terdaftar/i);
+
+  return `Username: ${umumRoleUser.username}\nRegistrasi kedua ditolak: ${duplicateResponse.body.error.message}`;
+});
+
+scenario(12, "Tambah pengguna baru dengan role dokter", "/pengguna", async () => {
+  // POST /auth/register (skenario sebelumnya) otomatis login sebagai akun
+  // yang baru didaftarkan (setAuthCookie dipanggil di authController.register),
+  // sehingga menimpa sesi admin di cookie browser. Login ulang di sini.
+  await loginViaUi(adminUsername, adminPassword);
+  const sessionAfterRelogin = await readBrowserSession();
+  assert.equal(sessionAfterRelogin?.role, "admin", `Sesi seharusnya admin setelah login ulang, didapat: ${JSON.stringify(sessionAfterRelogin)}`);
+  const cookieProbe = await api("GET", "/users");
+  console.log(`  [DEBUG] Probe GET /users setelah login ulang: status=${cookieProbe.status}`);
+  await openPath(driver, "/pengguna");
+  await clickButton("Tambah Pengguna");
+  await driver.wait(until.elementLocated(By.xpath('//*[normalize-space(.)="Tambah Pengguna Baru"]')), timeout);
+
+  await fillById("username", doctorRoleUser.username);
+  await fillById("name", doctorRoleUser.name);
+  await fillById("email", doctorRoleUser.email);
+  await fillById("password", doctorRoleUser.password);
+
+  await clickVisibleByXpath('//button[@role="combobox"]', "Dropdown Role");
+  await clickVisibleByXpath('//*[@role="option"][normalize-space(.)="Dokter"]', "Opsi role Dokter");
+
+  const cookieProbe2 = await api("GET", "/users");
+  const sessionProbe2 = await readBrowserSession();
+  console.log(`  [DEBUG] Probe sesaat sebelum submit: GET /users status=${cookieProbe2.status}, localStorage role=${sessionProbe2?.role}`);
+  const cdpCookies = await driver.sendAndGetDevToolsCommand("Network.getCookies", { urls: [baseUrl] });
+  console.log(`  [DEBUG] CDP cookies: ${JSON.stringify((cdpCookies.cookies || []).map((c) => ({ name: c.name, valueTail: String(c.value).slice(-12) })))}`);
+
+  await clickDialogButton("Tambah Pengguna");
+  await expectVisibleText("Pengguna ditambahkan");
+  await expectVisibleText(doctorRoleUser.name);
+
+  const users = extractRows(await api("GET", "/users"));
+  const created = users.find((item) => item.username === doctorRoleUser.username);
+  assert.ok(created, "Pengguna baru tidak ditemukan lewat API");
+  assert.equal(created.role, "dokter");
+  state.createdUserIds.push(created.id);
+
+  return `Username: ${doctorRoleUser.username}\nRole: ${created.role}`;
+});
+
+scenario(13, "Validasi password minimal 6 karakter saat tambah pengguna", "/pengguna", async () => {
+  await openPath(driver, "/pengguna");
+  await clickButton("Tambah Pengguna");
+  await driver.wait(until.elementLocated(By.xpath('//*[normalize-space(.)="Tambah Pengguna Baru"]')), timeout);
+
+  await fillById("username", `selenium.invalid.${runId}`);
+  await fillById("name", "Pengguna Password Pendek");
+  await fillById("email", `selenium.invalid.${runId}@example.invalid`);
+  await fillById("password", "123");
+
+  await clickDialogButton("Tambah Pengguna");
+  await expectVisibleText("Password baru minimal harus 6 karakter.");
+  await clickDialogButton("Batal");
+
+  return "Password kurang dari 6 karakter ditolak sebelum request dikirim ke server.";
+});
+
+scenario(14, "Pengguna role umum tidak dapat mengakses menu maupun API Pengguna", "/pengguna", async () => {
+  // Login langsung menimpa cookie sesi sebelumnya, jadi tidak perlu logout
+  // eksplisit lebih dulu (menghemat kuota rate limit /auth/logout).
+  await loginViaUi(umumRoleUser.username, umumRoleUser.password);
+
+  await driver.get(`${baseUrl}/pengguna`);
+  await waitForPath(driver, "/dashboard");
+
+  const listResponse = await api("GET", "/users");
+  assertStatus(listResponse, 403, "Akses baca data pengguna oleh role umum:");
+
+  const createResponse = await api("POST", "/users", {
+    username: `selenium.blocked.${runId}`,
+    password: "SeleniumBlocked123",
+    name: "Percobaan Blokir",
+    email: `selenium.blocked.${runId}@example.invalid`,
+    role: "umum",
+  });
+  assertStatus(createResponse, 403, "Akses membuat pengguna oleh role umum:");
+
+  return "Role umum dialihkan ke /dashboard saat membuka /pengguna, dan API pengguna menolak akses (403).";
+});
+
+scenario(15, "Hapus pengguna uji setelah admin login kembali", "/pengguna", async () => {
+  await loginViaUi(adminUsername, adminPassword);
+  await openPath(driver, "/pengguna");
+
+  // Tombol hapus pada baris tabel hanya berupa ikon (tanpa teks), jadi diklik
+  // lewat posisinya (tombol terakhir pada kolom Aksi) alih-alih lewat label.
+  const row = await driver.wait(
+    until.elementLocated(By.xpath(`//tr[contains(., ${JSON.stringify(doctorRoleUser.name)})]`)),
+    timeout,
+    `Baris pengguna "${doctorRoleUser.name}" tidak ditemukan`,
+  );
+  const rowButtons = await row.findElements(By.css("button"));
+  assert.ok(rowButtons.length > 0, "Tombol aksi pada baris pengguna tidak ditemukan");
+  await rowButtons[rowButtons.length - 1].click();
+  await pauseStep();
+
+  await driver.wait(until.elementLocated(By.xpath('//*[normalize-space(.)="Hapus Pengguna"]')), timeout);
+  await clickDialogButton("Hapus");
+  await expectVisibleText("Pengguna Dihapus");
+
+  const users = extractRows(await api("GET", "/users"));
+  const stillExists = users.some((item) => item.username === doctorRoleUser.username);
+  assert.equal(stillExists, false, "Pengguna seharusnya sudah terhapus");
+  state.createdUserIds = state.createdUserIds.filter((id) => !users.some((u) => u.id === id && u.username === doctorRoleUser.username));
+
+  return `Pengguna ${doctorRoleUser.name} berhasil dihapus dari daftar.`;
+});
+
+scenario(16, "Logout dari sistem", "/login", async () => {
+  await driver.get(baseUrl);
+  await logoutViaUi();
+  const session = await readBrowserSession();
+  assert.equal(session, null, "Sesi pengguna masih tersimpan setelah logout");
+  return "Sesi berakhir dan halaman login ditampilkan.";
 });

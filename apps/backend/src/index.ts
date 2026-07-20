@@ -25,8 +25,23 @@ import usersRouter from "./routes/users";
 import { workflowRouter } from "./routes/workflows";
 import { sendSuccess } from "./utils/apiResponse";
 
-const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false })
-const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false })
+// Limit produksi tetap ketat. Di luar production (dev/test) dilonggarkan agar
+// SPA yang memuat banyak koleksi sekaligus per halaman (plus polling berkala)
+// dan suite Selenium end-to-end tidak saling menghabiskan kuota dalam satu
+// window 15 menit.
+const isProduction = NODE_ENV === "production"
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: isProduction ? 300 : 3000,
+  standardHeaders: true,
+  legacyHeaders: false,
+})
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: isProduction ? 20 : 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+})
 
 export function createApp() {
   const app = express()

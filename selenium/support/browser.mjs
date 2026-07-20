@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { Builder, until } from "selenium-webdriver";
+import { Builder, logging, until } from "selenium-webdriver";
 import chrome from "selenium-webdriver/chrome.js";
 
 export const baseUrl = (process.env.SELENIUM_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
@@ -44,10 +44,26 @@ export async function createDriver() {
     "--no-sandbox",
   );
 
+  const loggingPrefs = new logging.Preferences();
+  loggingPrefs.setLevel(logging.Type.BROWSER, logging.Level.SEVERE);
+  options.setLoggingPrefs(loggingPrefs);
+
   return new Builder()
     .forBrowser("chrome")
     .setChromeOptions(options)
     .build();
+}
+
+// Mengambil log console browser level SEVERE (error JS tak tertangani, request
+// gagal, dst.) sejak terakhir dipanggil. Berguna untuk mendiagnosis kegagalan
+// skenario yang tidak jelas penyebabnya dari sisi UI saja.
+export async function getSevereBrowserLogs(driver) {
+  try {
+    const entries = await driver.manage().logs().get(logging.Type.BROWSER);
+    return entries.map((entry) => `[${entry.level.name}] ${entry.message}`);
+  } catch {
+    return [];
+  }
 }
 
 export async function openPath(driver, pathname) {

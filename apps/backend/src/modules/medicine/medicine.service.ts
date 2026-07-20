@@ -14,9 +14,11 @@ const update = async (id: string, payload: Partial<Medicine>): Promise<Medicine>
         throw createHttpError(404, 'Obat tidak ditemukan.');
     }
 
+    // Kolom `updatedAt` di tabel `medicines` sudah ON UPDATE CURRENT_TIMESTAMP,
+    // jadi tidak perlu (dan tidak boleh) dikirim manual: MySQL menolak string
+    // ISO 8601 ("...T...Z") untuk kolom datetime, hanya menerima "YYYY-MM-DD HH:MM:SS".
     const updateData: Partial<Medicine> = {
         ...payload,
-        updatedAt: new Date().toISOString(),
     };
     
     // Automatically update status based on stock if stock is being changed

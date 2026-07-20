@@ -702,7 +702,10 @@ export default function RawatInapPage() {
             <div className="space-y-1">
               <Label>Pilih Bed</Label>
               <Select
-                value={admissionState.form.bedId}
+                // Radix Select hanya menampilkan placeholder saat value bernilai
+                // undefined; string kosong dianggap "sudah ada pilihan" sehingga
+                // placeholder tidak pernah muncul jika bedId belum dipilih.
+                value={admissionState.form.bedId || undefined}
                 onValueChange={(value) => dispatchAdmission({ type: 'UPDATE_FORM', payload: { bedId: value } })}
                 disabled={!admissionState.editingId}
               >

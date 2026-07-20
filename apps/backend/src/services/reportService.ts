@@ -100,16 +100,20 @@ export class ReportService {
     const doctors = await CollectionService.list("doctors")
     const services = await CollectionService.list("services")
 
-    const totalRevenue = payments.reduce((sum, payment) => sum + payment.amount, 0)
-    const totalBilled = billingRecords.reduce((sum, billing) => sum + billing.total, 0)
-    const outstandingBalance = billingRecords.reduce((sum, billing) => sum + Math.max(0, billing.total - billing.paidAmount), 0)
+    // Kolom DECIMAL MySQL (amount, total, paidAmount, price, dst.) dikembalikan
+    // driver sebagai string agar presisi tidak hilang. Operator "+" pada string
+    // melakukan penggabungan teks, bukan penjumlahan, jadi setiap nilai harga
+    // harus dibungkus Number(...) sebelum dijumlahkan.
+    const totalRevenue = payments.reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0)
+    const totalBilled = billingRecords.reduce((sum, billing) => sum + Number(billing.total ?? 0), 0)
+    const outstandingBalance = billingRecords.reduce((sum, billing) => sum + Math.max(0, Number(billing.total ?? 0) - Number(billing.paidAmount ?? 0)), 0)
     const insuranceClaims = billingRecords.reduce(
-      (sum, billing) => sum + (billing.status === "claimed_to_insurance" ? Math.max(0, billing.total - billing.paidAmount) : 0),
+      (sum, billing) => sum + (billing.status === "claimed_to_insurance" ? Math.max(0, Number(billing.total ?? 0) - Number(billing.paidAmount ?? 0)) : 0),
       0,
     )
     const byBillingStatus = Object.entries(
       billingRecords.reduce<Record<string, number>>((acc, billing) => {
-        acc[billing.status] = (acc[billing.status] ?? 0) + billing.total
+        acc[billing.status] = (acc[billing.status] ?? 0) + Number(billing.total ?? 0)
         return acc
       }, {}),
     ).map(([status, total]) => ({ status, total }))
@@ -119,7 +123,7 @@ export class ReportService {
     payments.forEach((payment) => {
       paymentTotalByRecord.set(
         payment.medicalRecordId,
-        (paymentTotalByRecord.get(payment.medicalRecordId) ?? 0) + payment.amount,
+        (paymentTotalByRecord.get(payment.medicalRecordId) ?? 0) + Number(payment.amount ?? 0),
       )
     })
 
@@ -131,7 +135,7 @@ export class ReportService {
         const record = recordMap.get(appt.id)
         if (!record) return sum
         const billing = billingMap.get(record.id)
-        if (billing) return sum + billing.paidAmount
+        if (billing) return sum + Number(billing.paidAmount ?? 0)
         return sum + (paymentTotalByRecord.get(record.id) ?? 0)
       }, 0)
       return { doctorId: doctor.id, doctorName: doctor.name, revenue }
@@ -150,13 +154,14 @@ export class ReportService {
         if (serviceIds.length > 0) {
           const totalServicePrice = serviceIds.reduce((sum, serviceId) => {
             const service = services.find((item) => item.id === serviceId)
-            return sum + (service?.price ?? 0)
+            return sum + Number(service?.price ?? 0)
           }, 0)
           serviceIds.forEach((serviceId) => {
             const service = services.find((item) => item.id === serviceId)
+            const paidAmount = Number(billing.paidAmount ?? 0)
             const share = totalServicePrice > 0
-              ? billing.paidAmount * ((service?.price ?? 0) / totalServicePrice)
-              : billing.paidAmount / serviceIds.length
+              ? paidAmount * (Number(service?.price ?? 0) / totalServicePrice)
+              : paidAmount / serviceIds.length
             serviceRevenueMap[serviceId] = (serviceRevenueMap[serviceId] ?? 0) + share
           })
         }
@@ -173,13 +178,14 @@ export class ReportService {
         if (serviceIds.length > 0) {
           const totalServicePrice = serviceIds.reduce((sum, serviceId) => {
             const service = services.find((item) => item.id === serviceId)
-            return sum + (service?.price ?? 0)
+            return sum + Number(service?.price ?? 0)
           }, 0)
           serviceIds.forEach((serviceId) => {
             const service = services.find((item) => item.id === serviceId)
+            const paymentAmount = Number(payment.amount ?? 0)
             const share = totalServicePrice > 0
-              ? payment.amount * ((service?.price ?? 0) / totalServicePrice)
-              : payment.amount / serviceIds.length
+              ? paymentAmount * (Number(service?.price ?? 0) / totalServicePrice)
+              : paymentAmount / serviceIds.length
             serviceRevenueMap[serviceId] = (serviceRevenueMap[serviceId] ?? 0) + share
           })
         }
@@ -196,7 +202,7 @@ export class ReportService {
 
     const methodMap: Record<string, number> = {}
     payments.forEach((payment) => {
-      methodMap[payment.method] = (methodMap[payment.method] ?? 0) + payment.amount
+      methodMap[payment.method] = (methodMap[payment.method] ?? 0) + Number(payment.amount ?? 0)
     })
 
     const byMethod = Object.entries(methodMap).map(([method, revenue]) => ({ method, revenue }))
@@ -236,12 +242,12 @@ export class ReportService {
       
       const serviceCost = serviceIds.reduce((sum, id) => {
         const service = serviceMap.get(id)
-        return sum + (service?.price ?? 0)
+        return sum + Number(service?.price ?? 0)
       }, 0)
-      
+
       const medicineCost = (record.prescription ?? []).reduce((sum, rx) => {
         const medicine = medicineMap.get(rx.medicineId)
-        return sum + ((medicine?.price ?? 0) * (rx.quantity ?? 0))
+        return sum + (Number(medicine?.price ?? 0) * Number(rx.quantity ?? 0))
       }, 0)
 
       const primaryService = serviceMap.get(serviceIds[0])

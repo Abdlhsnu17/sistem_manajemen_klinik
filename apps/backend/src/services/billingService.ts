@@ -57,16 +57,21 @@ export class BillingService {
       : appointment?.serviceId
         ? [appointment.serviceId]
         : []
+    // Kolom DECIMAL MySQL (price, sellPrice, amount, dst.) dikembalikan driver
+    // sebagai string agar presisi tidak hilang. Operator "+" pada string
+    // melakukan penggabungan teks, bukan penjumlahan, jadi setiap nilai harga
+    // harus dibungkus Number(...) sebelum dijumlahkan (lihat insiden total
+    // tagihan yang meledak jadi puluhan miliar akibat concatenation ini).
     const serviceCost = serviceIds.reduce((sum, serviceId) => {
       const service = services.find((item) => item.id === serviceId)
       if (!service || service.category === "Laboratorium") return sum
-      return sum + (service.price ?? 0)
+      return sum + Number(service.price ?? 0)
     }, 0)
 
     const labCost = serviceIds.reduce((sum, serviceId) => {
       const service = services.find((item) => item.id === serviceId)
       if (service?.category !== "Laboratorium") return sum
-      return sum + (service.price ?? 0)
+      return sum + Number(service.price ?? 0)
     }, 0)
 
     const pharmacyRequest = (pharmacyRequests as PharmacyRequest[]).find((request) => request.medicalRecordId === record.id)
@@ -76,7 +81,7 @@ export class BillingService {
     const medicineSource = dispensedItems.length > 0 ? dispensedItems : record.prescription ?? []
     const medicineCost = medicineSource.reduce((sum, prescription) => {
       const medicine = medicines.find((item) => item.id === prescription.medicineId)
-      return sum + ((medicine?.sellPrice ?? medicine?.price ?? 0) * (prescription.quantity ?? 0))
+      return sum + (Number(medicine?.sellPrice ?? medicine?.price ?? 0) * Number(prescription.quantity ?? 0))
     }, 0)
 
     const equipmentCost = (record.equipmentsUsed ?? []).reduce((sum, usage) => {
@@ -98,7 +103,7 @@ export class BillingService {
 
     const paidAmount = payments
       .filter((payment) => payment.medicalRecordId === record.id)
-      .reduce((sum, payment) => sum + payment.amount, 0)
+      .reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0)
     const insurance = insuranceProfiles.find((item) => item.patientId === record.patientId)
     const grossTotal = serviceCost + medicineCost + labCost + inpatientCost + equipmentCost
     const insuranceCoverage = insurance ? Math.max(0, grossTotal * (1 - Math.min(insurance.rateMultiplier, 1))) : 0
