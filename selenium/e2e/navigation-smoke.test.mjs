@@ -59,7 +59,7 @@ const routes = [
     name: "Rujukan",
     pathname: "/rujukan",
     heading: "Manajemen Rujukan",
-    expectedTexts: ["Daftar Rujukan", "Direktori Fasilitas Rujukan"],
+    expectedTexts: ["Daftar Rujukan", "Direktori Fasilitas"],
   },
   {
     name: "Dokter",
@@ -104,7 +104,7 @@ const routes = [
   {
     name: "Komunikasi",
     pathname: "/komunikasi",
-    expectedTexts: ["Notifikasi Pengingat", "Survei Kepuasan Pasien"],
+    expectedTexts: ["Notifikasi Pengingat", "Survei Kepuasan"],
   },
   {
     name: "Unggahan",

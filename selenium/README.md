@@ -1,18 +1,18 @@
 # Selenium E2E
 
-Suite ini menguji alur bisnis inti dan memastikan halaman utama SIPENA dapat dibuka menggunakan Chrome.
+Suite ini menguji alur bisnis inti dan memastikan halaman utama Sistem Informasi Klinik (Abdi Care) dapat dibuka menggunakan Chrome.
 
 ## Cakupan
 
-- `full-regression.test.mjs`: 21 skenario autentikasi, pengguna, aset, peminjaman, pengembalian, pemeliharaan, validasi input, role, kontrol fitur utama, dan logout.
-- `navigation-smoke.test.mjs`: smoke test seluruh halaman operasional utama.
+- `navigation-smoke.test.mjs`: login, lalu membuka seluruh 19 halaman modul klinik (pendaftaran, rekam medis, layanan klinis, pemeriksaan, rawat inap, laboratorium, rujukan, dokter, farmasi, depo farmasi, pembayaran, asuransi, laporan, alat medis, komunikasi, unggahan, pengguna, pengaturan) melalui klik sidebar, memvalidasi URL, judul, dan label fitur utama tiap halaman, lalu logout.
+- `full-regression.test.mjs`: **belum ditulis ulang.** Isi file ini masih skenario aplikasi manajemen aset "SIPENA" dari sebelum aplikasi direfactor menjadi sistem klinik ini, sehingga rute dan selector-nya tidak berlaku lagi. Setiap test di file ini otomatis ditandai `SKIP` (lihat komentar di bagian atas file) agar tidak melaporkan kegagalan palsu. Gunakan strukturnya hanya sebagai referensi saat menulis ulang skenario regresi untuk alur bisnis klinik (pendaftaran → pemeriksaan → rawat inap/farmasi/laboratorium → pembayaran, dst.).
 
 ## Persiapan
 
 1. Gunakan Node.js sesuai `.nvmrc`.
 2. Pastikan Chrome tersedia.
 3. Jalankan backend dan frontend, atau jalankan stack Docker.
-4. Salin `selenium.env.example.json` menjadi `selenium.env.json` dan isi akun admin khusus pengujian.
+4. Salin `selenium.env.example.json` menjadi `selenium.env.json` dan isi akun admin khusus pengujian (role `admin`, bukan akun/database produksi). Akun `admin`/`superadmin` bawaan (`apps/backend/src/models/defaultData.ts`) sebaiknya tidak dipakai untuk pengujian otomatis karena kredensialnya bisa berubah kapan saja di database nyata.
 
 `selenium.env.json` dan seluruh screenshot diabaikan Git. Jangan memakai akun atau database produksi.
 
@@ -36,14 +36,9 @@ npm run test:selenium:headed
 memvalidasi URL, judul, serta label fitur/kolom utama pada setiap halaman.
 Urutan kunjungan menu dan pemeriksaan kontrol fitur menggunakan abjad Indonesia
 agar hasil headed dan log screenshot mudah diikuti.
-`test:selenium:core` menguji alur bisnis dan interaksi kontrol UI seperti form,
-tab, filter, hak akses, arsip, laporan, dokumentasi, tab pemeliharaan, serta
-bobot/ranking/riwayat SPK. Setup dan cleanup data
-tetap dilakukan melalui API agar run dapat diulang secara konsisten, sedangkan
-kontrol fitur diperiksa melalui klik browser. Screenshot full regression memakai
-mode full-page sehingga seluruh panjang halaman dan kolom ikut tersimpan; panel
-bukti ditampilkan sebagai kartu kecil yang konsisten di tengah tanpa mengubah
-ukuran normal konten aplikasi. Alias
+`test:selenium:core` saat ini hanya menjalankan `full-regression.test.mjs`, yang
+seluruh skenarionya berstatus `SKIP` (lihat bagian Cakupan) sampai ditulis ulang
+untuk alur bisnis klinik saat ini. Alias
 `npm run selenium:smoke:headed` juga tersedia untuk kompatibilitas.
 
 Variabel opsional:
@@ -60,6 +55,6 @@ Variabel opsional:
 - `SELENIUM_SCREENSHOT_DIR` untuk mengganti folder artefak.
 - `SELENIUM_E2E_USERNAME` dan `SELENIUM_E2E_PASSWORD` sebagai alternatif file konfigurasi.
 
-Suite regresi membuat data dengan prefix `SEL-AST-`/`E2E` dan mencoba membersihkannya setelah selesai. Gunakan database pengujian terpisah karena proses yang dihentikan paksa masih dapat meninggalkan data uji.
+Gunakan database pengujian terpisah, bukan database produksi: proses yang dihentikan paksa saat menjalankan suite dapat meninggalkan data uji.
 
 Folder screenshot (`selenium/screenshots` secara default, atau `SELENIUM_SCREENSHOT_DIR` bila diisi) dibersihkan otomatis setiap kali salah satu perintah `test:selenium*` dijalankan, sehingga hasil `-fail.png` dari run sebelumnya tidak tertinggal begitu skenario tersebut lulus di run berikutnya.

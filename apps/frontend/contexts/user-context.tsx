@@ -1,7 +1,7 @@
 "use client"
 
 import type { SafeUser } from "@/lib/auth-types";
-import { getCurrentUser } from "@/lib/auth-utils";
+import { AUTH_SESSION_CHANGED_EVENT, getCurrentUser } from "@/lib/auth-utils";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 type UserContextType = {
@@ -21,6 +21,12 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refetchUser()
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, refetchUser)
+    window.addEventListener("storage", refetchUser)
+    return () => {
+      window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, refetchUser)
+      window.removeEventListener("storage", refetchUser)
+    }
   }, [refetchUser])
 
   return <UserContext.Provider value={{ currentUser, refetchUser }}>{children}</UserContext.Provider>
