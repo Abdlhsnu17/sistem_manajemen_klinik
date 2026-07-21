@@ -34,6 +34,7 @@ const READABLE_COLLECTION_ROLES: Record<string, UserRole[]> = {
   "medical-equipments": ["admin", "perawat", "dokter", "bidan"],
   "lab-orders": ["admin", "teknis", "dokter", "bidan", "perawat"],
   "lab-results": ["admin", "teknis", "dokter", "bidan", "perawat"],
+  "radiology-orders": ["admin", "teknis", "dokter", "bidan", "perawat"],
   payments: ["admin", "dokter", "bidan", "perawat", "teknis", "umum"],
   "billing-records": ["admin", "dokter", "bidan", "perawat", "teknis", "umum"],
   "payment-summaries": ["admin", "dokter", "bidan", "perawat", "teknis", "umum"],

@@ -87,8 +87,8 @@ export default function KomunikasiPage() {
     try {
       await markNotificationAsSent(id)
       toast({
-        title: "Berhasil Diperbarui",
-        description: "Notifikasi ditandai sudah terkirim.",
+        title: "Notifikasi Terkirim",
+        description: "Provider telah menerima notifikasi pasien.",
       })
     } catch (error) {
       console.error("Gagal menandai notifikasi terkirim", error)
@@ -227,6 +227,7 @@ export default function KomunikasiPage() {
                   <TableHead>Channel</TableHead>
                   <TableHead>Waktu</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Detail pengiriman</TableHead>
                   <TableHead className="text-right">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
@@ -237,14 +238,19 @@ export default function KomunikasiPage() {
                     <TableCell>{notification.channel}</TableCell>
                     <TableCell>{notification.targetAt}</TableCell>
                     <TableCell>{notification.status}</TableCell>
+                    <TableCell className="max-w-xs text-xs">
+                      {notification.sentAt
+                        ? `Terkirim ${notification.sentAt}`
+                        : notification.lastError ?? `Percobaan: ${notification.attempts ?? 0}`}
+                    </TableCell>
                     <TableCell className="text-right">
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={notification.status === "sent"}
+                        disabled={notification.status === "sent" || notification.status === "processing"}
                         onClick={() => void handleMarkSent(notification.id)}
                       >
-                        Tandai terkirim
+                        {notification.status === "failed" ? "Coba lagi" : "Kirim sekarang"}
                       </Button>
                     </TableCell>
                   </TableRow>

@@ -14,8 +14,8 @@ import type { Medicine } from "@/lib/auth-types";
 import { createErrorDescription, logClientError } from "@/lib/client-error";
 import { createMedicine, deleteMedicine, updateMedicine, updateMedicineStatus } from "@/lib/clinic-utils";
 import { allFormulariumMedicines, medicineToCategoryMap } from "@/lib/formularium-data";
-import { AlertTriangle, Loader2, Pencil, PlusCircle, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, Loader2, Pencil, PlusCircle, Search, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
 
 type MedicineWithLegacyFields = Omit<Medicine, "category"> & {
   category: string;
@@ -73,6 +73,21 @@ export default function ObatPage() {
   // State for deleting medicine
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletingMedicineId, setDeletingMedicineId] = useState<string | null>(null);
+
+  // State for searching medicine
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const displayedMedicines = useMemo(() => {
+    const keyword = searchQuery.trim().toLowerCase();
+    const filtered = keyword
+      ? medicinesList.filter((medicine) =>
+          [medicine.name, medicine.category, medicine.brandName]
+            .filter(Boolean)
+            .some((field) => String(field).toLowerCase().includes(keyword))
+        )
+      : medicinesList;
+    return [...filtered].sort((a, b) => a.name.localeCompare(b.name, "id-ID", { sensitivity: "base" }));
+  }, [medicinesList, searchQuery]);
 
   // --- Add Medicine Logic ---
   const handleSelectFormulariumMedicine = (medicineName: string) => {
@@ -341,9 +356,22 @@ export default function ObatPage() {
       <Card>
         <CardHeader>
           <CardTitle>Daftar Obat</CardTitle>
-          <CardDescription>Total {medicinesList.length} jenis obat terdaftar.</CardDescription>
+          <CardDescription>
+            {searchQuery.trim()
+              ? `Menampilkan ${displayedMedicines.length} dari ${medicinesList.length} jenis obat.`
+              : `Total ${medicinesList.length} jenis obat terdaftar.`}
+          </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <div className="relative max-w-sm">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari nama obat atau kategori..."
+              className="pl-9"
+            />
+          </div>
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -358,14 +386,14 @@ export default function ObatPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {medicinesList.length === 0 ? (
+                {displayedMedicines.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center py-8">
-                      Belum ada data obat.
+                      {searchQuery.trim() ? "Obat tidak ditemukan." : "Belum ada data obat."}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  medicinesList.map((medicine) => (
+                  displayedMedicines.map((medicine) => (
                     <TableRow key={medicine.id}>
                       <TableCell className="font-medium">{medicine.name}</TableCell>
                       <TableCell>{medicine.category}</TableCell>

@@ -1,6 +1,7 @@
 import cors from "cors";
 import "dotenv/config";
 import express, { Router } from "express";
+import { createServer } from "http";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import path from "path";
@@ -23,6 +24,8 @@ import { referralsRouter } from "./routes/referrals";
 import { reportsRouter } from "./routes/reports";
 import usersRouter from "./routes/users";
 import { workflowRouter } from "./routes/workflows";
+import { NotificationService } from "./services/notificationService";
+import { setupRealtimeServer } from "./services/realtimeService";
 import { sendSuccess } from "./utils/apiResponse";
 
 // Limit produksi tetap ketat. Di luar production (dev/test) dilonggarkan agar
@@ -101,6 +104,7 @@ async function bootstrap() {
   const app = createApp()
 
   const port = await listenOnPort(app, DEFAULT_PORT)
+  NotificationService.startScheduler()
   const swaggerSpec = createSwaggerSpec(port)
   app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec))
 
@@ -113,7 +117,9 @@ async function bootstrap() {
 
 async function listenOnPort(app: ReturnType<typeof express>, port: number): Promise<number> {
   return new Promise<number>((resolve, reject) => {
-    const server = app.listen(port, () => {
+    const server = createServer(app)
+    setupRealtimeServer(server)
+    server.listen(port, () => {
       resolve(port)
     })
 

@@ -102,32 +102,53 @@ export class PharmacyService {
     // Menggabungkan validasi dan update dalam satu loop untuk mengurangi race condition.
     // Meskipun tidak sepenuhnya transaksional tanpa database transaction,
     // ini lebih aman daripada memvalidasi semua lalu mengupdate semua.
+    //
+    // Pengurangan stok didelegasikan ke medicineService agar mengikuti FEFO:
+    // batch yang paling cepat kedaluwarsa dihabiskan lebih dulu, dan batch yang
+    // sudah lewat tanggal kedaluwarsa tidak pernah ikut terserahkan.
     for (const item of items) {
       const medicine = await medicineRepository.findById(item.medicineId);
 
       if (!medicine) {
         throw createHttpError(404, `Obat ${item.medicineName} tidak ditemukan.`)
       }
-      if (medicine.stock < item.quantity) {
-        throw createHttpError(409, `Stok ${medicine.name} tidak cukup. Tersedia: ${medicine.stock}, diminta: ${item.quantity}.`)
-      }
-      const nextStock = medicine.stock - item.quantity
-      await medicineService.update(medicine.id, {
-        stock: nextStock,
-      });
 
-      await medicineRepository.recordStockMovement({
+      await medicineService.consumeStockFefo({
         medicineId: item.medicineId,
-        quantityChange: -item.quantity,
-        reason: "dispense",
+        quantity: item.quantity,
         referenceId: request.id,
         notes: `Dispensed for patient: ${request.patientName}`,
-      });
+      })
     }
   }
 
   private static async returnStock(request: PharmacyRequest) {
     const items = request.items ?? request.prescription ?? []
+
+    // Alokasi batch saat penyerahan dibaca ulang dari kartu stok supaya obat
+    // kembali ke batch asalnya, bukan menumpuk di batch yang kebetulan terbaru.
+    const allocations = (await medicineRepository.findDispenseAllocations(request.id)) ?? []
+
+    if (allocations.length > 0) {
+      const byMedicine = new Map<string, { batchId: string | null; quantity: number }[]>()
+      for (const allocation of allocations) {
+        const entries = byMedicine.get(allocation.medicineId) ?? []
+        entries.push({ batchId: allocation.batchId, quantity: allocation.quantity })
+        byMedicine.set(allocation.medicineId, entries)
+      }
+
+      for (const [medicineId, entries] of byMedicine) {
+        await medicineService.returnStockToBatches({
+          medicineId,
+          entries,
+          referenceId: request.id,
+          notes: `Returned from pharmacy request for patient: ${request.patientName}`,
+        })
+      }
+      return
+    }
+
+    // Penyerahan lama yang belum punya jejak alokasi: kembalikan sesuai item resep.
     for (const item of items) {
       const medicine = await medicineRepository.findById(item.medicineId)
 
@@ -135,15 +156,9 @@ export class PharmacyService {
         throw createHttpError(404, `Obat ${item.medicineName} tidak ditemukan.`)
       }
 
-      const nextStock = medicine.stock + item.quantity
-      await medicineService.update(medicine.id, {
-        stock: nextStock,
-      })
-
-      await medicineRepository.recordStockMovement({
+      await medicineService.returnStockToBatches({
         medicineId: item.medicineId,
-        quantityChange: item.quantity,
-        reason: "adjustment",
+        entries: [{ batchId: null, quantity: item.quantity }],
         referenceId: request.id,
         notes: `Returned from pharmacy request for patient: ${request.patientName}`,
       })

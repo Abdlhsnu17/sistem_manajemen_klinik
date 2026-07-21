@@ -41,9 +41,11 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
     read: CLINICAL_STAFF,
     write: ["admin", "teknis"],
   },
+  // Disamakan dengan labOrders: radiografer memakai role "teknis", sehingga tanpa
+  // ini mereka tidak bisa menjadwalkan maupun mengisi hasil bacaan radiologi.
   radiologyOrders: {
-    read: ["admin", "dokter", "bidan", "perawat"],
-    write: ["admin", "dokter", "bidan", "perawat"],
+    read: CLINICAL_STAFF,
+    write: ["admin", "dokter", "bidan", "perawat", "teknis"],
   },
   clinicalDocuments: {
     read: ["admin", "dokter", "bidan", "perawat", "umum"],

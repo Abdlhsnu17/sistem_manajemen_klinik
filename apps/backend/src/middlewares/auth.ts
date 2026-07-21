@@ -29,13 +29,21 @@ export function signAuthToken(user: Pick<User, "id" | "username" | "role">): str
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN } as jwt.SignOptions)
 }
 
-function parseCookie(header: string | undefined, name: string): string | undefined {
+export function parseCookie(header: string | undefined, name: string): string | undefined {
   if (!header) return undefined
   const match = header
     .split(";")
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${name}=`))
   return match ? decodeURIComponent(match.slice(name.length + 1)) : undefined
+}
+
+/**
+ * Memverifikasi token JWT dan mengembalikan payload terautentikasi.
+ * Melempar jwt.TokenExpiredError / jwt.JsonWebTokenError bila token tidak valid.
+ */
+export function verifyAuthToken(token: string): AuthTokenPayload {
+  return jwt.verify(token, JWT_SECRET) as AuthTokenPayload
 }
 
 const authCookieOptions = {
@@ -65,7 +73,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   }
 
   try {
-    req.user = jwt.verify(token, JWT_SECRET) as AuthTokenPayload
+    req.user = verifyAuthToken(token)
     next()
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {

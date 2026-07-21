@@ -18,14 +18,18 @@ import type {
     MedicalEquipment,
     MedicalRecord,
     Medicine,
+    MedicineBatch,
     Patient,
     PatientNotification,
     PaymentRecord,
     PharmacyRequest,
+    RadiologyOrder,
+    ReceiveBatchPayload,
     Referral,
     ReferralFacility,
     SatisfactionSurvey,
     Service,
+    StockAdjustmentPayload,
     StockMovement,
 } from "./auth-types";
 import { clearLocalSessionForRequest, getAuthToken } from "./auth-utils";
@@ -510,6 +514,25 @@ class ApiClient {
     return this.request(`/medicines/stock-movements?limit=${encodeURIComponent(String(limit))}`)
   }
 
+  async adjustMedicineStock(id: string, payload: StockAdjustmentPayload): Promise<Medicine> {
+    return this.request(`/medicines/${id}/stock-adjustment`, {
+      method: "POST",
+      body: payload,
+    })
+  }
+
+  async getMedicineBatches(medicineId?: string): Promise<MedicineBatch[]> {
+    const query = medicineId ? `?medicineId=${encodeURIComponent(medicineId)}` : ""
+    return this.request(`/medicines/batches${query}`)
+  }
+
+  async receiveMedicineBatch(medicineId: string, payload: ReceiveBatchPayload): Promise<MedicineBatch> {
+    return this.request(`/medicines/${medicineId}/batches`, {
+      method: "POST",
+      body: payload,
+    })
+  }
+
   async createMedicine(medicine: Omit<Medicine, "id" | "createdAt" | "updatedAt">): Promise<Medicine> {
     return this.request("/medicines", {
       method: "POST",
@@ -755,6 +778,23 @@ class ApiClient {
     return this.request(`/referral-facilities/${id}`, { method: "DELETE" })
   }
 
+  // Radiology
+  async getRadiologyOrders(): Promise<RadiologyOrder[]> {
+    return this.request("/radiology-orders")
+  }
+
+  async createRadiologyOrder(order: Partial<RadiologyOrder>): Promise<RadiologyOrder> {
+    return this.request("/radiology-orders", { method: "POST", body: order })
+  }
+
+  async updateRadiologyOrder(id: string, order: Partial<RadiologyOrder>): Promise<RadiologyOrder> {
+    return this.request(`/radiology-orders/${id}`, { method: "PUT", body: order })
+  }
+
+  async deleteRadiologyOrder(id: string): Promise<void> {
+    return this.request(`/radiology-orders/${id}`, { method: "DELETE" })
+  }
+
   // Hospital
   async getBeds(): Promise<Bed[]> {
     return this.request("/hospital/beds")
@@ -846,6 +886,10 @@ class ApiClient {
       method: "PUT",
       body: payload,
     })
+  }
+
+  async sendPatientNotification(id: string): Promise<PatientNotification> {
+    return this.request(`/patient-notifications/${id}/send`, { method: "POST" })
   }
 
   async getSatisfactionSurveys(): Promise<SatisfactionSurvey[]> {

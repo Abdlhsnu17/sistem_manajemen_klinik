@@ -18,7 +18,7 @@ import {
 } from "@/lib/clinic-utils";
 import { AlertTriangle, Edit, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { PatientCombobox } from "../laboratorium/patient-combobox";
+import { PatientCombobox } from "@/components/patient-combobox";
 
 const initialFormData: Partial<InsuranceProfile> = {
   patientId: "",

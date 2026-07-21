@@ -21,6 +21,30 @@ export const AUTH_COOKIE_MAX_AGE_MS = Number(process.env.AUTH_COOKIE_MAX_AGE_MS)
 export const BACKEND_PUBLIC_URL = (process.env.BACKEND_PUBLIC_URL || "").replace(/\/$/, "")
 export const buildBackendUrl = (port: number) => BACKEND_PUBLIC_URL || `http://localhost:${port}`
 
+export const SMTP_CONFIG = {
+  host: process.env.SMTP_HOST || "",
+  port: Number(process.env.SMTP_PORT) || 587,
+  secure: process.env.SMTP_SECURE === "true",
+  user: process.env.SMTP_USER || "",
+  password: process.env.SMTP_PASSWORD || "",
+  from: process.env.SMTP_FROM || "",
+}
+
+export const WHATSAPP_GATEWAY = {
+  url: process.env.WHATSAPP_GATEWAY_URL || "",
+  token: process.env.WHATSAPP_GATEWAY_TOKEN || "",
+}
+
+export const SMS_GATEWAY = {
+  url: process.env.SMS_GATEWAY_URL || "",
+  token: process.env.SMS_GATEWAY_TOKEN || "",
+}
+
+export const NOTIFICATION_POLL_INTERVAL_MS = Math.max(
+  5_000,
+  Number(process.env.NOTIFICATION_POLL_INTERVAL_MS) || 30_000,
+)
+
 if (NODE_ENV === "production" && JWT_SECRET === "dev-only-insecure-secret") {
   throw new Error("JWT_SECRET must be set in production")
 }

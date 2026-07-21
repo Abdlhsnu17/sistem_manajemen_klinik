@@ -4,6 +4,7 @@ import { NODE_ENV } from "../config/appConfig"
 import { warn as logWarn } from "../config/logger"
 import { clearAuthCookie, setAuthCookie, signAuthToken } from "../middlewares/auth"
 import { AuthService } from "../services/authService"
+import { NotificationService } from "../services/notificationService"
 import type { User } from "../types"
 import { generateId, now, sanitizeUser } from "../utils"
 import { sendSuccess } from "../utils/apiResponse"
@@ -75,6 +76,14 @@ export class AuthController {
       }
 
       const payload = await AuthService.createPasswordResetRequest(userRow)
+      try {
+        await NotificationService.sendPasswordReset(userRow.email, payload.token)
+      } catch {
+        logWarn(`Password reset email could not be delivered to '${userRow.email}'.`)
+        if (NODE_ENV === "production") {
+          throw createHttpError(503, "Instruksi reset belum dapat dikirim. Silakan hubungi administrator klinik.")
+        }
+      }
       return sendSuccess(
         res,
         {

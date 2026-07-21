@@ -70,7 +70,7 @@ import {
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { PatientCombobox } from "../laboratorium/patient-combobox";
+import { PatientCombobox } from "@/components/patient-combobox";
 
 const statusColors: Record<string, string> = {
   Menunggu: "bg-chart-4 text-foreground",
@@ -210,13 +210,6 @@ export default function AntrianPage() {
       refetchAppointments(),
     ])
   }, [refetchPatients, refetchDoctors, refetchServices, refetchAppointments])
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      void loadData()
-    }, 30000) // Polling every 30s to be less aggressive
-    return () => clearInterval(interval)
-  }, [loadData])
 
   const todayAppointments = appointments
     .filter((appointment) => shouldShowAppointmentOnDate(appointment, selectedDate))

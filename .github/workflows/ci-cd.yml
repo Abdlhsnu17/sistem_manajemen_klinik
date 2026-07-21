@@ -52,6 +52,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint backend
+        run: npm run lint --prefix apps/backend
+
+      - name: Lint frontend
+        run: npm run lint --prefix apps/frontend
+
+      - name: Type-check backend
+        run: npm run type-check --prefix apps/backend
+
+      - name: Type-check frontend
+        run: npm run type-check --prefix apps/frontend
+
       - name: Test backend
         run: npm test --prefix apps/backend -- --runInBand
 

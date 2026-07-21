@@ -259,7 +259,7 @@ export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationC
     body("channel").isIn(["sms", "whatsapp", "email"]),
     requiredString("message"),
     body("targetAt").isString().notEmpty(),
-    body("status").optional().isIn(["pending", "sent"]),
+    body("status").optional().isIn(["pending", "processing", "sent", "failed"]),
   ],
   satisfactionSurveys: [
     requiredString("patientId"),
@@ -552,7 +552,7 @@ export const collectionUpdateSchemas: Partial<Record<CollectionName, ValidationC
     body("channel").optional().isIn(["sms", "whatsapp", "email"]),
     optionalString("message"),
     body("targetAt").optional().isString(),
-    body("status").optional().isIn(["pending", "sent"]),
+    body("status").optional().isIn(["pending", "processing", "sent", "failed"]),
   ],
   satisfactionSurveys: [
     requireNonEmptyObject,

@@ -433,6 +433,7 @@ DROP TABLE IF EXISTS `stock_movements`;
 CREATE TABLE `stock_movements` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `medicineId` varchar(64) COLLATE utf8mb4_general_ci NOT NULL,
+  `batchId` varchar(64) COLLATE utf8mb4_general_ci DEFAULT NULL,
   `quantityChange` int NOT NULL,
   `reason` varchar(32) COLLATE utf8mb4_general_ci NOT NULL,
   `referenceId` varchar(64) COLLATE utf8mb4_general_ci DEFAULT NULL,
@@ -440,7 +441,39 @@ CREATE TABLE `stock_movements` (
   `createdAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_stock_movements_medicineId` (`medicineId`),
+  KEY `idx_stock_movements_batchId` (`batchId`),
   KEY `idx_stock_movements_createdAt` (`createdAt`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Satu baris = satu batch obat yang diterima dari supplier, dengan nomor batch
+-- dan tanggal kedaluwarsanya sendiri. `medicines.stock` tetap dipertahankan
+-- sebagai total agregat (SUM dari `quantity` di sini) supaya modul lain yang
+-- sudah membaca `medicines.stock` tidak perlu ikut berubah.
+--
+-- Penyerahan resep mengambil batch dengan `expiryDate` paling dekat lebih dulu
+-- (FEFO), sehingga obat yang hampir kedaluwarsa tidak mengendap di rak.
+--
+DROP TABLE IF EXISTS `medicine_batches`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `medicine_batches` (
+  `id` varchar(64) COLLATE utf8mb4_general_ci NOT NULL,
+  `medicineId` varchar(64) COLLATE utf8mb4_general_ci NOT NULL,
+  `batchNumber` varchar(128) COLLATE utf8mb4_general_ci NOT NULL,
+  `expiryDate` date NOT NULL,
+  `quantity` int NOT NULL DEFAULT '0',
+  `initialQuantity` int NOT NULL DEFAULT '0',
+  `buyPrice` decimal(14,2) NOT NULL DEFAULT '0.00',
+  `supplier` varchar(128) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `notes` text COLLATE utf8mb4_general_ci,
+  `receivedAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `createdAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_medicine_batches_medicineId` (`medicineId`),
+  KEY `idx_medicine_batches_fefo` (`medicineId`,`expiryDate`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -669,6 +702,12 @@ CREATE TABLE `patient_notifications` (
   `message` text COLLATE utf8mb4_general_ci NOT NULL,
   `targetAt` datetime NOT NULL,
   `status` varchar(32) COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'pending',
+  `attempts` int NOT NULL DEFAULT '0',
+  `sentAt` datetime DEFAULT NULL,
+  `lastError` text COLLATE utf8mb4_general_ci,
+  `providerMessageId` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `sourceType` varchar(32) COLLATE utf8mb4_general_ci DEFAULT 'manual',
+  `sourceId` varchar(64) COLLATE utf8mb4_general_ci DEFAULT NULL,
   `createdAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updatedAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)

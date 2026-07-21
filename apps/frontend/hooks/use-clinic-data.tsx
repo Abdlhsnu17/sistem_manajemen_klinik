@@ -2,6 +2,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Loader2, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { subscribeToQueueChanges } from "@/lib/realtime";
 
 /**
  * Custom Hook untuk load data dari API dengan error handling
@@ -47,6 +48,7 @@ import type {
     PaymentRecord,
     PaymentSummary,
     PharmacyRequest,
+    RadiologyOrder,
     Referral,
     ReferralFacility,
     SatisfactionSurvey,
@@ -73,6 +75,7 @@ import {
     getPayments,
     getPaymentSummaries,
     getPharmacyRequests,
+    getRadiologyOrders,
     getReferralFacilities,
     getReferrals,
     getSatisfactionSurveys,
@@ -93,6 +96,7 @@ type CollectionType =
   | "medical-equipments"
   | "lab-orders"
   | "lab-results"
+  | "radiology-orders"
   | "payments"
   | "billing-records"
   | "payment-summaries"
@@ -121,6 +125,7 @@ type DataType =
   | MedicalEquipment
   | LabOrder
   | LabResult
+  | RadiologyOrder
   | PaymentRecord
   | BillingRecord
   | PaymentSummary
@@ -183,6 +188,7 @@ export function useClinicData<T extends DataType>(
       "medical-equipments": getMedicalEquipments as () => Promise<T[]>,
       "lab-orders": getLabOrders as () => Promise<T[]>,
       "lab-results": getLabResults as () => Promise<T[]>,
+      "radiology-orders": getRadiologyOrders as () => Promise<T[]>,
       payments: getPayments as () => Promise<T[]>,
       "billing-records": getBillingRecords as () => Promise<T[]>,
       "payment-summaries": getPaymentSummaries as () => Promise<T[]>,
@@ -231,6 +237,13 @@ export function useClinicData<T extends DataType>(
   useEffect(() => {
     fetchData()
   }, [fetchData])
+
+  useEffect(() => {
+    if (!enabled || (collection !== "appointments" && collection !== "appointments/today")) return
+    return subscribeToQueueChanges(() => {
+      void fetchData()
+    })
+  }, [collection, enabled, fetchData])
 
   return {
     data,

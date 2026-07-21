@@ -11,7 +11,7 @@ import { requestPasswordReset, resetPassword } from "@/lib/auth-utils";
 import { BRAND_COPYRIGHT } from "@/lib/brand";
 import { CheckCircle, Eye, EyeOff, KeyRound, Loader2, Lock, Mail } from "lucide-react";
 import Link from "next/link";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 export default function LupaPasswordPage() {
   const [step, setStep] = useState<"request" | "reset" | "success">("request")
@@ -24,6 +24,14 @@ export default function LupaPasswordPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState("")
   const [isLoading, setIsLoading] = useState(false)
+
+  useEffect(() => {
+    const tokenFromEmail = new URLSearchParams(window.location.search).get("token")
+    if (tokenFromEmail) {
+      setToken(tokenFromEmail)
+      setStep("reset")
+    }
+  }, [])
 
   const handleRequestReset = async (e: React.FormEvent) => {
     e.preventDefault()

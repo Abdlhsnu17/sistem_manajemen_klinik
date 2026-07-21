@@ -8,6 +8,7 @@ import { CollectionService } from "../services/collectionService";
 import { LabOrderService } from "../services/labOrderService";
 import { LabResultService } from "../services/labResultService";
 import { MedicalEquipmentService } from "../services/medicalEquipmentService";
+import { NotificationService } from "../services/notificationService";
 import { PharmacyService } from "../services/pharmacyService";
 import type { LabResult, MedicalRecord, PaymentRecord, PharmacyRequest } from "../types";
 import { sanitizeUser } from "../utils";
@@ -79,6 +80,8 @@ export class CollectionController {
 
       const createPayload = collection === "medicalRecords"
         ? { status: "completed", ...req.body }
+        : collection === "patientNotifications"
+          ? { ...req.body, status: "pending", attempts: 0, sourceType: req.body.sourceType ?? "manual" }
         : req.body
       const item =
         collection === "payments"
@@ -92,6 +95,20 @@ export class CollectionController {
       }
       if (collection === "labResults") {
         await LabResultService.syncFromResult(item as LabResult)
+        await NotificationService.scheduleLabResult(item as LabResult)
+      }
+      if (collection === "appointments") {
+        await NotificationService.scheduleAppointmentReminder(item as import("../types").Appointment)
+      }
+      if (
+        collection === "patientNotifications" &&
+        new Date((item as import("../types").PatientNotification).targetAt).getTime() <= Date.now()
+      ) {
+        try {
+          await NotificationService.dispatch((item as { id: string }).id)
+        } catch {
+          // Status dan alasan kegagalan sudah disimpan oleh delivery service.
+        }
       }
       await AuditService.record({
         collection,
@@ -100,7 +117,10 @@ export class CollectionController {
         user: req.user,
         after: item,
       })
-      return sendSuccess(res, item, 201)
+      const responseItem = collection === "patientNotifications"
+        ? await CollectionService.findById("patientNotifications", (item as { id: string }).id)
+        : item
+      return sendSuccess(res, responseItem, 201)
     } catch (error) {
       if (error instanceof Error && error.message.includes("terdaftar")) {
         return next(createHttpError(409, error.message))

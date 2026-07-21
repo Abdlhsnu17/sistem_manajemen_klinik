@@ -16,6 +16,7 @@ import type {
     PharmacyRequest,
     User,
 } from "@/lib/auth-types";
+import { resolveMediaUrl } from "@/lib/api-base";
 import { getCurrentUser } from "@/lib/auth-utils";
 import { getAllowedModuleSections } from "@/lib/module-registry";
 import { canRoleReadCollection, getAllowedModuleHrefs, loadRoleAccessSettings, ROLE_ACCESS_CHANGED_EVENT } from "@/lib/role-access";
@@ -40,6 +41,7 @@ import {
     Users,
     Wallet
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -345,6 +347,7 @@ export default function DashboardPage() {
   const [currentUser, setCurrentUser] = useState<Omit<User, "password"> | null>(null)
   const [roleAccessSettings, setRoleAccessSettings] = useState(loadRoleAccessSettings)
   const userRole = currentUser?.role
+  const avatarUrl = resolveMediaUrl(currentUser?.avatarUrl, process.env.NEXT_PUBLIC_API_URL)
   const canRead = (collection: string) => canRoleReadCollection(userRole, collection)
   
   const { data: patientsList = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients", undefined, { enabled: canRead("patients") })
@@ -639,14 +642,24 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary text-xl font-bold text-primary-foreground">
-          {currentUser.name
-            .split(" ")
-            .map((n) => n[0])
-            .slice(0, 2)
-            .join("")
-            .toUpperCase()}
-        </div>
+        {avatarUrl ? (
+          <Image
+            src={avatarUrl}
+            alt={`Foto profil ${currentUser.name}`}
+            width={56}
+            height={56}
+            className="h-14 w-14 shrink-0 rounded-full border object-cover"
+          />
+        ) : (
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary text-xl font-bold text-primary-foreground">
+            {currentUser.name
+              .split(" ")
+              .map((n) => n[0])
+              .slice(0, 2)
+              .join("")
+              .toUpperCase()}
+          </div>
+        )}
         <div>
           <h1 className="text-2xl font-bold text-foreground">
             Selamat Datang, {currentUser.name}

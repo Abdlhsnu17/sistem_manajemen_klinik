@@ -29,7 +29,7 @@ import { createLabResult, deleteLabResult, formatDate } from "@/lib/clinic-utils
 import { AlertTriangle, FlaskConical, History, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { PatientCombobox } from "./patient-combobox";
+import { PatientCombobox } from "@/components/patient-combobox";
 
 export default function LaboratoriumPage() {
   const router = useRouter();

@@ -20,7 +20,7 @@ describe("GET /api/medicines/stock-movements", () => {
 
     expect(res.status).toBe(200)
     expect(res.body.data).toHaveLength(1)
-    expect(mockedMedicineService.getStockMovements).toHaveBeenCalledWith(undefined)
+    expect(mockedMedicineService.getStockMovements).toHaveBeenCalledWith(undefined, undefined)
   })
 
   it("meneruskan query limit sebagai angka", async () => {
@@ -32,7 +32,7 @@ describe("GET /api/medicines/stock-movements", () => {
       .set("Authorization", authHeader)
 
     expect(res.status).toBe(200)
-    expect(mockedMedicineService.getStockMovements).toHaveBeenCalledWith(5)
+    expect(mockedMedicineService.getStockMovements).toHaveBeenCalledWith(5, undefined)
   })
 
   it("menolak request tanpa token", async () => {

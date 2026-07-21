@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { collectionPermissions } from "../config/collectionPermissions";
 import { CollectionController } from "../controllers/collectionController";
+import { NotificationController } from "../controllers/notificationController";
 import { requireOwnershipOrRole, requireRole } from "../middlewares/auth";
 import { requireNonEmptyBody, validate } from "../middlewares/validate";
 import type { CollectionName } from "../models/defaultData";
@@ -52,6 +53,10 @@ function createCollectionRouter<K extends CollectionName>(collection: K) {
   router.get("/", requireRead, (req, res, next) => CollectionController.list(req, res, collection, next))
   router.get("/:id", requireRead, (req, res, next) => CollectionController.getOne(req, res, collection, next))
   router.post("/", requireWrite, createValidation, (req, res, next) => CollectionController.create(req, res, collection, next))
+
+  if (collection === "patientNotifications") {
+    router.post("/:id/send", requireWrite, (req, res, next) => NotificationController.sendNow(req, res, next))
+  }
 
   if (collection === "users") {
     const requireUserUpdate = requireOwnershipOrRole(...write)

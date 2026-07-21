@@ -88,7 +88,10 @@ describe("Auth routes", () => {
       expect(mockedAuthService.updateUserPassword).toHaveBeenCalledWith("user-legacy", expect.stringMatching(/^\$2/))
     })
 
-    it("memperbaiki hash seed admin lama yang tidak cocok dengan admin123", async () => {
+    it("menolak login bila bcrypt hash tersimpan tidak cocok dengan password", async () => {
+      // Hash bcrypt yang valid tetapi BUKAN untuk "admin123". Sistem tidak boleh
+      // "memperbaiki" hash yang tidak cocok — itu akan membuka celah login dengan
+      // password default terhadap akun yang hash-nya sudah berubah.
       mockedAuthService.findUserByLogin.mockResolvedValue({
         id: "usr-admin-001",
         username: "admin",
@@ -104,8 +107,8 @@ describe("Auth routes", () => {
         .post("/api/auth/login")
         .send({ username: "admin", password: "admin123" })
 
-      expect(res.status).toBe(200)
-      expect(mockedAuthService.updateUserPassword).toHaveBeenCalledWith("usr-admin-001", expect.stringMatching(/^\$2/))
+      expect(res.status).toBe(401)
+      expect(mockedAuthService.updateUserPassword).not.toHaveBeenCalled()
     })
   })
 

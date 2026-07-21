@@ -28,7 +28,7 @@ import {
 import { downloadWithAuth } from "@/lib/download-with-auth";
 import { AlertTriangle, Download, Edit, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactElement } from "react";
-import { PatientCombobox } from "../laboratorium/patient-combobox";
+import { PatientCombobox } from "@/components/patient-combobox";
 
 const API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
 

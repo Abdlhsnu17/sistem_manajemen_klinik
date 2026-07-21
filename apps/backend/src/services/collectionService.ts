@@ -1,6 +1,7 @@
 import type { CollectionName, DefaultData } from "../models/defaultData"
 import { CollectionRepository } from "../repositories/collectionRepository"
 import { generateId, getNextQueueNumber, now } from "../utils"
+import { publishQueueChange } from "./realtimeService"
 
 type ItemOf<K extends CollectionName> = DefaultData[K][number]
 
@@ -16,18 +17,30 @@ export class CollectionService {
   static async createItem<K extends CollectionName>(collection: K, payload: Partial<ItemOf<K>>): Promise<ItemOf<K>> {
     const data = await CollectionRepository.findAll(collection)
     const item = this.buildItem(collection, payload, data)
-    return CollectionRepository.insert(collection, item)
+    const created = await CollectionRepository.insert(collection, item)
+    if (collection === "appointments") {
+      publishQueueChange({ action: "created", appointmentId: generatedItemId(created), occurredAt: now() })
+    }
+    return created
   }
 
   static async updateItem<K extends CollectionName>(collection: K, id: string, payload: Partial<ItemOf<K>>): Promise<ItemOf<K> | null> {
     const existing = await CollectionRepository.findById(collection, id)
     if (!existing) return null
     const updated = { ...existing, ...(payload as ItemOf<K>), updatedAt: now() } as ItemOf<K>
-    return CollectionRepository.update(collection, id, updated)
+    const result = await CollectionRepository.update(collection, id, updated)
+    if (collection === "appointments" && result) {
+      publishQueueChange({ action: "updated", appointmentId: id, occurredAt: now() })
+    }
+    return result
   }
 
   static async deleteItem<K extends CollectionName>(collection: K, id: string): Promise<boolean> {
-    return CollectionRepository.delete(collection, id)
+    const deleted = await CollectionRepository.delete(collection, id)
+    if (collection === "appointments" && deleted) {
+      publishQueueChange({ action: "deleted", appointmentId: id, occurredAt: now() })
+    }
+    return deleted
   }
 
   private static buildItem<K extends CollectionName>(collection: K, payload: Partial<ItemOf<K>>, existing: DefaultData[K]): ItemOf<K> {
@@ -66,4 +79,8 @@ export class CollectionService {
 
     return normalized
   }
+}
+
+function generatedItemId(item: unknown) {
+  return (item as { id: string }).id
 }

@@ -6,6 +6,7 @@ import { BillingService } from "./billingService";
 import { CollectionService } from "./collectionService";
 import { LabOrderService } from "./labOrderService";
 import { MedicalEquipmentService } from "./medicalEquipmentService";
+import { NotificationService } from "./notificationService";
 import { PharmacyService } from "./pharmacyService";
 import { ReferralService } from "./referralService";
 
@@ -63,6 +64,8 @@ export class WorkflowService {
       status: "Menunggu",
       notes: payload.notes,
     })
+
+    await NotificationService.scheduleAppointmentReminder(appointment)
 
     return appointment
   }

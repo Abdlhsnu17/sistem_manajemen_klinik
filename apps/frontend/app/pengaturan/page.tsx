@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useUser } from "@/contexts/user-context";
 import { useToast } from "@/hooks/use-toast";
+import { resolveMediaUrl } from "@/lib/api-base";
 import type { ClinicSetting } from "@/lib/auth-types";
 import { changeUserPassword, hasAdminAccess, logout, updateUserAvatar } from "@/lib/auth-utils";
 import {
@@ -263,7 +264,11 @@ export default function PengaturanPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
               <div className="relative">
                 <Image
-                  src={avatarPreview || currentUser?.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.name)}&background=random`}
+                  src={
+                    avatarPreview
+                    || resolveMediaUrl(currentUser?.avatarUrl, process.env.NEXT_PUBLIC_API_URL)
+                    || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.name)}&background=random`
+                  }
                   alt="Foto Profil"
                   width={96}
                   height={96}

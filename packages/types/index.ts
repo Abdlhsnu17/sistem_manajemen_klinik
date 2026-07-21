@@ -415,18 +415,63 @@ export interface Medicine {
   stockOpnameNotes?: string
 }
 
-export type StockMovementReason = "dispense" | "adjustment" | "stock-opname"
+export type StockMovementReason = "dispense" | "adjustment" | "stock-opname" | "receipt"
 
 export interface StockMovement {
   id: string
   medicineId: string
   medicineName?: string
+  batchId?: string | null
+  batchNumber?: string | null
   quantityChange: number
   reason: StockMovementReason
   referenceId?: string | null
   notes?: string | null
   createdAt: string
 }
+
+/**
+ * Batch obat yang diterima dari supplier. Stok satu obat bisa terdiri dari
+ * beberapa batch dengan tanggal kedaluwarsa berbeda; penyerahan resep
+ * mengambil yang paling cepat kedaluwarsa lebih dulu (FEFO).
+ */
+export interface MedicineBatch {
+  id: string
+  medicineId: string
+  medicineName?: string
+  batchNumber: string
+  expiryDate: string
+  /** Sisa yang masih ada di rak. */
+  quantity: number
+  /** Jumlah saat batch pertama diterima, dipakai untuk menghitung keterserapan. */
+  initialQuantity: number
+  buyPrice: number
+  supplier?: string | null
+  notes?: string | null
+  receivedAt: string
+  createdAt: string
+  updatedAt: string
+}
+
+// Ditulis sebagai type alias, bukan interface: interface tidak punya index
+// signature implisit sehingga tidak lolos sebagai body request di api-client.
+export type ReceiveBatchPayload = {
+  batchNumber: string
+  expiryDate: string
+  quantity: number
+  buyPrice?: number
+  supplier?: string
+  notes?: string
+}
+
+/**
+ * Koreksi stok manual. "adjustment" mengirim selisih langsung lewat
+ * `quantityChange`, "stock-opname" mengirim hasil hitung fisik lewat
+ * `countedStock` dan selisihnya dihitung server.
+ */
+export type StockAdjustmentPayload =
+  | { reason: "adjustment"; quantityChange: number; batchId?: string; notes?: string }
+  | { reason: "stock-opname"; countedStock: number; batchId?: string; notes?: string }
 
 export type MedicineCategory = Medicine["category"]
 export type MedicineForm = Medicine["form"]
@@ -553,7 +598,13 @@ export interface PatientNotification {
   channel: "sms" | "whatsapp" | "email"
   message: string
   targetAt: string
-  status: "pending" | "sent"
+  status: "pending" | "processing" | "sent" | "failed"
+  attempts?: number
+  sentAt?: string
+  lastError?: string
+  providerMessageId?: string
+  sourceType?: "manual" | "appointment_reminder" | "lab_result"
+  sourceId?: string
   createdAt: string
   updatedAt: string
 }

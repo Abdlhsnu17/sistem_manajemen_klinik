@@ -26,15 +26,19 @@ import type {
     MedicalEquipment,
     MedicalRecord,
     Medicine,
+    MedicineBatch,
     Patient,
     PatientNotification,
     PaymentRecord,
     PaymentSummary,
     PharmacyRequest,
+    RadiologyOrder,
+    ReceiveBatchPayload,
     Referral,
     ReferralFacility,
     SatisfactionSurvey,
     Service,
+    StockAdjustmentPayload,
     StockMovement,
 } from "./auth-types";
 
@@ -607,6 +611,29 @@ export async function getStockMovements(limit = 100): Promise<StockMovement[]> {
   return data
 }
 
+export async function getMedicineBatches(medicineId?: string): Promise<MedicineBatch[]> {
+  return apiClient.getMedicineBatches(medicineId)
+}
+
+export async function receiveMedicineBatch(
+  medicineId: string,
+  payload: ReceiveBatchPayload,
+): Promise<MedicineBatch> {
+  const batch = await apiClient.receiveMedicineBatch(medicineId, payload)
+  cache.clear("medicines")
+  cache.clear("stockMovements")
+  cache.clear("auditLogs")
+  return batch
+}
+
+export async function adjustMedicineStock(id: string, payload: StockAdjustmentPayload): Promise<Medicine> {
+  const updated = await apiClient.adjustMedicineStock(id, payload)
+  cache.clear("medicines")
+  cache.clear("stockMovements")
+  cache.clear("auditLogs")
+  return updated
+}
+
 export async function createMedicine(medicine: Omit<Medicine, "id" | "createdAt" | "updatedAt">): Promise<Medicine> {
   const newMedicine = await apiClient.createMedicine(medicine)
   cache.clear("medicines")
@@ -873,6 +900,35 @@ export async function completeReferral(id: string, notes?: string): Promise<Refe
   return updated
 }
 
+// Radiology
+export async function getRadiologyOrders(): Promise<RadiologyOrder[]> {
+  const cached = cache.get<RadiologyOrder[]>("radiologyOrders")
+  if (cached) return cached
+  const data = await apiClient.getRadiologyOrders()
+  cache.set("radiologyOrders", data)
+  return data
+}
+
+export async function createRadiologyOrder(order: Partial<RadiologyOrder>): Promise<RadiologyOrder> {
+  const created = await apiClient.createRadiologyOrder(order)
+  cache.clear("radiologyOrders")
+  cache.clear("auditLogs")
+  return created
+}
+
+export async function updateRadiologyOrder(id: string, order: Partial<RadiologyOrder>): Promise<RadiologyOrder> {
+  const updated = await apiClient.updateRadiologyOrder(id, order)
+  cache.clear("radiologyOrders")
+  cache.clear("auditLogs")
+  return updated
+}
+
+export async function deleteRadiologyOrder(id: string): Promise<void> {
+  await apiClient.deleteRadiologyOrder(id)
+  cache.clear("radiologyOrders")
+  cache.clear("auditLogs")
+}
+
 export async function getReferralFacilities(): Promise<ReferralFacility[]> {
   const cached = cache.get<ReferralFacility[]>("referralFacilities")
   if (cached) return cached
@@ -1003,7 +1059,7 @@ export async function schedulePatientNotification(notification: Partial<PatientN
 }
 
 export async function markNotificationAsSent(id: string): Promise<PatientNotification> {
-  const updated = await apiClient.updatePatientNotification(id, { status: "sent", updatedAt: new Date().toISOString() })
+  const updated = await apiClient.sendPatientNotification(id)
   cache.clear("patientNotifications")
   return updated
 }
