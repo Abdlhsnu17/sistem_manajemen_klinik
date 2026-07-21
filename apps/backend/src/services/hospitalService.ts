@@ -9,8 +9,32 @@ export class HospitalService {
     return CollectionService.list("beds")
   }
 
+  static async createBed(data: Partial<Bed>) {
+    if (!data.bedNumber || !data.ward) {
+      throw createHttpError(400, "Nomor bed dan ruangan (ward) wajib diisi.")
+    }
+
+    return CollectionService.createItem("beds", {
+      ...data,
+      status: data.status ?? "available",
+      lastCleanedAt: data.lastCleanedAt ?? now(),
+      assignedPatientId: data.assignedPatientId ?? null,
+    })
+  }
+
   static async updateBed(id: string, payload: Partial<Bed>) {
     return CollectionService.updateItem("beds", id, { ...payload, lastCleanedAt: payload.lastCleanedAt ?? now() })
+  }
+
+  static async deleteBed(id: string) {
+    const bed = await CollectionService.findById("beds", id)
+    if (!bed) return false
+
+    if (bed.status === "occupied" || bed.assignedPatientId) {
+      throw createHttpError(409, `Bed ${bed.bedNumber} sedang terisi dan tidak dapat dihapus.`)
+    }
+
+    return CollectionService.deleteItem("beds", id)
   }
 
   static async listAdmissions() {

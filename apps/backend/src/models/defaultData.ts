@@ -63,7 +63,12 @@ const defaultBillingRecords: BillingRecord[] = []
 const defaultPharmacyRequests: PharmacyRequest[] = []
 const defaultInsuranceProfiles: InsuranceProfile[] = []
 const defaultInsuranceBridgeMembers: InsuranceBridgeMember[] = []
-const defaultBeds: Bed[] = []
+const defaultBeds: Bed[] = [
+  { id: "bed-anggrek-01", bedNumber: "Bed-01", ward: "Anggrek", status: "available", lastCleanedAt: "2026-01-01T00:00:00.000Z", assignedPatientId: null },
+  { id: "bed-anggrek-02", bedNumber: "Bed-02", ward: "Anggrek", status: "available", lastCleanedAt: "2026-01-01T00:00:00.000Z", assignedPatientId: null },
+  { id: "bed-melati-01", bedNumber: "Bed-01", ward: "Melati", status: "available", lastCleanedAt: "2026-01-01T00:00:00.000Z", assignedPatientId: null },
+  { id: "bed-vip-mawar-01", bedNumber: "Bed-01", ward: "VIP Mawar", status: "available", lastCleanedAt: "2026-01-01T00:00:00.000Z", assignedPatientId: null },
+]
 const defaultInpatientAdmissions: InpatientAdmission[] = []
 const defaultDoctorVisitNotes: DoctorVisitNote[] = []
 const defaultPatientNotifications: PatientNotification[] = []

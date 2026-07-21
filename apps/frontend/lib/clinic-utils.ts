@@ -963,10 +963,22 @@ export async function getBeds(): Promise<Bed[]> {
   return data
 }
 
+export async function createBed(payload: Partial<Bed>): Promise<Bed> {
+  const created = await apiClient.createBed(payload)
+  cache.clear("beds")
+  return created
+}
+
 export async function updateBed(id: string, payload: Partial<Bed>): Promise<Bed> {
   const updated = await apiClient.updateBed(id, payload)
   cache.clear("beds")
   return updated
+}
+
+export async function deleteBed(id: string): Promise<boolean> {
+  const success = await apiClient.deleteBed(id)
+  cache.clear("beds")
+  return success
 }
 
 export async function getAdmissions(): Promise<InpatientAdmission[]> {

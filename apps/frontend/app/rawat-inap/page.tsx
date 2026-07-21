@@ -31,14 +31,16 @@ import type {
     Patient
 } from "@/lib/auth-types";
 import {
+    createBed,
     createVisitNote,
     deleteAdmission,
+    deleteBed,
     deleteVisitNote,
     dischargeAdmission,
     updateAdmission,
     updateVisitNote
 } from "@/lib/clinic-utils";
-import { AlertCircle, AlertTriangle, BedDouble, FileText } from "lucide-react";
+import { AlertCircle, AlertTriangle, BedDouble, FileText, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useReducer, useState } from "react";
 
 const rawatInapTabs = ["bed", "admisi", "perawatan", "pemulangan", "riwayat"] as const
@@ -130,6 +132,11 @@ const initialVisitForm: Partial<Omit<DoctorVisitNote, 'note'>> = {
   doctorName: "",
 };
 
+const initialBedForm = {
+  bedNumber: "",
+  ward: "",
+};
+
 type SoapData = { subjective: string; objective: string; assessment: string; plan: string };
 type MonitoringData = {
   bloodPressure: string
@@ -188,7 +195,9 @@ export default function RawatInapPage() {
   const [selectedNewBedId, setSelectedNewBedId] = useState<string>("");
   const [editingVisitNoteId, setEditingVisitNoteId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<RawatInapTab>(getInitialRawatInapTab)
-  const [dialogAction, setDialogAction] = useState<{ type: 'delete-admission' | 'delete-note' | 'discharge' | 'cancel-admission'; data: any; message: string; } | null>(null);
+  const [bedForm, setBedForm] = useState(initialBedForm)
+  const [isSavingBed, setIsSavingBed] = useState(false)
+  const [dialogAction, setDialogAction] = useState<{ type: 'delete-admission' | 'delete-note' | 'discharge' | 'cancel-admission' | 'delete-bed'; data: any; message: string; } | null>(null);
 
 
   const handleTabChange = (value: string) => {
@@ -329,6 +338,52 @@ export default function RawatInapPage() {
        toast({ title: "Gagal Menghapus", description: "Data rawat inap belum dapat dihapus. Muat ulang data lalu coba lagi.", variant: "destructive" });
      }
    };
+
+  const handleCreateBed = async () => {
+    const bedNumber = bedForm.bedNumber.trim()
+    const ward = bedForm.ward.trim()
+    if (!bedNumber || !ward) {
+      toast({ title: "Data Belum Lengkap", description: "Nomor bed dan nama ruangan wajib diisi.", variant: "destructive" })
+      return
+    }
+
+    setIsSavingBed(true)
+    try {
+      await createBed({ bedNumber, ward })
+      toast({ title: "Bed Ditambahkan", description: `Bed ${bedNumber} di ruangan ${ward} berhasil dibuat.` })
+      setBedForm(initialBedForm)
+      await refetchBeds()
+    } catch (error) {
+      console.error("Gagal menambahkan bed:", error)
+      toast({ title: "Gagal Menambahkan", description: "Bed belum dapat ditambahkan. Periksa data lalu coba lagi.", variant: "destructive" })
+    } finally {
+      setIsSavingBed(false)
+    }
+  }
+
+  const handleDeleteBed = (bed: Bed) => {
+    if (bed.status === "occupied" || bed.assignedPatientId) {
+      toast({ title: "Tidak Dapat Dihapus", description: `Bed ${bed.bedNumber} sedang terisi pasien.`, variant: "destructive" })
+      return
+    }
+
+    setDialogAction({
+      type: 'delete-bed',
+      data: bed.id,
+      message: `Hapus bed ${bed.bedNumber} di ruangan ${bed.ward}? Tindakan ini tidak dapat dibatalkan.`,
+    })
+  }
+
+  const executeDeleteBed = async (bedId: string) => {
+    try {
+      await deleteBed(bedId)
+      toast({ title: "Bed Dihapus", description: "Bed berhasil dihapus." })
+      await refetchBeds()
+    } catch (error) {
+      console.error("Gagal menghapus bed:", error)
+      toast({ title: "Gagal Menghapus", description: "Bed belum dapat dihapus. Pastikan bed tidak sedang terisi.", variant: "destructive" })
+    }
+  }
 
   const resetVisitForm = () => {
     setVisitForm(initialVisitForm)
@@ -507,6 +562,8 @@ export default function RawatInapPage() {
       executeDischarge(dialogAction.data);
     } else if (dialogAction.type === 'cancel-admission') {
       resetAdmissionForm();
+    } else if (dialogAction.type === 'delete-bed') {
+      executeDeleteBed(dialogAction.data);
     }
 
     setDialogAction(null);
@@ -611,6 +668,40 @@ export default function RawatInapPage() {
         <TabsContent value="bed" className="space-y-6">
       <Card>
         <CardHeader>
+          <CardTitle>Tambah Bed / Ruangan</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Buat bed baru dengan menentukan nomor bed dan nama ruangan (ward). Bed baru otomatis berstatus tersedia.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-4 md:items-end">
+            <div className="space-y-1">
+              <Label htmlFor="bed-number">Nomor Bed</Label>
+              <Input
+                id="bed-number"
+                value={bedForm.bedNumber}
+                onChange={(e) => setBedForm((prev) => ({ ...prev, bedNumber: e.target.value }))}
+                placeholder="Contoh: Bed-01"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="bed-ward">Ruangan (Ward)</Label>
+              <Input
+                id="bed-ward"
+                value={bedForm.ward}
+                onChange={(e) => setBedForm((prev) => ({ ...prev, ward: e.target.value }))}
+                placeholder="Contoh: Anggrek"
+              />
+            </div>
+            <Button onClick={handleCreateBed} disabled={isSavingBed}>
+              {isSavingBed ? "Menyimpan..." : "Tambah Bed"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Status Bed & Kamar</CardTitle>
         </CardHeader>
         <CardContent>
@@ -622,13 +713,22 @@ export default function RawatInapPage() {
                   <TableHead>Ward</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Pasien</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {beds.map((bed) => {
+                {beds.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center text-muted-foreground">
+                      Belum ada bed. Tambahkan bed baru melalui form di atas.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  beds.map((bed) => {
                   const assignedPatient = bed.assignedPatientId
                     ? patientMap.get(bed.assignedPatientId)
                     : undefined
+                  const isOccupied = bed.status === "occupied" || !!bed.assignedPatientId
                   return (
                     <TableRow key={bed.id}>
                       <TableCell>{bed.bedNumber}</TableCell>
@@ -644,9 +744,32 @@ export default function RawatInapPage() {
                           "-"
                         )}
                       </TableCell>
+                      <TableCell className="text-right">
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleDeleteBed(bed)}
+                                  disabled={isOccupied}
+                                  aria-label={`Hapus bed ${bed.bedNumber}`}
+                                >
+                                  <Trash2 className="h-4 w-4 text-destructive" />
+                                </Button>
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {isOccupied ? "Bed terisi, tidak dapat dihapus" : "Hapus bed"}
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </TableCell>
                     </TableRow>
                   )
-                })}
+                  })
+                )}
               </TableBody>
             </Table>
           </div>

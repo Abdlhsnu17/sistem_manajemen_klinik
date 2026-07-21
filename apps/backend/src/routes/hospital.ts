@@ -8,6 +8,7 @@ import { sendSuccess } from "../utils/apiResponse";
 
 export const hospitalRouter = Router()
 const requireHospitalAccess = requireRole("admin", "perawat", "dokter", "bidan")
+const requireBedManagement = requireRole("admin", "perawat")
 
 /**
  * @openapi
@@ -26,6 +27,34 @@ hospitalRouter.get("/beds", requireHospitalAccess, async (req, res, next) => {
     next(error)
   }
 })
+
+/**
+ * @openapi
+ * /hospital/beds:
+ *   post:
+ *     tags: [Hospital]
+ *     summary: Tambah tempat tidur / ruangan baru
+ *     responses:
+ *       201: { description: Created }
+ *       400: { description: Data tidak valid }
+ */
+hospitalRouter.post(
+  "/beds",
+  requireBedManagement,
+  validate([
+    body("bedNumber").isString().trim().notEmpty().withMessage("Nomor bed wajib diisi"),
+    body("ward").isString().trim().notEmpty().withMessage("Ruangan (ward) wajib diisi"),
+    body("status").optional().isIn(["available", "occupied", "cleaning", "maintenance"]),
+  ]),
+  async (req, res, next) => {
+    try {
+      const bed = await HospitalService.createBed(req.body)
+      sendSuccess(res, bed, 201)
+    } catch (error) {
+      next(error)
+    }
+  }
+)
 
 /**
  * @openapi
@@ -50,6 +79,34 @@ hospitalRouter.put("/beds/:id", requireHospitalAccess, requireNonEmptyBody, asyn
       throw createHttpError(404, "Tempat tidur tidak ditemukan")
     }
     sendSuccess(res, updated)
+  } catch (error) {
+    next(error)
+  }
+})
+
+/**
+ * @openapi
+ * /hospital/beds/{id}:
+ *   delete:
+ *     tags: [Hospital]
+ *     summary: Hapus tempat tidur / ruangan
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       204: { description: Deleted }
+ *       404: { description: Tidak ditemukan }
+ *       409: { description: Bed sedang terisi }
+ */
+hospitalRouter.delete("/beds/:id", requireBedManagement, async (req, res, next) => {
+  try {
+    const success = await HospitalService.deleteBed(req.params.id)
+    if (!success) {
+      throw createHttpError(404, "Tempat tidur tidak ditemukan")
+    }
+    res.status(204).send()
   } catch (error) {
     next(error)
   }

@@ -800,11 +800,25 @@ class ApiClient {
     return this.request("/hospital/beds")
   }
 
+  async createBed(payload: Partial<Bed>): Promise<Bed> {
+    return this.request("/hospital/beds", {
+      method: "POST",
+      body: payload,
+    })
+  }
+
   async updateBed(id: string, payload: Partial<Bed>): Promise<Bed> {
     return this.request(`/hospital/beds/${id}`, {
       method: "PUT",
       body: payload,
     })
+  }
+
+  async deleteBed(id: string): Promise<boolean> {
+    await this.request(`/hospital/beds/${id}`, {
+      method: "DELETE",
+    })
+    return true
   }
 
   async getAdmissions(): Promise<InpatientAdmission[]> {

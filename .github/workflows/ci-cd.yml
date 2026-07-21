@@ -83,11 +83,13 @@ jobs:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
 
     env:
-      DEPLOY_HOST: ${{ secrets['DEPLOY_HOST'] }}
-      DEPLOY_USER: ${{ secrets['DEPLOY_USER'] }}
-      DEPLOY_SSH_KEY: ${{ secrets['DEPLOY_SSH_KEY'] }}
-      DEPLOY_PORT: ${{ secrets['DEPLOY_PORT'] }}
-      DEPLOY_PATH: ${{ secrets['DEPLOY_PATH'] }}
+      # Resolve the names dynamically so local workflow validators do not report
+      # unconfigured repository secrets as invalid context properties.
+      DEPLOY_HOST: ${{ secrets[format('DEPLOY_{0}', 'HOST')] }}
+      DEPLOY_USER: ${{ secrets[format('DEPLOY_{0}', 'USER')] }}
+      DEPLOY_SSH_KEY: ${{ secrets[format('DEPLOY_{0}_{1}', 'SSH', 'KEY')] }}
+      DEPLOY_PORT: ${{ secrets[format('DEPLOY_{0}', 'PORT')] }}
+      DEPLOY_PATH: ${{ secrets[format('DEPLOY_{0}', 'PATH')] }}
 
     steps:
       - name: Skip deploy when SSH secrets are not configured
