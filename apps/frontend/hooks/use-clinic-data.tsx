@@ -40,6 +40,7 @@ import type {
     InsuranceProfile,
     LabOrder,
     LabResult,
+    MedicalCode,
     MedicalEquipment,
     MedicalRecord,
     Medicine,
@@ -48,11 +49,13 @@ import type {
     PaymentRecord,
     PaymentSummary,
     PharmacyRequest,
+    PurchaseOrder,
     RadiologyOrder,
     Referral,
     ReferralFacility,
     SatisfactionSurvey,
     Service,
+    Supplier,
     User,
 } from "@/lib/auth-types";
 import { fetchUsers } from "@/lib/auth-utils";
@@ -68,6 +71,7 @@ import {
     getInsuranceProfiles,
     getLabOrders,
     getLabResults,
+    getMedicalCodes,
     getMedicalEquipments,
     getMedicalRecords,
     getMedicines,
@@ -76,10 +80,12 @@ import {
     getPaymentSummaries,
     getPharmacyRequests,
     getRadiologyOrders,
+    getPurchaseOrders,
     getReferralFacilities,
     getReferrals,
     getSatisfactionSurveys,
     getServices,
+    getSuppliers,
     getTodayAppointments,
     getVisitNotes,
 } from "@/lib/clinic-utils";
@@ -89,6 +95,7 @@ type CollectionType =
   | "users"
   | "doctors"
   | "services"
+  | "medical-codes"
   | "appointments"
   | "appointments/today"
   | "medical-records"
@@ -113,6 +120,8 @@ type CollectionType =
   | "audit-logs"
   | "referrals"
   | "referral-facilities"
+  | "suppliers"
+  | "purchase-orders"
 
 type DataType =
   | Patient
@@ -122,6 +131,7 @@ type DataType =
   | Appointment
   | MedicalRecord
   | Medicine
+  | MedicalCode
   | MedicalEquipment
   | LabOrder
   | LabResult
@@ -141,6 +151,8 @@ type DataType =
   | AuditLog
   | Referral
   | ReferralFacility
+  | Supplier
+  | PurchaseOrder
 
 interface UseClinicDataResult<T> {
   data: T[]
@@ -181,6 +193,7 @@ export function useClinicData<T extends DataType>(
       users: fetchUsers as any,
       doctors: getDoctors as () => Promise<T[]>,
       services: getServices as () => Promise<T[]>,
+      "medical-codes": getMedicalCodes as () => Promise<T[]>,
       appointments: getAppointments as () => Promise<T[]>,
       "appointments/today": getTodayAppointments as () => Promise<T[]>,
       "medical-records": getMedicalRecords as () => Promise<T[]>,
@@ -204,6 +217,8 @@ export function useClinicData<T extends DataType>(
       "audit-logs": getAuditLogs as () => Promise<T[]>,
       referrals: getReferrals as () => Promise<T[]>,
       "referral-facilities": getReferralFacilities as () => Promise<T[]>,
+      suppliers: getSuppliers as () => Promise<T[]>,
+      "purchase-orders": getPurchaseOrders as () => Promise<T[]>,
     }
 
     const fetcher = fetchers[collection as Exclude<CollectionType, `documents?category=${DocumentCategory}`>]

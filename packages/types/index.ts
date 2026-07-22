@@ -130,6 +130,21 @@ export interface ProcedureCode {
   category?: "ICD-9-CM" | "internal" | "other"
 }
 
+// Master kode klasifikasi klinis terstandar.
+// system "icd10" dipakai untuk diagnosa (DiagnosisCode), "icd9cm" untuk tindakan/prosedur (ProcedureCode).
+export type MedicalCodeSystem = "icd10" | "icd9cm"
+
+export interface MedicalCode {
+  id: string
+  system: MedicalCodeSystem
+  code: string
+  name: string
+  category?: string
+  isActive: boolean
+  createdAt: string
+  updatedAt?: string
+}
+
 export interface ClinicalHistory {
   pastIllness?: string
   familyHistory?: string
@@ -640,4 +655,89 @@ export interface PasswordResetRequest {
   expiresAt: string
   used: boolean
   createdAt: string
+}
+
+// ── Peringatan operasional (alert & otomatisasi) ─────────────────────────────
+export type AlertSeverity = "critical" | "warning"
+export type AlertCategory = "stok-menipis" | "obat-kadaluarsa" | "maintenance-alat"
+export type AlertReferenceType = "medicine" | "medical-equipment"
+
+export interface OperationalAlert {
+  id: string
+  category: AlertCategory
+  severity: AlertSeverity
+  title: string
+  detail: string
+  referenceId: string
+  referenceType: AlertReferenceType
+  dueDate?: string
+  daysRemaining?: number
+  currentValue?: number
+  thresholdValue?: number
+  unit?: string
+}
+
+export interface AlertSummary {
+  total: number
+  critical: number
+  warning: number
+  byCategory: Record<AlertCategory, number>
+}
+
+export interface OperationalAlertsResponse {
+  generatedAt: string
+  thresholds: { expiryDays: number; maintenanceDays: number }
+  summary: AlertSummary
+  alerts: OperationalAlert[]
+}
+
+// ── Pengadaan / Procurement (modul keuangan) ─────────────────────────────────
+export type SupplierStatus = "aktif" | "nonaktif"
+
+export interface Supplier {
+  id: string
+  code: string
+  name: string
+  contactPerson?: string
+  phone?: string
+  email?: string
+  address?: string
+  status: SupplierStatus
+  notes?: string
+  createdAt: string
+  updatedAt?: string
+}
+
+export type PurchaseOrderStatus = "draft" | "dipesan" | "diterima-sebagian" | "selesai" | "batal"
+
+export interface PurchaseOrderItem {
+  medicineId: string
+  medicineName: string
+  quantity: number
+  unitPrice: number
+  receivedQuantity: number
+}
+
+export interface PurchaseOrder {
+  id: string
+  poNumber: string
+  supplierId: string
+  supplierName: string
+  status: PurchaseOrderStatus
+  orderDate: string
+  expectedDate?: string
+  items: PurchaseOrderItem[]
+  totalAmount: number
+  notes?: string
+  createdAt: string
+  updatedAt?: string
+}
+
+// Payload penerimaan barang untuk satu baris PO (menghasilkan batch obat baru).
+export interface ReceivePurchaseOrderLine {
+  medicineId: string
+  receivedQuantity: number
+  batchNumber: string
+  expiryDate: string
+  buyPrice?: number
 }

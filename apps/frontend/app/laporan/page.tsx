@@ -35,7 +35,7 @@ function formatCurrency(amount: number) {
   return `Rp ${amount.toLocaleString("id-ID")}`
 }
 
-function DownloadPdfButton({ href, filename, label }: { href: string; filename: string; label: string }) {
+function DownloadButton({ href, filename, label }: { href: string; filename: string; label: string }) {
   const { toast } = useToast()
   return (
     <Button
@@ -44,7 +44,7 @@ function DownloadPdfButton({ href, filename, label }: { href: string; filename: 
       onClick={() =>
         downloadWithAuth(href, filename).catch((error) =>
           toast({
-            title: "Gagal mengunduh PDF",
+            title: "Gagal mengunduh berkas",
             description: error instanceof Error ? error.message : undefined,
             variant: "destructive",
           })
@@ -54,6 +54,16 @@ function DownloadPdfButton({ href, filename, label }: { href: string; filename: 
       <Download className="h-4 w-4 mr-2" />
       {label}
     </Button>
+  )
+}
+
+// Tombol unduh PDF + CSV untuk sebuah laporan. `base` tanpa akhiran /pdf atau /csv.
+function ReportDownloads({ base, name }: { base: string; name: string }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <DownloadButton href={`${base}/pdf`} filename={`${name}.pdf`} label="PDF" />
+      <DownloadButton href={`${base}/csv`} filename={`${name}.csv`} label="CSV" />
+    </div>
   )
 }
 
@@ -133,11 +143,7 @@ export default function LaporanPage() {
             <CardTitle>Top Morbiditas</CardTitle>
             <CardDescription>10 penyakit terbanyak berdasarkan rekam medis</CardDescription>
           </div>
-          <DownloadPdfButton
-            href={`${API_BASE}/reports/morbiditas/pdf`}
-            filename="laporan-morbiditas.pdf"
-            label="Unduh PDF"
-          />
+          <ReportDownloads base={`${API_BASE}/reports/morbiditas`} name="laporan-morbiditas" />
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -175,11 +181,7 @@ export default function LaporanPage() {
             <CardTitle>Laporan Rujukan</CardTitle>
             <CardDescription>Jumlah dan jenis rujukan masuk/keluar</CardDescription>
           </div>
-          <DownloadPdfButton
-            href={`${API_BASE}/reports/rujukan/pdf`}
-            filename="laporan-rujukan.pdf"
-            label="Unduh PDF"
-          />
+          <ReportDownloads base={`${API_BASE}/reports/rujukan`} name="laporan-rujukan" />
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -244,11 +246,7 @@ export default function LaporanPage() {
               <CardTitle>Rekap Kunjungan</CardTitle>
               <CardDescription>Tren 6 bulan terakhir</CardDescription>
             </div>
-            <DownloadPdfButton
-              href={`${API_BASE}/reports/kunjungan/pdf`}
-              filename="laporan-kunjungan.pdf"
-              label="Unduh PDF"
-            />
+            <ReportDownloads base={`${API_BASE}/reports/kunjungan`} name="laporan-kunjungan" />
           </CardHeader>
           <CardContent>
             <ul className="space-y-2">
@@ -271,11 +269,7 @@ export default function LaporanPage() {
               <CardTitle>Performa Dokter</CardTitle>
               <CardDescription>Perhitungan pendapatan</CardDescription>
             </div>
-            <DownloadPdfButton
-              href={`${API_BASE}/reports/keuangan/pdf`}
-              filename="laporan-keuangan.pdf"
-              label="Unduh PDF"
-            />
+            <ReportDownloads base={`${API_BASE}/reports/keuangan`} name="laporan-keuangan" />
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">

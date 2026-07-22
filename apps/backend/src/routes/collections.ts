@@ -14,6 +14,7 @@ const pathMap: Record<RoutedCollectionName, string> = {
   users: "users",
   doctors: "doctors",
   services: "services",
+  medicalCodes: "medical-codes",
   appointments: "appointments",
   medicalRecords: "medical-records",
   medicines: "medicines",
@@ -36,6 +37,8 @@ const pathMap: Record<RoutedCollectionName, string> = {
   radiologyOrders: "radiology-orders",
   clinicalDocuments: "clinical-documents",
   referralFacilities: "referral-facilities",
+  suppliers: "suppliers",
+  purchaseOrders: "purchase-orders",
 }
 
 function createCollectionRouter<K extends CollectionName>(collection: K) {

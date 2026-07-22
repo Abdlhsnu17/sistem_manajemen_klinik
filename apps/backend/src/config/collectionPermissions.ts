@@ -20,6 +20,9 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
   patients: { read: ["admin", "dokter", "bidan", "perawat", "teknis", "umum"], write: ["admin", "umum", "dokter", "bidan", "perawat"] },
   doctors: { read: ALL_ROLES, write: ["admin"] },
   services: { read: ALL_ROLES, write: ["admin"] },
+  // Master kode ICD-10/ICD-9-CM: dibaca seluruh staf klinis untuk lookup saat
+  // pemeriksaan, dikelola (tulis) oleh admin sebagai tata kelola data acuan.
+  medicalCodes: { read: ALL_ROLES, write: ["admin"] },
   appointments: {
     read: ["admin", "umum", "dokter", "bidan", "perawat"],
     write: ["admin", "umum", "dokter", "bidan", "perawat"],
@@ -74,4 +77,7 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
   satisfactionSurveys: { read: ["admin", "umum"], write: ["admin", "umum"] },
   clinicSettings: { read: ALL_ROLES, write: ["admin"] },
   auditLogs: { read: ["admin"], write: ["admin"] },
+  // Pengadaan farmasi dikelola admin & tenaga teknis (apoteker).
+  suppliers: { read: ["admin", "teknis"], write: ["admin", "teknis"] },
+  purchaseOrders: { read: ["admin", "teknis"], write: ["admin", "teknis"] },
 }

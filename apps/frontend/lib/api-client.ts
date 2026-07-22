@@ -15,8 +15,13 @@ import type {
     InsuranceProfile,
     LabOrder,
     LabResult,
+    MedicalCode,
     MedicalEquipment,
     MedicalRecord,
+    OperationalAlertsResponse,
+    PurchaseOrder,
+    ReceivePurchaseOrderLine,
+    Supplier,
     Medicine,
     MedicineBatch,
     Patient,
@@ -247,6 +252,29 @@ class ApiClient {
 
   async deleteService(id: string): Promise<void> {
     return this.request(`/services/${id}`, { method: "DELETE" })
+  }
+
+  // Master kode ICD-10/ICD-9-CM
+  async getMedicalCodes(): Promise<MedicalCode[]> {
+    return this.request("/medical-codes")
+  }
+
+  async createMedicalCode(code: Omit<MedicalCode, "id" | "createdAt" | "updatedAt">): Promise<MedicalCode> {
+    return this.request("/medical-codes", {
+      method: "POST",
+      body: code,
+    })
+  }
+
+  async updateMedicalCode(id: string, code: Partial<MedicalCode>): Promise<MedicalCode> {
+    return this.request(`/medical-codes/${id}`, {
+      method: "PUT",
+      body: code,
+    })
+  }
+
+  async deleteMedicalCode(id: string): Promise<void> {
+    return this.request(`/medical-codes/${id}`, { method: "DELETE" })
   }
 
   async getClinicSettings(): Promise<ClinicSetting[]> {
@@ -682,6 +710,53 @@ class ApiClient {
       ? new URLSearchParams(Object.entries(filters).filter(([, value]) => Boolean(value)) as [string, string][]).toString()
       : ""
     return this.request(`/reports/rujukan${query ? `?${query}` : ""}`)
+  }
+
+  // Pengadaan: Supplier
+  async getSuppliers(): Promise<Supplier[]> {
+    return this.request("/suppliers")
+  }
+
+  async createSupplier(supplier: Omit<Supplier, "id" | "createdAt" | "updatedAt">): Promise<Supplier> {
+    return this.request("/suppliers", { method: "POST", body: supplier })
+  }
+
+  async updateSupplier(id: string, supplier: Partial<Supplier>): Promise<Supplier> {
+    return this.request(`/suppliers/${id}`, { method: "PUT", body: supplier })
+  }
+
+  async deleteSupplier(id: string): Promise<void> {
+    return this.request(`/suppliers/${id}`, { method: "DELETE" })
+  }
+
+  // Pengadaan: Purchase Order
+  async getPurchaseOrders(): Promise<PurchaseOrder[]> {
+    return this.request("/purchase-orders")
+  }
+
+  async createPurchaseOrder(order: Omit<PurchaseOrder, "id" | "createdAt" | "updatedAt">): Promise<PurchaseOrder> {
+    return this.request("/purchase-orders", { method: "POST", body: order })
+  }
+
+  async updatePurchaseOrder(id: string, order: Partial<PurchaseOrder>): Promise<PurchaseOrder> {
+    return this.request(`/purchase-orders/${id}`, { method: "PUT", body: order })
+  }
+
+  async deletePurchaseOrder(id: string): Promise<void> {
+    return this.request(`/purchase-orders/${id}`, { method: "DELETE" })
+  }
+
+  async receivePurchaseOrder(id: string, items: ReceivePurchaseOrderLine[]): Promise<PurchaseOrder> {
+    return this.request(`/purchase-orders/${id}/receive`, { method: "POST", body: { items } })
+  }
+
+  // Peringatan operasional
+  async getOperationalAlerts(params?: { expiryDays?: number; maintenanceDays?: number }): Promise<OperationalAlertsResponse> {
+    const entries = Object.entries(params ?? {}).filter(([, value]) => value !== undefined)
+    const query = entries.length
+      ? `?${new URLSearchParams(entries.map(([key, value]) => [key, String(value)])).toString()}`
+      : ""
+    return this.request(`/alerts${query}`)
   }
 
   // Insurance

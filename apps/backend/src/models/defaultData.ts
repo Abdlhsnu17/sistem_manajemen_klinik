@@ -19,14 +19,17 @@ import type {
   Patient,
   PaymentRecord,
   PharmacyRequest,
+  PurchaseOrder,
   PatientNotification,
   RadiologyOrder,
   Referral,
   ReferralFacility,
   SatisfactionSurvey,
   Service,
+  Supplier,
   User,
 } from "../types"
+import { defaultMedicalCodes } from "./seed/medicalCodes"
 
 export const DEFAULT_ADMIN_USER: User = {
   id: "usr-admin-001",
@@ -80,12 +83,15 @@ const defaultRadiologyOrders: RadiologyOrder[] = []
 const defaultClinicalDocuments: ClinicalDocument[] = []
 const defaultReferralFacilities: ReferralFacility[] = []
 const defaultReferrals: Referral[] = []
+const defaultSuppliers: Supplier[] = []
+const defaultPurchaseOrders: PurchaseOrder[] = []
 
 export const defaultData = {
   users: defaultUsers,
   patients: defaultPatients,
   doctors: defaultDoctors,
   services: defaultServices,
+  medicalCodes: defaultMedicalCodes,
   appointments: defaultAppointments,
   medicalRecords: defaultMedicalRecords,
   medicines: defaultMedicines,
@@ -110,6 +116,8 @@ export const defaultData = {
   clinicalDocuments: defaultClinicalDocuments,
   referralFacilities: defaultReferralFacilities,
   referrals: defaultReferrals,
+  suppliers: defaultSuppliers,
+  purchaseOrders: defaultPurchaseOrders,
 }
 
 export type DefaultData = typeof defaultData

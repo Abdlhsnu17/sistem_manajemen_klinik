@@ -23,6 +23,7 @@ import type {
     InsuranceProfile,
     LabOrder,
     LabResult,
+    MedicalCode,
     MedicalEquipment,
     MedicalRecord,
     Medicine,
@@ -32,14 +33,17 @@ import type {
     PaymentRecord,
     PaymentSummary,
     PharmacyRequest,
+    PurchaseOrder,
     RadiologyOrder,
     ReceiveBatchPayload,
+    ReceivePurchaseOrderLine,
     Referral,
     ReferralFacility,
     SatisfactionSurvey,
     Service,
     StockAdjustmentPayload,
     StockMovement,
+    Supplier,
 } from "./auth-types";
 
 // Cache untuk mengurangi API calls (optional optimization)
@@ -843,6 +847,78 @@ export async function getInsuranceBridgeMembers(): Promise<InsuranceBridgeMember
 
 export async function verifyBpjsMember(participantNumber: string) {
   return apiClient.verifyBpjs(participantNumber)
+}
+
+// Master kode ICD-10/ICD-9-CM helpers
+export async function getMedicalCodes(): Promise<MedicalCode[]> {
+  const cached = cache.get<MedicalCode[]>("medicalCodes")
+  if (cached) return cached
+  const data = await apiClient.getMedicalCodes()
+  cache.set("medicalCodes", data)
+  return data
+}
+
+export async function saveMedicalCode(code: Partial<MedicalCode>): Promise<MedicalCode> {
+  const payload = code.id
+    ? await apiClient.updateMedicalCode(code.id, code)
+    : await apiClient.createMedicalCode(code as Omit<MedicalCode, "id" | "createdAt" | "updatedAt">)
+  cache.clear("medicalCodes")
+  return payload
+}
+
+export async function deleteMedicalCode(id: string): Promise<void> {
+  await apiClient.deleteMedicalCode(id)
+  cache.clear("medicalCodes")
+}
+
+// ── Pengadaan: Supplier & Purchase Order ─────────────────────────────────────
+export async function getSuppliers(): Promise<Supplier[]> {
+  const cached = cache.get<Supplier[]>("suppliers")
+  if (cached) return cached
+  const data = await apiClient.getSuppliers()
+  cache.set("suppliers", data)
+  return data
+}
+
+export async function saveSupplier(supplier: Partial<Supplier>): Promise<Supplier> {
+  const payload = supplier.id
+    ? await apiClient.updateSupplier(supplier.id, supplier)
+    : await apiClient.createSupplier(supplier as Omit<Supplier, "id" | "createdAt" | "updatedAt">)
+  cache.clear("suppliers")
+  return payload
+}
+
+export async function deleteSupplier(id: string): Promise<void> {
+  await apiClient.deleteSupplier(id)
+  cache.clear("suppliers")
+}
+
+export async function getPurchaseOrders(): Promise<PurchaseOrder[]> {
+  const cached = cache.get<PurchaseOrder[]>("purchaseOrders")
+  if (cached) return cached
+  const data = await apiClient.getPurchaseOrders()
+  cache.set("purchaseOrders", data)
+  return data
+}
+
+export async function savePurchaseOrder(order: Partial<PurchaseOrder>): Promise<PurchaseOrder> {
+  const payload = order.id
+    ? await apiClient.updatePurchaseOrder(order.id, order)
+    : await apiClient.createPurchaseOrder(order as Omit<PurchaseOrder, "id" | "createdAt" | "updatedAt">)
+  cache.clear("purchaseOrders")
+  return payload
+}
+
+export async function deletePurchaseOrder(id: string): Promise<void> {
+  await apiClient.deletePurchaseOrder(id)
+  cache.clear("purchaseOrders")
+}
+
+export async function receivePurchaseOrder(id: string, items: ReceivePurchaseOrderLine[]): Promise<PurchaseOrder> {
+  const payload = await apiClient.receivePurchaseOrder(id, items)
+  cache.clear("purchaseOrders")
+  cache.clear("medicines")
+  return payload
 }
 
 // Referral helpers

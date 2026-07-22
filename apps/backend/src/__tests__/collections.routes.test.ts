@@ -81,6 +81,51 @@ describe("Collections routes (patients)", () => {
   })
 })
 
+describe("Collections routes (medical-codes / ICD)", () => {
+  const app = createApp()
+
+  it("GET /api/medical-codes mengembalikan daftar kode untuk staf klinis", async () => {
+    mockedCollectionService.list.mockResolvedValue([
+      { id: "1", system: "icd10", code: "J06.9", name: "ISPA", isActive: true },
+    ] as any)
+    const res = await request(app).get("/api/medical-codes").set("Authorization", authHeader)
+    expect(res.status).toBe(200)
+    expect(res.body.data).toHaveLength(1)
+  })
+
+  it("POST /api/medical-codes menolak body tanpa field wajib", async () => {
+    const res = await request(app).post("/api/medical-codes").set("Authorization", authHeader).send({ system: "icd10" })
+    expect(res.status).toBe(400)
+    expect(mockedCollectionService.createItem).not.toHaveBeenCalled()
+  })
+
+  it("POST /api/medical-codes menolak system tidak valid", async () => {
+    const res = await request(app)
+      .post("/api/medical-codes")
+      .set("Authorization", authHeader)
+      .send({ system: "icd11", code: "X", name: "Test" })
+    expect(res.status).toBe(400)
+    expect(mockedCollectionService.createItem).not.toHaveBeenCalled()
+  })
+
+  it("POST /api/medical-codes berhasil dengan data lengkap", async () => {
+    const payload = { system: "icd10", code: "I10", name: "Hipertensi esensial", category: "Sistem Sirkulasi" }
+    mockedCollectionService.createItem.mockResolvedValue({ id: "1", ...payload } as any)
+    const res = await request(app).post("/api/medical-codes").set("Authorization", authHeader).send(payload)
+    expect(res.status).toBe(201)
+    expect(mockedCollectionService.createItem).toHaveBeenCalledWith("medicalCodes", payload)
+  })
+
+  it("POST /api/medical-codes menolak role umum (write admin-only)", async () => {
+    const res = await request(app)
+      .post("/api/medical-codes")
+      .set("Authorization", patientAuthHeader)
+      .send({ system: "icd10", code: "I10", name: "Hipertensi esensial" })
+    expect(res.status).toBe(403)
+    expect(mockedCollectionService.createItem).not.toHaveBeenCalled()
+  })
+})
+
 describe("Collections routes (generic collection without specific schema)", () => {
   const app = createApp()
 

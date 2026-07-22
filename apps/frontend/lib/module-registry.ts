@@ -2,6 +2,7 @@ import type { User } from "@/lib/auth-types";
 import type { LucideIcon } from "lucide-react";
 import {
     BedDouble,
+    BellRing,
     CalendarDays,
     ChartBar,
     ClipboardCheck,
@@ -18,6 +19,8 @@ import {
     Share2,
     ShieldCheck,
     Stethoscope,
+    Tags,
+    Truck,
     UploadCloud,
     UserCog,
     Users,
@@ -89,6 +92,15 @@ export const moduleSections: ModuleSection[] = [
         icon: ClipboardList,
         roles: ["admin", "umum"],
         toneClassName: "bg-primary/10 text-primary",
+      },
+      {
+        title: "Kode Diagnosa",
+        shortTitle: "Kode ICD",
+        description: "Master kode ICD-10 (diagnosa) dan ICD-9-CM (tindakan) untuk standardisasi rekam medis.",
+        href: "/kode-diagnosa",
+        icon: Tags,
+        roles: ["admin"],
+        toneClassName: "bg-chart-3/10 text-chart-3",
       },
     ],
   },
@@ -176,6 +188,14 @@ export const moduleSections: ModuleSection[] = [
         roles: ["admin", "teknis"],
         toneClassName: "bg-chart-1/10 text-chart-1",
       },
+      {
+        title: "Pengadaan",
+        description: "Kelola supplier, purchase order, dan penerimaan barang ke stok.",
+        href: "/pengadaan",
+        icon: Truck,
+        roles: ["admin", "teknis"],
+        toneClassName: "bg-chart-4/10 text-chart-4",
+      },
     ],
   },
   {
@@ -214,6 +234,14 @@ export const moduleSections: ModuleSection[] = [
     label: "Manajemen Klinik",
     hint: "Layanan, aset, komunikasi, dan dokumen",
     items: [
+      {
+        title: "Peringatan",
+        description: "Deteksi dini stok menipis, obat kedaluwarsa, dan jadwal maintenance alat.",
+        href: "/peringatan",
+        icon: BellRing,
+        roles: ["admin", "teknis", "perawat", "dokter", "bidan"],
+        toneClassName: "bg-destructive/10 text-destructive",
+      },
       {
         title: "Alat Medis",
         description: "Kelola inventori, kondisi, dan jadwal pemeliharaan.",

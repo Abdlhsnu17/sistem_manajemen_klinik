@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { MedicalCodePicker, type SelectedMedicalCode } from "@/components/medical-code-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
@@ -33,6 +34,7 @@ import type {
     Doctor,
     EquipmentUsage,
     LabResult,
+    MedicalCode,
     MedicalEquipment,
     MedicalRecord,
     Medicine,
@@ -123,6 +125,7 @@ export default function RekamMedisPage() {
   const { data: doctors = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors");
   const { data: medicines = [], loading: medicinesLoading, error: medicinesError, refetch: refetchMedicines } = useClinicData<Medicine>("medicines");
   const { data: services = [], loading: servicesLoading, error: servicesError, refetch: refetchServices } = useClinicData<Service>("services");
+  const { data: medicalCodes = [] } = useClinicData<MedicalCode>("medical-codes");
   const { data: payments = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments");
   const { data: equipments = [], loading: equipmentsLoading, error: equipmentsError, refetch: refetchEquipments } = useClinicData<MedicalEquipment>("medical-equipments");
   const { data: labResults = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results");
@@ -156,6 +159,8 @@ export default function RekamMedisPage() {
     respiratoryRate: "",
   })
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
+  const [diagnosisCodes, setDiagnosisCodes] = useState<SelectedMedicalCode[]>([])
+  const [procedureCodes, setProcedureCodes] = useState<SelectedMedicalCode[]>([])
   const [selectedEquipments, setSelectedEquipments] = useState<EquipmentUsage[]>([])
   const [clinicalDecision, setClinicalDecision] = useState<ClinicalDecision>("prescription")
   const [referralDestination, setReferralDestination] = useState("")
@@ -354,6 +359,8 @@ export default function RekamMedisPage() {
         treatment: formData.treatment,
         doctorId,
         doctorName,
+        diagnosisCodes: diagnosisCodes.map((item) => ({ ...item })),
+        procedureCodes: procedureCodes.map((item) => ({ ...item })),
         prescription: prescriptions,
         equipmentsUsed: selectedEquipments,
         vitalSigns: vitalSigns,
@@ -424,6 +431,8 @@ export default function RekamMedisPage() {
       respiratoryRate: "",
     })
     setPrescriptions([])
+    setDiagnosisCodes([])
+    setProcedureCodes([])
     setSelectedEquipments([])
     setSelectedAppointment(null)
     setClinicalDecision("prescription")
@@ -480,6 +489,8 @@ export default function RekamMedisPage() {
       respiratoryRate: record.vitalSigns?.respiratoryRate ?? "",
     })
     setPrescriptions(record.prescription ? record.prescription.map((rx) => ({ ...rx })) : [])
+    setDiagnosisCodes(record.diagnosisCodes?.map((item) => ({ code: item.code, label: item.label })) ?? [])
+    setProcedureCodes(record.procedureCodes?.map((item) => ({ code: item.code, label: item.label })) ?? [])
     setSelectedEquipments(
       record.equipmentsUsed ? record.equipmentsUsed.map((eq) => ({ ...eq })) : []
     )
@@ -820,6 +831,17 @@ export default function RekamMedisPage() {
                     </div>
 
                     <div className="space-y-2">
+                      <Label>Kode Diagnosa (ICD-10)</Label>
+                      <MedicalCodePicker
+                        system="icd10"
+                        codes={medicalCodes}
+                        value={diagnosisCodes}
+                        onChange={setDiagnosisCodes}
+                        placeholder="Cari kode/nama diagnosa ICD-10..."
+                      />
+                    </div>
+
+                    <div className="space-y-2">
                       <Label htmlFor="treatment">Tindakan / Penanganan *</Label>
                       <Textarea
                         id="treatment"
@@ -829,6 +851,17 @@ export default function RekamMedisPage() {
                         }
                         placeholder="Tuliskan tindakan yang diberikan"
                         required
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Kode Tindakan (ICD-9-CM)</Label>
+                      <MedicalCodePicker
+                        system="icd9cm"
+                        codes={medicalCodes}
+                        value={procedureCodes}
+                        onChange={setProcedureCodes}
+                        placeholder="Cari kode/nama tindakan ICD-9-CM..."
                       />
                     </div>
 
@@ -1610,12 +1643,40 @@ export default function RekamMedisPage() {
                       </div>
                     </div>
 
+                    {viewingRecord.diagnosisCodes && viewingRecord.diagnosisCodes.length > 0 && (
+                      <div>
+                        <h4 className="font-medium mb-1">Kode Diagnosa (ICD-10)</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {viewingRecord.diagnosisCodes.map((item) => (
+                            <Badge key={item.code} variant="secondary" className="gap-1 font-normal">
+                              <span className="font-mono font-medium">{item.code}</span>
+                              <span>{item.label}</span>
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     <div>
                       <h4 className="font-medium mb-1">Tindakan</h4>
                       <p className="rounded border border-border/60 bg-transparent p-3 text-sm text-muted-foreground">
                         {viewingRecord.treatment}
                       </p>
                     </div>
+
+                    {viewingRecord.procedureCodes && viewingRecord.procedureCodes.length > 0 && (
+                      <div>
+                        <h4 className="font-medium mb-1">Kode Tindakan (ICD-9-CM)</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {viewingRecord.procedureCodes.map((item) => (
+                            <Badge key={item.code} variant="secondary" className="gap-1 font-normal">
+                              <span className="font-mono font-medium">{item.code}</span>
+                              <span>{item.label}</span>
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {viewingRecordLabResults.length > 0 && (
                       <div>

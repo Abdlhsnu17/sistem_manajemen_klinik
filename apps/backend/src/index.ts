@@ -22,6 +22,8 @@ import medicineRouter from "./routes/medicine.routes";
 import { patientsRouter } from "./routes/patients";
 import { referralsRouter } from "./routes/referrals";
 import { reportsRouter } from "./routes/reports";
+import { alertsRouter } from "./routes/alerts";
+import { procurementRouter } from "./routes/procurement";
 import usersRouter from "./routes/users";
 import { workflowRouter } from "./routes/workflows";
 import { NotificationService } from "./services/notificationService";
@@ -78,8 +80,12 @@ export function createApp() {
   // mendaftarkan "/medicines/:id" yang kalau lebih dulu akan menangkap semua
   // sub-path "/medicines/*" (termasuk "/stock-movements") sebelum sempat dicocokkan.
   apiRouter.use("/medicines", medicineRouter)
+  // Mount sebelum registerCollectionRoutes: rute penerimaan ("/purchase-orders/:id/receive")
+  // harus cocok lebih dulu sebelum collection generik menangani "/purchase-orders/:id".
+  apiRouter.use("/purchase-orders", procurementRouter)
   registerCollectionRoutes(apiRouter)
   apiRouter.use("/reports", reportsRouter)
+  apiRouter.use("/alerts", alertsRouter)
   apiRouter.use("/insurance", insuranceRouter)
   apiRouter.use("/hospital", hospitalRouter)
   apiRouter.use("/documents", documentsRouter)

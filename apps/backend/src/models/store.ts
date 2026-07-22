@@ -11,6 +11,7 @@ const tableMap: Record<CollectionName, string> = {
   patients: "patients",
   doctors: "doctors",
   services: "services",
+  medicalCodes: "medical_codes",
   appointments: "appointments",
   medicalRecords: "medical_records",
   medicines: "medicines",
@@ -35,6 +36,8 @@ const tableMap: Record<CollectionName, string> = {
   clinicalDocuments: "clinical_documents",
   referralFacilities: "referral_facilities",
   referrals: "referrals",
+  suppliers: "suppliers",
+  purchaseOrders: "purchase_orders",
 }
 
 const tableColumns: Record<CollectionName, string[]> = {
@@ -42,6 +45,7 @@ const tableColumns: Record<CollectionName, string[]> = {
   patients: ["id", "noRM", "nik", "name", "birthDate", "gender", "address", "phone", "email", "bloodType", "allergies", "emergencyContact", "emergencyPhone", "createdAt", "updatedAt"],
   doctors: ["id", "name", "specialization", "phone", "email", "status", "createdAt"],
   services: ["id", "name", "category", "price", "duration", "description", "status", "applicableSpecializations"],
+  medicalCodes: ["id", "system", "code", "name", "category", "isActive", "createdAt", "updatedAt"],
   appointments: ["id", "patientId", "patientName", "doctorId", "doctorName", "serviceId", "serviceName", "date", "time", "status", "queueNumber", "notes", "createdAt"],
   medicalRecords: ["id", "patientId", "appointmentId", "doctorId", "doctorName", "date", "diagnosis", "symptoms", "treatment", "soap", "diagnosisCodes", "procedureCodes", "clinicalHistory", "clinicalDecision", "referralDestination", "observationNotes", "status", "lockedAt", "lockedBy", "notes", "createdAt", "updatedAt"],
   medicines: ["id", "code", "name", "genericName", "brandName", "category", "form", "strength", "unit", "group", "stock", "minStock", "maxStock", "price", "buyPrice", "sellPrice", "manufacturer", "supplier", "batchNumber", "expiryDate", "location", "barcode", "description", "status", "isActive", "requiresPrescription", "lastStockOpname", "stockOpnameNotes", "createdAt", "updatedAt"],
@@ -66,6 +70,8 @@ const tableColumns: Record<CollectionName, string[]> = {
   clinicalDocuments: ["id", "patientId", "patientName", "medicalRecordId", "type", "title", "content", "status", "signedBy", "signedAt", "createdAt", "updatedAt"],
   referralFacilities: ["id", "name", "type", "address", "phone", "notes", "createdAt", "updatedAt"],
   referrals: ["id", "direction", "patientId", "patientName", "medicalRecordId", "doctorId", "doctorName", "facilityId", "facilityName", "diagnosis", "reason", "status", "supportingDocumentUrl", "notes", "sentAt", "receivedAt", "followedUpAt", "rejectedAt", "completedAt", "createdAt", "updatedAt"],
+  suppliers: ["id", "code", "name", "contactPerson", "phone", "email", "address", "status", "notes", "createdAt", "updatedAt"],
+  purchaseOrders: ["id", "poNumber", "supplierId", "supplierName", "status", "orderDate", "expectedDate", "items", "totalAmount", "notes", "createdAt", "updatedAt"],
 }
 
 const detailTables: Partial<Record<CollectionName, string[]>> = {
@@ -609,6 +615,51 @@ const createTableStatements = [
     updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
     PRIMARY KEY (id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS medical_codes (
+    id varchar(64) NOT NULL,
+    system varchar(16) NOT NULL DEFAULT 'icd10',
+    code varchar(32) NOT NULL,
+    name varchar(255) NOT NULL,
+    category varchar(128) DEFAULT NULL,
+    isActive tinyint(1) NOT NULL DEFAULT 1,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_medical_codes_system_code (system, code),
+    KEY idx_medical_codes_system (system)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS suppliers (
+    id varchar(64) NOT NULL,
+    code varchar(64) NOT NULL,
+    name varchar(160) NOT NULL,
+    contactPerson varchar(128) DEFAULT NULL,
+    phone varchar(32) DEFAULT NULL,
+    email varchar(128) DEFAULT NULL,
+    address text DEFAULT NULL,
+    status varchar(16) NOT NULL DEFAULT 'aktif',
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_suppliers_code (code)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS purchase_orders (
+    id varchar(64) NOT NULL,
+    poNumber varchar(64) NOT NULL,
+    supplierId varchar(64) NOT NULL,
+    supplierName varchar(160) NOT NULL,
+    status varchar(24) NOT NULL DEFAULT 'draft',
+    orderDate date NOT NULL,
+    expectedDate date DEFAULT NULL,
+    items longtext DEFAULT NULL,
+    totalAmount decimal(14,2) NOT NULL DEFAULT 0.00,
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_purchase_orders_number (poNumber),
+    KEY idx_purchase_orders_supplier (supplierId)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
 ]
 
 const requiredColumns: Record<string, Record<string, string>> = {
@@ -756,7 +807,7 @@ function normalizeValue(value: unknown) {
   return value
 }
 
-const JSON_COLUMNS = new Set(["soap", "diagnosisCodes", "procedureCodes", "clinicalHistory", "applicableSpecializations"])
+const JSON_COLUMNS = new Set(["soap", "diagnosisCodes", "procedureCodes", "clinicalHistory", "applicableSpecializations", "items"])
 
 function parseJsonColumn(value: unknown) {
   if (typeof value !== "string" || value.length === 0) return value
