@@ -1,6 +1,5 @@
 "use client"
 
-import { AlertsSummaryBanner } from "@/components/alerts-summary-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -668,8 +667,6 @@ export default function DashboardPage() {
           <p className="text-sm text-muted-foreground">Ini adalah ringkasan aktivitas klinik Anda hari ini.</p>
         </div>
       </div>
-
-      <AlertsSummaryBanner />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">

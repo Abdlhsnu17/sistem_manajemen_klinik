@@ -2,19 +2,13 @@
 
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { getMedicines, getReferrals, getTodayAppointments } from "@/lib/clinic-utils"
+import { getClinicNotifications, type ClinicNotification } from "@/lib/clinic-notifications"
 import { Bell, Clock3, Menu, X } from "lucide-react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { cn } from "@/lib/utils"
 import type { SafeUser } from "@/lib/auth-types"
-
-type NotificationItem = {
-  id: string
-  title: string
-  description: string
-  severity: "info" | "warning"
-  signature: string
-}
 
 interface HeaderProps {
   onToggleMobileSidebar: () => void
@@ -22,25 +16,16 @@ interface HeaderProps {
   userRole: SafeUser["role"]
 }
 
-const APPOINTMENT_NOTIFICATION_ROLES = new Set<SafeUser["role"]>([
-  "admin", "umum", "dokter", "bidan", "perawat",
-])
-
-const MEDICINE_NOTIFICATION_ROLES = new Set<SafeUser["role"]>([
-  "admin", "teknis", "dokter", "bidan", "perawat",
-])
-
-const REFERRAL_NOTIFICATION_ROLES = new Set<SafeUser["role"]>([
-  "admin", "umum", "dokter", "bidan", "perawat",
-])
+const NOTIFICATION_REFRESH_INTERVAL_MS = 30_000
 
 export default function Header({
   onToggleMobileSidebar,
   isMobileSidebarOpen,
   userRole,
 }: HeaderProps) {
+  const pathname = usePathname()
   const [currentTime, setCurrentTime] = useState(new Date())
-  const [rawNotifications, setRawNotifications] = useState<NotificationItem[]>([])
+  const [rawNotifications, setRawNotifications] = useState<ClinicNotification[]>([])
   const [dismissedSignatures, setDismissedSignatures] = useState<Record<string, string>>({})
   const [isNotificationOpen, setIsNotificationOpen] = useState(false)
 
@@ -54,106 +39,12 @@ export default function Header({
 
   useEffect(() => {
     let isMounted = true
-    const normalizeTime = (time: string) => {
-      const trimmed = time.trim()
-      if (!trimmed) {
-        return "00:00:00"
-      }
-      if (/^\d{1,2}:\d{2}$/.test(trimmed)) {
-        return `${trimmed}:00`
-      }
-      if (/^\d{1,2}:\d{2}:\d{2}$/.test(trimmed)) {
-        return trimmed
-      }
-      return `${trimmed}:00`
-    }
-
-    const toDateTime = (appointment: { date: string; time: string }) => {
-      return new Date(`${appointment.date}T${normalizeTime(appointment.time)}`)
-    }
 
     const loadNotifications = async () => {
       try {
-        const appointments = APPOINTMENT_NOTIFICATION_ROLES.has(userRole)
-          ? await getTodayAppointments()
-          : []
-        const items: NotificationItem[] = []
-
-        const waitingAppointments = appointments.filter((appointment) =>
-          appointment.status === "Menunggu"
-        )
-
-        if (waitingAppointments.length > 0) {
-          const queueNumbers = waitingAppointments.map((appointment) => appointment.queueNumber)
-          const minQueue = Math.min(...queueNumbers)
-          const maxQueue = Math.max(...queueNumbers)
-          items.push({
-            id: "queue-waiting",
-            title: `${waitingAppointments.length} pasien menunggu`,
-            description: `Antrean aktif ${minQueue}-${maxQueue}`,
-            severity: "warning",
-            signature: `${waitingAppointments.length}-${minQueue}-${maxQueue}`,
-          })
-        }
-
-        const upcomingAppointments = [...appointments]
-          .map((appointment) => ({
-            appointment,
-            timestamp: toDateTime(appointment),
-          }))
-          .filter((entry) => !Number.isNaN(entry.timestamp.getTime()))
-          .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
-
-        const now = new Date()
-        const nextAppointmentEntry = upcomingAppointments.find(
-          (entry) => entry.timestamp.getTime() >= now.getTime()
-        )
-
-        if (nextAppointmentEntry) {
-          const nextAppointment = nextAppointmentEntry.appointment
-          const appointmentSignature = `${nextAppointment.id ?? nextAppointment.patientName}-${
-            nextAppointment.time
-          }`
-          items.push({
-            id: "next-appointment",
-            title: `Janji berikutnya: ${nextAppointment.patientName}`,
-            description: `${nextAppointment.time} dengan ${nextAppointment.doctorName}`,
-            severity: "info",
-            signature: appointmentSignature,
-          })
-        }
-
-        const lowStockMedicines = MEDICINE_NOTIFICATION_ROLES.has(userRole)
-          ? (await getMedicines()).filter((medicine) => medicine.stock <= medicine.minStock)
-          : []
-
-        lowStockMedicines.slice(0, 2).forEach((medicine) => {
-          const medicineSignature = `${medicine.id}-${medicine.stock}-${medicine.minStock}`
-          items.push({
-            id: `low-stock-${medicine.id}`,
-            title: `${medicine.stock === 0 ? "Stok habis" : "Stok rendah"}: ${medicine.name}`,
-            description: `${medicine.stock} tersisa dari minimal ${medicine.minStock}`,
-            severity: medicine.stock === 0 ? "warning" : "info",
-            signature: medicineSignature,
-          })
-        })
-
-        const pendingReferrals = REFERRAL_NOTIFICATION_ROLES.has(userRole)
-          ? (await getReferrals()).filter((referral) => referral.status === "sent" || referral.status === "received")
-          : []
-
-        if (pendingReferrals.length > 0) {
-          items.push({
-            id: "referrals-pending",
-            title: `${pendingReferrals.length} rujukan menunggu tindak lanjut`,
-            description: "Buka halaman Rujukan untuk memperbarui status",
-            severity: "info",
-            signature: `referrals-${pendingReferrals.length}`,
-          })
-        }
-
+        const items = await getClinicNotifications(userRole)
         if (isMounted) {
-          setRawNotifications(items.slice(0, 5))
+          setRawNotifications(items)
         }
       } catch (error) {
         console.error("Gagal memuat notifikasi klinik", error)
@@ -161,10 +52,18 @@ export default function Header({
     }
 
     void loadNotifications()
+    const refreshInterval = window.setInterval(() => {
+      void loadNotifications()
+    }, NOTIFICATION_REFRESH_INTERVAL_MS)
+    const refreshOnFocus = () => void loadNotifications()
+    window.addEventListener("focus", refreshOnFocus)
+
     return () => {
       isMounted = false
+      window.clearInterval(refreshInterval)
+      window.removeEventListener("focus", refreshOnFocus)
     }
-  }, [userRole])
+  }, [pathname, userRole])
 
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -220,19 +119,6 @@ export default function Header({
       ),
     [rawNotifications, dismissedSignatures],
   )
-  useEffect(() => {
-    if (!isNotificationOpen || visibleNotifications.length === 0) {
-      return
-    }
-
-    setDismissedSignatures((prev) => {
-      const next = { ...prev }
-      visibleNotifications.forEach((notification) => {
-        next[notification.id] = notification.signature
-      })
-      return next
-    })
-  }, [isNotificationOpen, visibleNotifications])
   const mobileToggleLabel = isMobileSidebarOpen ? "Tutup menu" : "Buka menu"
   const notificationCount = visibleNotifications.length
 
@@ -288,7 +174,7 @@ export default function Header({
             >
               <Bell className="h-4 w-4" />
               {notificationCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-semibold text-destructive-foreground">
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
                   {notificationCount}
                 </span>
               )}
@@ -311,10 +197,18 @@ export default function Header({
                 </p>
               ) : (
                 visibleNotifications.map((notification) => (
-                  <div
+                  <Link
                     key={notification.id}
+                    href={notification.href}
+                    onClick={() => {
+                      setDismissedSignatures((prev) => ({
+                        ...prev,
+                        [notification.id]: notification.signature,
+                      }))
+                      setIsNotificationOpen(false)
+                    }}
                     className={cn(
-                      'rounded-lg border px-3 py-2',
+                      'block rounded-lg border px-3 py-2 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       notification.severity === 'warning'
                         ? 'border-destructive/40 bg-destructive/10 text-destructive-foreground'
                         : 'border-border/50 bg-background text-foreground'
@@ -322,7 +216,7 @@ export default function Header({
                   >
                     <p className="text-sm font-semibold text-foreground">{notification.title}</p>
                     <p className="text-xs text-muted-foreground">{notification.description}</p>
-                  </div>
+                  </Link>
                 ))
               )}
             </div>
