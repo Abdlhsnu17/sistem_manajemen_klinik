@@ -27,21 +27,15 @@ FROM node:20-alpine AS runtime
 
 WORKDIR /app
 ENV NODE_ENV=production
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
 
-COPY package.json package-lock.json ./
-COPY apps/backend/package.json apps/backend/package.json
-COPY apps/frontend/package.json apps/frontend/package.json
-COPY packages/config/package.json packages/config/package.json
-COPY packages/database/package.json packages/database/package.json
-COPY packages/types/package.json packages/types/package.json
-COPY packages/utils/package.json packages/utils/package.json
-RUN npm ci --omit=dev --workspace @sistem-klinik/frontend --include-workspace-root \
-  && npm cache clean --force
+COPY --from=build --chown=node:node /app/apps/frontend/.next/standalone ./
+COPY --from=build --chown=node:node /app/apps/frontend/.next/static ./apps/frontend/.next/static
+COPY --from=build --chown=node:node /app/apps/frontend/public ./apps/frontend/public
 
-COPY --from=build /app/apps/frontend/.next apps/frontend/.next
-COPY --from=build /app/apps/frontend/public apps/frontend/public
-COPY --from=build /app/apps/frontend/next.config.mjs apps/frontend/next.config.mjs
+USER node
 
 EXPOSE 3000
 
-CMD ["npm", "start", "--workspace", "@sistem-klinik/frontend"]
+CMD ["node", "apps/frontend/server.js"]

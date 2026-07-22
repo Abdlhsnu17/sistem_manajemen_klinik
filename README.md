@@ -320,20 +320,22 @@ npm run dev
 
 Jika ingin menjalankan MySQL lokal sementara beserta phpMyAdmin, gunakan file `docker/compose.yml`.
 
-1. Jalankan service database (dan opsional phpMyAdmin) dari root project:
+1. Jalankan stack development dari root project (memakai kredensial lokal di
+   `docker/dev.env`):
 
    ```bash
-   docker compose -f docker/compose.yml up -d mysql
-   # phpMyAdmin (opsional): docker compose -f docker/compose.yml --profile tools up -d phpmyadmin
+   npm run docker:dev
    ```
 
-2. MySQL akan tersedia di host di port `3307` (dipetakan ke port `3306` di dalam container, lihat `MYSQL_HOST_PORT` di `docker/compose.yml`). phpMyAdmin (jika dijalankan) ada di `http://localhost:8082`, login `root` tanpa password.
+2. MySQL tersedia hanya di loopback host pada port `3307` (dipetakan ke port
+   `3306` container). Konfigurasi production dan petunjuk deployment VPS ada di
+   `docker/README.md`.
 
 3. Salin `apps/backend/.env.example` menjadi `apps/backend/.env`, lalu sesuaikan port database ke port host Docker:
 
    ```env
-   DB_USER=root
-   DB_PASSWORD=
+   DB_USER=klinik
+   DB_PASSWORD=local_app_password
    DB_HOST=127.0.0.1
    DB_PORT=3307
    DB_NAME=sistem_klinik

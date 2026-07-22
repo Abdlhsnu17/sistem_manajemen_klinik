@@ -16,8 +16,9 @@ out
 .claude
 .DS_Store
 
-.env
-.env.*
+# Never send local/runtime secrets from any workspace to the Docker daemon.
+**/.env
+**/.env.*
 *.log
 *.tsbuildinfo
 reports

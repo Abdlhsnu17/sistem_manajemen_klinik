@@ -39,14 +39,16 @@ COPY packages/utils/package.json packages/utils/package.json
 RUN npm ci --omit=dev --workspace @sistem-klinik/backend --include-workspace-root \
   && npm cache clean --force
 
-COPY packages packages
-COPY --from=build /app/apps/backend/dist apps/backend/dist
-COPY --from=build /app/packages/config/dist packages/config/dist
-COPY --from=build /app/packages/database/dist packages/database/dist
-COPY --from=build /app/packages/types/dist packages/types/dist
-COPY --from=build /app/packages/utils/dist packages/utils/dist
-COPY apps/backend/src/data apps/backend/dist/data
-RUN mkdir -p apps/backend/uploads
+COPY --chown=node:node packages packages
+COPY --from=build --chown=node:node /app/apps/backend/dist apps/backend/dist
+COPY --from=build --chown=node:node /app/packages/config/dist packages/config/dist
+COPY --from=build --chown=node:node /app/packages/database/dist packages/database/dist
+COPY --from=build --chown=node:node /app/packages/types/dist packages/types/dist
+COPY --from=build --chown=node:node /app/packages/utils/dist packages/utils/dist
+COPY --chown=node:node apps/backend/src/data apps/backend/dist/data
+RUN mkdir -p apps/backend/uploads && chown node:node apps/backend/uploads
+
+USER node
 
 EXPOSE 4004
 

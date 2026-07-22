@@ -76,6 +76,12 @@ jobs:
       - name: Build frontend
         run: npm run build --prefix apps/frontend
 
+      - name: Validate production Compose file
+        run: docker compose --env-file docker/.env.vps.example -f docker/compose.yml config --quiet
+
+      - name: Build production Docker images
+        run: docker compose --env-file docker/.env.vps.example -f docker/compose.yml build backend frontend
+
   deploy:
     name: Deploy
     needs: test-and-build
@@ -109,13 +115,16 @@ jobs:
           script: |
             set -e
             cd "${{ env.DEPLOY_PATH }}"
-            git pull
+            test -f .env || { echo "File $PWD/.env belum ada. Salin dari docker/.env.vps.example lalu isi secret-nya."; exit 1; }
+            git pull --ff-only origin "${{ github.ref_name }}"
             compose() {
-              docker compose -f docker/compose.yml -p "${COMPOSE_PROJECT_NAME:-docker}" "$@"
+              docker compose --env-file .env -f docker/compose.yml -p "${COMPOSE_PROJECT_NAME:-sistem-klinik}" "$@"
             }
+            compose config --quiet
             if ! compose up -d --build --wait --wait-timeout 180; then
               compose ps
               compose logs --tail=200 backend
+              compose logs --tail=100 frontend
               exit 1
             fi
             compose ps

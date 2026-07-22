@@ -621,7 +621,7 @@ const createTableStatements = [
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
   `CREATE TABLE IF NOT EXISTS medical_codes (
     id varchar(64) NOT NULL,
-    system varchar(16) NOT NULL DEFAULT 'icd10',
+    \`system\` varchar(16) NOT NULL DEFAULT 'icd10',
     code varchar(32) NOT NULL,
     name varchar(255) NOT NULL,
     category varchar(128) DEFAULT NULL,
@@ -629,8 +629,8 @@ const createTableStatements = [
     createdAt datetime NOT NULL DEFAULT current_timestamp(),
     updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
     PRIMARY KEY (id),
-    UNIQUE KEY uq_medical_codes_system_code (system, code),
-    KEY idx_medical_codes_system (system)
+    UNIQUE KEY uq_medical_codes_system_code (\`system\`, code),
+    KEY idx_medical_codes_system (\`system\`)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
   `CREATE TABLE IF NOT EXISTS suppliers (
     id varchar(64) NOT NULL,

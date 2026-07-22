@@ -6,6 +6,9 @@ const workspaceRoot = resolve(__dirname, '..', '..')
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Produce a minimal, self-contained server bundle for the production image.
+  output: 'standalone',
+  outputFileTracingRoot: workspaceRoot,
   turbopack: {
     root: workspaceRoot,
   },
