@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { getClinicNotifications, type ClinicNotification } from "@/lib/clinic-notifications"
+import { CLINIC_DATA_CHANGED_EVENT } from "@/lib/clinic-utils"
 import { Bell, Clock3, Menu, X } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -56,12 +57,15 @@ export default function Header({
       void loadNotifications()
     }, NOTIFICATION_REFRESH_INTERVAL_MS)
     const refreshOnFocus = () => void loadNotifications()
+    const refreshOnDataChange = () => void loadNotifications()
     window.addEventListener("focus", refreshOnFocus)
+    window.addEventListener(CLINIC_DATA_CHANGED_EVENT, refreshOnDataChange)
 
     return () => {
       isMounted = false
       window.clearInterval(refreshInterval)
       window.removeEventListener("focus", refreshOnFocus)
+      window.removeEventListener(CLINIC_DATA_CHANGED_EVENT, refreshOnDataChange)
     }
   }, [pathname, userRole])
 
@@ -121,6 +125,12 @@ export default function Header({
   )
   const mobileToggleLabel = isMobileSidebarOpen ? "Tutup menu" : "Buka menu"
   const notificationCount = visibleNotifications.length
+  const dismissNotification = (notification: ClinicNotification) => {
+    setDismissedSignatures((prev) => ({
+      ...prev,
+      [notification.id]: notification.signature,
+    }))
+  }
 
   return (
     <header className="neumorphic-surface relative z-30 flex w-full shrink-0 items-center justify-between gap-3 px-4 py-2">
@@ -197,26 +207,38 @@ export default function Header({
                 </p>
               ) : (
                 visibleNotifications.map((notification) => (
-                  <Link
+                  <div
                     key={notification.id}
-                    href={notification.href}
-                    onClick={() => {
-                      setDismissedSignatures((prev) => ({
-                        ...prev,
-                        [notification.id]: notification.signature,
-                      }))
-                      setIsNotificationOpen(false)
-                    }}
                     className={cn(
-                      'block rounded-lg border px-3 py-2 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'relative overflow-hidden rounded-lg border transition-colors hover:bg-accent',
                       notification.severity === 'warning'
                         ? 'border-destructive/40 bg-destructive/10 text-destructive-foreground'
                         : 'border-border/50 bg-background text-foreground'
                     )}
                   >
-                    <p className="text-sm font-semibold text-foreground">{notification.title}</p>
-                    <p className="text-xs text-muted-foreground">{notification.description}</p>
-                  </Link>
+                    <Link
+                      href={notification.href}
+                      onClick={() => {
+                        dismissNotification(notification)
+                        setIsNotificationOpen(false)
+                      }}
+                      className="block px-3 py-2 pr-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                      <p className="text-sm font-semibold text-foreground">{notification.title}</p>
+                      <p className="text-xs text-muted-foreground">{notification.description}</p>
+                    </Link>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-1 top-1 h-7 w-7 rounded-md text-muted-foreground hover:text-foreground"
+                      aria-label={`Tutup notifikasi ${notification.title}`}
+                      title="Tutup notifikasi"
+                      onClick={() => dismissNotification(notification)}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 ))
               )}
             </div>

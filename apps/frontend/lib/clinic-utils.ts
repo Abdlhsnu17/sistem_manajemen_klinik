@@ -55,9 +55,20 @@ type CacheEntry<T> = {
   timestamp: number
 }
 const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
+export const CLINIC_DATA_CHANGED_EVENT = "clinic-data-changed"
 
 class DataCache {
   private entries = new Map<string, CacheEntry<unknown>>()
+  private changeEventScheduled = false
+
+  private notifyDataChanged(): void {
+    if (typeof window === "undefined" || this.changeEventScheduled) return
+    this.changeEventScheduled = true
+    queueMicrotask(() => {
+      this.changeEventScheduled = false
+      window.dispatchEvent(new Event(CLINIC_DATA_CHANGED_EVENT))
+    })
+  }
 
   private isExpired(entry: CacheEntry<unknown> | undefined): boolean {
     if (!entry) return true
@@ -83,6 +94,7 @@ class DataCache {
     } else {
       this.entries.clear()
     }
+    this.notifyDataChanged()
   }
 }
 
