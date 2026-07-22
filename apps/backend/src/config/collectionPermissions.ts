@@ -80,4 +80,7 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
   // Pengadaan farmasi dikelola admin & tenaga teknis (apoteker).
   suppliers: { read: ["admin", "teknis"], write: ["admin", "teknis"] },
   purchaseOrders: { read: ["admin", "teknis"], write: ["admin", "teknis"] },
+  // Kas dikelola admin & kasir (role umum).
+  expenses: { read: ["admin", "umum"], write: ["admin", "umum"] },
+  cashierClosings: { read: ["admin", "umum"], write: ["admin", "umum"] },
 }

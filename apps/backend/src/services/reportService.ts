@@ -1,4 +1,4 @@
-import type { Appointment, BillingRecord, MedicalRecord, Medicine, Patient, Service } from "../types";
+import type { Appointment, BillingRecord, MedicalRecord, Medicine, Patient, PaymentRecord, ProfitLossReport, Service } from "../types";
 import { CollectionService } from "./collectionService";
 
 type VisitCounts = {
@@ -303,6 +303,48 @@ export class ReportService {
       byStatus,
       byDirection,
       byFacility,
+    }
+  }
+
+  /** Laba-rugi cash-basis: pendapatan (pembayaran) dikurangi pengeluaran operasional,
+   *  keduanya opsional difilter rentang tanggal (inklusif, format YYYY-MM-DD). */
+  static async getProfitLoss(filters?: { from?: string; to?: string }): Promise<ProfitLossReport> {
+    const [payments, expenses] = await Promise.all([
+      CollectionService.list("payments"),
+      CollectionService.list("expenses"),
+    ])
+
+    const inRange = (value: string | undefined) => {
+      const date = (value ?? "").slice(0, 10)
+      if (!date) return false
+      if (filters?.from && date < filters.from) return false
+      if (filters?.to && date > filters.to) return false
+      return true
+    }
+
+    const totalRevenue = payments
+      .filter((payment) => inRange((payment as PaymentRecord & { paidAt?: string }).paidAt ?? payment.createdAt))
+      .reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0)
+
+    const rangeExpenses = expenses.filter((expense) => inRange(expense.date))
+    const totalExpenses = rangeExpenses.reduce((sum, expense) => sum + Number(expense.amount ?? 0), 0)
+
+    const categoryTotals = rangeExpenses.reduce<Record<string, number>>((acc, expense) => {
+      acc[expense.category] = (acc[expense.category] ?? 0) + Number(expense.amount ?? 0)
+      return acc
+    }, {})
+    const expensesByCategory = Object.entries(categoryTotals).map(([category, total]) => ({
+      category: category as ProfitLossReport["expensesByCategory"][number]["category"],
+      total,
+    }))
+
+    return {
+      from: filters?.from,
+      to: filters?.to,
+      totalRevenue,
+      totalExpenses,
+      netProfit: totalRevenue - totalExpenses,
+      expensesByCategory,
     }
   }
 }

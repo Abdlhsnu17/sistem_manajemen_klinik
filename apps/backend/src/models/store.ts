@@ -38,6 +38,8 @@ const tableMap: Record<CollectionName, string> = {
   referrals: "referrals",
   suppliers: "suppliers",
   purchaseOrders: "purchase_orders",
+  expenses: "expenses",
+  cashierClosings: "cashier_closings",
 }
 
 const tableColumns: Record<CollectionName, string[]> = {
@@ -72,6 +74,8 @@ const tableColumns: Record<CollectionName, string[]> = {
   referrals: ["id", "direction", "patientId", "patientName", "medicalRecordId", "doctorId", "doctorName", "facilityId", "facilityName", "diagnosis", "reason", "status", "supportingDocumentUrl", "notes", "sentAt", "receivedAt", "followedUpAt", "rejectedAt", "completedAt", "createdAt", "updatedAt"],
   suppliers: ["id", "code", "name", "contactPerson", "phone", "email", "address", "status", "notes", "createdAt", "updatedAt"],
   purchaseOrders: ["id", "poNumber", "supplierId", "supplierName", "status", "orderDate", "expectedDate", "items", "totalAmount", "notes", "createdAt", "updatedAt"],
+  expenses: ["id", "date", "category", "description", "amount", "paymentMethod", "notes", "recordedBy", "createdAt", "updatedAt"],
+  cashierClosings: ["id", "closingDate", "cashierName", "openingBalance", "systemCashTotal", "cashExpenseTotal", "expectedCashTotal", "countedCashTotal", "difference", "notes", "createdAt"],
 }
 
 const detailTables: Partial<Record<CollectionName, string[]>> = {
@@ -659,6 +663,35 @@ const createTableStatements = [
     PRIMARY KEY (id),
     UNIQUE KEY uq_purchase_orders_number (poNumber),
     KEY idx_purchase_orders_supplier (supplierId)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS expenses (
+    id varchar(64) NOT NULL,
+    date date NOT NULL,
+    category varchar(32) NOT NULL DEFAULT 'lainnya',
+    description varchar(255) NOT NULL,
+    amount decimal(14,2) NOT NULL DEFAULT 0.00,
+    paymentMethod varchar(16) NOT NULL DEFAULT 'tunai',
+    notes text DEFAULT NULL,
+    recordedBy varchar(128) DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_expenses_date (date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS cashier_closings (
+    id varchar(64) NOT NULL,
+    closingDate date NOT NULL,
+    cashierName varchar(128) NOT NULL,
+    openingBalance decimal(14,2) NOT NULL DEFAULT 0.00,
+    systemCashTotal decimal(14,2) NOT NULL DEFAULT 0.00,
+    cashExpenseTotal decimal(14,2) NOT NULL DEFAULT 0.00,
+    expectedCashTotal decimal(14,2) NOT NULL DEFAULT 0.00,
+    countedCashTotal decimal(14,2) NOT NULL DEFAULT 0.00,
+    difference decimal(14,2) NOT NULL DEFAULT 0.00,
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_cashier_closings_date (closingDate)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
 ]
 

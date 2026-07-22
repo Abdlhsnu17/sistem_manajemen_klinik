@@ -31,10 +31,12 @@ import type {
     AuditLog,
     Bed,
     BillingRecord,
+    CashierClosing,
     Doctor,
     DoctorVisitNote,
     DocumentCategory,
     DocumentUpload,
+    Expense,
     InpatientAdmission,
     InsuranceBridgeMember,
     InsuranceProfile,
@@ -65,8 +67,10 @@ import {
     getAuditLogs,
     getBeds,
     getBillingRecords,
+    getCashierClosings,
     getDoctors,
     getDocuments,
+    getExpenses,
     getInsuranceBridgeMembers,
     getInsuranceProfiles,
     getLabOrders,
@@ -122,6 +126,8 @@ type CollectionType =
   | "referral-facilities"
   | "suppliers"
   | "purchase-orders"
+  | "expenses"
+  | "cashier-closings"
 
 type DataType =
   | Patient
@@ -153,6 +159,8 @@ type DataType =
   | ReferralFacility
   | Supplier
   | PurchaseOrder
+  | Expense
+  | CashierClosing
 
 interface UseClinicDataResult<T> {
   data: T[]
@@ -219,6 +227,8 @@ export function useClinicData<T extends DataType>(
       "referral-facilities": getReferralFacilities as () => Promise<T[]>,
       suppliers: getSuppliers as () => Promise<T[]>,
       "purchase-orders": getPurchaseOrders as () => Promise<T[]>,
+      expenses: getExpenses as () => Promise<T[]>,
+      "cashier-closings": getCashierClosings as () => Promise<T[]>,
     }
 
     const fetcher = fetchers[collection as Exclude<CollectionType, `documents?category=${DocumentCategory}`>]

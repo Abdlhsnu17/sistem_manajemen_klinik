@@ -13,11 +13,13 @@ import type {
     AuditLog,
     Bed,
     BillingRecord,
+    CashierClosing,
     ClinicSetting,
     Doctor,
     DoctorVisitNote,
     DocumentCategory,
     DocumentUpload,
+    Expense,
     InpatientAdmission,
     InsuranceBridgeMember,
     InsuranceProfile,
@@ -33,6 +35,7 @@ import type {
     PaymentRecord,
     PaymentSummary,
     PharmacyRequest,
+    ProfitLossReport,
     PurchaseOrder,
     RadiologyOrder,
     ReceiveBatchPayload,
@@ -817,6 +820,10 @@ export async function getFinancialReport(): Promise<FinancialSummary> {
   return apiClient.getReportsFinancials()
 }
 
+export async function getProfitLossReport(filters?: { from?: string; to?: string }): Promise<ProfitLossReport> {
+  return apiClient.getProfitLossReport(filters)
+}
+
 // Insurance helpers
 export async function getInsuranceProfiles(): Promise<InsuranceProfile[]> {
   const cached = cache.get<InsuranceProfile[]>("insuranceProfiles")
@@ -919,6 +926,48 @@ export async function receivePurchaseOrder(id: string, items: ReceivePurchaseOrd
   cache.clear("purchaseOrders")
   cache.clear("medicines")
   return payload
+}
+
+// ── Kas: pengeluaran & tutup kasir ───────────────────────────────────────────
+export async function getExpenses(): Promise<Expense[]> {
+  const cached = cache.get<Expense[]>("expenses")
+  if (cached) return cached
+  const data = await apiClient.getExpenses()
+  cache.set("expenses", data)
+  return data
+}
+
+export async function saveExpense(expense: Partial<Expense>): Promise<Expense> {
+  const payload = expense.id
+    ? await apiClient.updateExpense(expense.id, expense)
+    : await apiClient.createExpense(expense as Omit<Expense, "id" | "createdAt" | "updatedAt">)
+  cache.clear("expenses")
+  return payload
+}
+
+export async function deleteExpense(id: string): Promise<void> {
+  await apiClient.deleteExpense(id)
+  cache.clear("expenses")
+}
+
+export async function getCashierClosings(): Promise<CashierClosing[]> {
+  const cached = cache.get<CashierClosing[]>("cashierClosings")
+  if (cached) return cached
+  const data = await apiClient.getCashierClosings()
+  cache.set("cashierClosings", data)
+  return data
+}
+
+export async function closeCashier(payload: {
+  closingDate: string
+  cashierName: string
+  openingBalance: number
+  countedCashTotal: number
+  notes?: string
+}): Promise<CashierClosing> {
+  const result = await apiClient.closeCashier(payload)
+  cache.clear("cashierClosings")
+  return result
 }
 
 // Referral helpers

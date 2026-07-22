@@ -3,11 +3,13 @@ import type {
   AuditLog,
   Bed,
   BillingRecord,
+  CashierClosing,
   ClinicSetting,
   ClinicalDocument,
   Doctor,
   DoctorVisitNote,
   DocumentUpload,
+  Expense,
   InpatientAdmission,
   InsuranceBridgeMember,
   InsuranceProfile,
@@ -85,6 +87,8 @@ const defaultReferralFacilities: ReferralFacility[] = []
 const defaultReferrals: Referral[] = []
 const defaultSuppliers: Supplier[] = []
 const defaultPurchaseOrders: PurchaseOrder[] = []
+const defaultExpenses: Expense[] = []
+const defaultCashierClosings: CashierClosing[] = []
 
 export const defaultData = {
   users: defaultUsers,
@@ -118,6 +122,8 @@ export const defaultData = {
   referrals: defaultReferrals,
   suppliers: defaultSuppliers,
   purchaseOrders: defaultPurchaseOrders,
+  expenses: defaultExpenses,
+  cashierClosings: defaultCashierClosings,
 }
 
 export type DefaultData = typeof defaultData

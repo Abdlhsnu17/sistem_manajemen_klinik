@@ -82,6 +82,15 @@ export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationC
     body("totalAmount").optional().isFloat({ min: 0 }),
     optionalString("notes"),
   ],
+  expenses: [
+    body("date").isString().notEmpty(),
+    body("category").isIn(["gaji", "sewa", "utilitas", "pembelian-obat", "operasional", "pemeliharaan", "lainnya"]),
+    requiredString("description"),
+    body("amount").isFloat({ gt: 0 }),
+    body("paymentMethod").isIn(["tunai", "transfer", "qris"]),
+    optionalString("notes"),
+    optionalString("recordedBy"),
+  ],
   appointments: [
     requiredString("patientId"),
     requiredString("patientName"),
@@ -381,6 +390,15 @@ export const collectionUpdateSchemas: Partial<Record<CollectionName, ValidationC
     optionalString("expectedDate"),
     body("items").optional().isArray(),
     body("totalAmount").optional().isFloat({ min: 0 }),
+    optionalString("notes"),
+  ],
+  expenses: [
+    requireNonEmptyObject,
+    optionalString("date"),
+    body("category").optional().isIn(["gaji", "sewa", "utilitas", "pembelian-obat", "operasional", "pemeliharaan", "lainnya"]),
+    optionalString("description"),
+    body("amount").optional().isFloat({ gt: 0 }),
+    body("paymentMethod").optional().isIn(["tunai", "transfer", "qris"]),
     optionalString("notes"),
   ],
   appointments: [

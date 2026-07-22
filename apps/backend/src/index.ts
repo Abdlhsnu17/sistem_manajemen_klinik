@@ -24,6 +24,7 @@ import { referralsRouter } from "./routes/referrals";
 import { reportsRouter } from "./routes/reports";
 import { alertsRouter } from "./routes/alerts";
 import { procurementRouter } from "./routes/procurement";
+import { cashierRouter } from "./routes/cashier";
 import usersRouter from "./routes/users";
 import { workflowRouter } from "./routes/workflows";
 import { NotificationService } from "./services/notificationService";
@@ -86,6 +87,7 @@ export function createApp() {
   registerCollectionRoutes(apiRouter)
   apiRouter.use("/reports", reportsRouter)
   apiRouter.use("/alerts", alertsRouter)
+  apiRouter.use("/cashier", cashierRouter)
   apiRouter.use("/insurance", insuranceRouter)
   apiRouter.use("/hospital", hospitalRouter)
   apiRouter.use("/documents", documentsRouter)

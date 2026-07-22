@@ -244,3 +244,45 @@ reportsRouter.get("/rujukan/csv", requireReportsAccess, async (req, res, next) =
     next(error)
   }
 })
+
+/**
+ * @openapi
+ * /reports/laba-rugi:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Laporan laba-rugi (cash-basis) dengan filter rentang tanggal
+ */
+reportsRouter.get("/laba-rugi", requireReportsAccess, async (req, res, next) => {
+  try {
+    const { from, to } = req.query
+    const data = await ReportService.getProfitLoss({
+      from: from as string | undefined,
+      to: to as string | undefined,
+    })
+    sendSuccess(res, data)
+  } catch (error) {
+    next(error)
+  }
+})
+
+reportsRouter.get("/laba-rugi/csv", requireReportsAccess, async (req, res, next) => {
+  try {
+    const { from, to } = req.query
+    const data = await ReportService.getProfitLoss({
+      from: from as string | undefined,
+      to: to as string | undefined,
+    })
+    const rows = [
+      { label: "Total Pendapatan", amount: data.totalRevenue },
+      ...data.expensesByCategory.map((entry) => ({ label: `Pengeluaran: ${entry.category}`, amount: -entry.total })),
+      { label: "Total Pengeluaran", amount: -data.totalExpenses },
+      { label: "Laba Bersih", amount: data.netProfit },
+    ]
+    sendCsv(res, "laporan-laba-rugi.csv", rows, [
+      { header: "Komponen", value: (row) => row.label },
+      { header: "Nominal", value: (row) => row.amount },
+    ])
+  } catch (error) {
+    next(error)
+  }
+})

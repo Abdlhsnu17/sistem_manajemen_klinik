@@ -12,8 +12,9 @@ import {
 } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { Download } from "lucide-react"
-import { getFinancialReport, getMorbidityReport, getReferralReport, getVisitReport } from "@/lib/clinic-utils"
+import { getFinancialReport, getMorbidityReport, getProfitLossReport, getReferralReport, getVisitReport } from "@/lib/clinic-utils"
 import type { FinancialSummary, MorbidityEntry, ReferralStats, VisitCounts } from "@/lib/api-client"
+import type { ProfitLossReport } from "@/lib/auth-types"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { buildApiBaseUrl } from "@/lib/api-base"
 import { downloadWithAuth } from "@/lib/download-with-auth"
@@ -72,21 +73,24 @@ export default function LaporanPage() {
   const [visitCounts, setVisitCounts] = useState<VisitCounts | null>(null)
   const [financial, setFinancial] = useState<FinancialSummary | null>(null)
   const [referralStats, setReferralStats] = useState<ReferralStats | null>(null)
+  const [profitLoss, setProfitLoss] = useState<ProfitLossReport | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [morbidityData, visits, finance, referrals] = await Promise.all([
+        const [morbidityData, visits, finance, referrals, pl] = await Promise.all([
           getMorbidityReport(),
           getVisitReport(),
           getFinancialReport(),
           getReferralReport(),
+          getProfitLossReport(),
         ])
         setMorbidity(morbidityData)
         setVisitCounts(visits)
         setFinancial(finance)
         setReferralStats(referrals)
+        setProfitLoss(pl)
         setLoadError(null)
       } catch (error) {
         console.error("Gagal memuat laporan", error)
@@ -136,6 +140,44 @@ export default function LaporanPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-start justify-between gap-4">
+          <div>
+            <CardTitle>Laba Rugi (Cash-Basis)</CardTitle>
+            <CardDescription>Pendapatan pembayaran dikurangi pengeluaran operasional</CardDescription>
+          </div>
+          <ReportDownloads base={`${API_BASE}/reports/laba-rugi`} name="laporan-laba-rugi" />
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-lg border p-4">
+              <p className="text-sm text-muted-foreground">Total Pendapatan</p>
+              <p className="text-2xl font-bold text-emerald-600">{formatCurrency(profitLoss?.totalRevenue ?? 0)}</p>
+            </div>
+            <div className="rounded-lg border p-4">
+              <p className="text-sm text-muted-foreground">Total Pengeluaran</p>
+              <p className="text-2xl font-bold text-destructive">{formatCurrency(profitLoss?.totalExpenses ?? 0)}</p>
+            </div>
+            <div className="rounded-lg border p-4">
+              <p className="text-sm text-muted-foreground">Laba Bersih</p>
+              <p className={`text-2xl font-bold ${(profitLoss?.netProfit ?? 0) >= 0 ? "text-foreground" : "text-destructive"}`}>{formatCurrency(profitLoss?.netProfit ?? 0)}</p>
+            </div>
+          </div>
+          {profitLoss && profitLoss.expensesByCategory.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-2 text-sm font-medium text-muted-foreground">Rincian Pengeluaran</p>
+              <div className="flex flex-wrap gap-2">
+                {profitLoss.expensesByCategory.map((entry) => (
+                  <span key={entry.category} className="rounded-full border px-3 py-1 text-sm">
+                    {entry.category}: <strong>{formatCurrency(entry.total)}</strong>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">

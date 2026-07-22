@@ -741,3 +741,59 @@ export interface ReceivePurchaseOrderLine {
   expiryDate: string
   buyPrice?: number
 }
+
+// ── Kas: pengeluaran & tutup kasir (modul keuangan cash-basis) ───────────────
+export type ExpenseCategory =
+  | "gaji"
+  | "sewa"
+  | "utilitas"
+  | "pembelian-obat"
+  | "operasional"
+  | "pemeliharaan"
+  | "lainnya"
+
+export type CashPaymentMethod = "tunai" | "transfer" | "qris"
+
+export interface Expense {
+  id: string
+  date: string
+  category: ExpenseCategory
+  description: string
+  amount: number
+  paymentMethod: CashPaymentMethod
+  notes?: string
+  recordedBy?: string
+  createdAt: string
+  updatedAt?: string
+}
+
+export interface CashierClosing {
+  id: string
+  closingDate: string
+  cashierName: string
+  openingBalance: number
+  systemCashTotal: number
+  cashExpenseTotal: number
+  expectedCashTotal: number
+  countedCashTotal: number
+  difference: number
+  notes?: string
+  createdAt: string
+}
+
+export interface CashierDailySummary {
+  date: string
+  systemCashTotal: number
+  cashExpenseTotal: number
+  nonCashTotal: number
+  transactionCount: number
+}
+
+export interface ProfitLossReport {
+  from?: string
+  to?: string
+  totalRevenue: number
+  totalExpenses: number
+  netProfit: number
+  expensesByCategory: { category: ExpenseCategory; total: number }[]
+}

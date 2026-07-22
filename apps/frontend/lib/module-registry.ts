@@ -22,6 +22,7 @@ import {
     Tags,
     Truck,
     UploadCloud,
+    Wallet,
     UserCog,
     Users,
     Warehouse,
@@ -210,6 +211,14 @@ export const moduleSections: ModuleSection[] = [
         icon: CreditCard,
         roles: ["admin", "umum", "teknis"],
         toneClassName: "bg-primary/10 text-primary",
+      },
+      {
+        title: "Kas",
+        description: "Catat pengeluaran operasional dan lakukan tutup kas harian.",
+        href: "/kas",
+        icon: Wallet,
+        roles: ["admin", "umum"],
+        toneClassName: "bg-chart-2/10 text-chart-2",
       },
       {
         title: "Asuransi",

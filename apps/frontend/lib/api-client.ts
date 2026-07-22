@@ -15,10 +15,14 @@ import type {
     InsuranceProfile,
     LabOrder,
     LabResult,
+    CashierClosing,
+    CashierDailySummary,
+    Expense,
     MedicalCode,
     MedicalEquipment,
     MedicalRecord,
     OperationalAlertsResponse,
+    ProfitLossReport,
     PurchaseOrder,
     ReceivePurchaseOrderLine,
     Supplier,
@@ -748,6 +752,43 @@ class ApiClient {
 
   async receivePurchaseOrder(id: string, items: ReceivePurchaseOrderLine[]): Promise<PurchaseOrder> {
     return this.request(`/purchase-orders/${id}/receive`, { method: "POST", body: { items } })
+  }
+
+  // Kas: pengeluaran
+  async getExpenses(): Promise<Expense[]> {
+    return this.request("/expenses")
+  }
+
+  async createExpense(expense: Omit<Expense, "id" | "createdAt" | "updatedAt">): Promise<Expense> {
+    return this.request("/expenses", { method: "POST", body: expense })
+  }
+
+  async updateExpense(id: string, expense: Partial<Expense>): Promise<Expense> {
+    return this.request(`/expenses/${id}`, { method: "PUT", body: expense })
+  }
+
+  async deleteExpense(id: string): Promise<void> {
+    return this.request(`/expenses/${id}`, { method: "DELETE" })
+  }
+
+  // Kas: tutup kasir
+  async getCashierClosings(): Promise<CashierClosing[]> {
+    return this.request("/cashier-closings")
+  }
+
+  async getCashierSummary(date: string): Promise<CashierDailySummary> {
+    return this.request(`/cashier/summary?date=${encodeURIComponent(date)}`)
+  }
+
+  async closeCashier(payload: { closingDate: string; cashierName: string; openingBalance: number; countedCashTotal: number; notes?: string }): Promise<CashierClosing> {
+    return this.request("/cashier/close", { method: "POST", body: payload })
+  }
+
+  // Laporan laba-rugi
+  async getProfitLossReport(filters?: { from?: string; to?: string }): Promise<ProfitLossReport> {
+    const entries = Object.entries(filters ?? {}).filter(([, value]) => Boolean(value)) as [string, string][]
+    const query = entries.length ? `?${new URLSearchParams(entries).toString()}` : ""
+    return this.request(`/reports/laba-rugi${query}`)
   }
 
   // Peringatan operasional
