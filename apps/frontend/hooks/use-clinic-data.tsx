@@ -39,6 +39,7 @@ import type {
     Expense,
     InpatientAdmission,
     InsuranceBridgeMember,
+    InsuranceClaim,
     InsuranceProfile,
     LabOrder,
     LabResult,
@@ -72,6 +73,7 @@ import {
     getDocuments,
     getExpenses,
     getInsuranceBridgeMembers,
+    getInsuranceClaims,
     getInsuranceProfiles,
     getLabOrders,
     getLabResults,
@@ -116,6 +118,7 @@ type CollectionType =
   | "pharmacy-requests"
   | "insurance-profiles"
   | "insurance-bridge-members"
+  | "insurance-claims"
   | "beds"
   | "inpatient-admissions"
   | "doctor-visit-notes"
@@ -149,6 +152,7 @@ type DataType =
   | PharmacyRequest
   | InsuranceProfile
   | InsuranceBridgeMember
+  | InsuranceClaim
   | Bed
   | InpatientAdmission
   | DoctorVisitNote
@@ -217,6 +221,7 @@ export function useClinicData<T extends DataType>(
       "pharmacy-requests": getPharmacyRequests as () => Promise<T[]>,
       "insurance-profiles": getInsuranceProfiles as () => Promise<T[]>,
       "insurance-bridge-members": getInsuranceBridgeMembers as () => Promise<T[]>,
+      "insurance-claims": getInsuranceClaims as () => Promise<T[]>,
       beds: getBeds as () => Promise<T[]>,
       "inpatient-admissions": getAdmissions as () => Promise<T[]>,
       "doctor-visit-notes": getVisitNotes as () => Promise<T[]>,

@@ -152,3 +152,120 @@ insuranceRouter.post(
     }
   }
 )
+
+/**
+ * @openapi
+ * /insurance/claims:
+ *   get:
+ *     tags: [Insurance]
+ *     summary: List klaim asuransi
+ *     responses:
+ *       200: { description: OK }
+ */
+insuranceRouter.get("/claims", requireInsuranceAccess, async (req, res, next) => {
+  try {
+    const data = await InsuranceService.listClaims()
+    sendSuccess(res, data)
+  } catch (error) {
+    next(error)
+  }
+})
+
+insuranceRouter.get("/claims/:id", requireInsuranceAccess, async (req, res, next) => {
+  try {
+    const claim = await InsuranceService.getClaim(req.params.id)
+    if (!claim) {
+      throw createHttpError(404, "Klaim tidak ditemukan")
+    }
+    sendSuccess(res, claim)
+  } catch (error) {
+    next(error)
+  }
+})
+
+/**
+ * @openapi
+ * /insurance/claims:
+ *   post:
+ *     tags: [Insurance]
+ *     summary: Buat klaim asuransi dari sebuah tagihan
+ *     responses:
+ *       201: { description: Created }
+ */
+insuranceRouter.post(
+  "/claims",
+  requireInsuranceAccess,
+  validate([
+    body("billingRecordId").isString().trim().notEmpty(),
+    body("provider").optional().isIn(["bpjs", "asuransi-swasta"]),
+    body("policyNumber").optional().isString(),
+    body("claimedAmount").optional().isFloat({ gt: 0 }),
+    body("notes").optional().isString(),
+  ]),
+  async (req, res, next) => {
+    try {
+      const created = await InsuranceService.createClaim(req.body)
+      sendSuccess(res, created, 201)
+    } catch (error) {
+      next(error)
+    }
+  }
+)
+
+insuranceRouter.put(
+  "/claims/:id",
+  requireInsuranceAccess,
+  validate([body().notEmpty().withMessage("Body request tidak boleh kosong")]),
+  async (req, res, next) => {
+    try {
+      const updated = await InsuranceService.updateClaim(req.params.id, req.body)
+      sendSuccess(res, updated)
+    } catch (error) {
+      next(error)
+    }
+  }
+)
+
+/**
+ * @openapi
+ * /insurance/claims/{id}/status:
+ *   post:
+ *     tags: [Insurance]
+ *     summary: Ubah status klaim (submitted/verified/approved/paid/rejected)
+ *     responses:
+ *       200: { description: OK }
+ *       409: { description: Transisi tidak diizinkan }
+ */
+insuranceRouter.post(
+  "/claims/:id/status",
+  requireInsuranceAccess,
+  validate([
+    body("status").isIn(["submitted", "verified", "approved", "paid", "rejected"]),
+    body("approvedAmount").optional().isFloat({ min: 0 }),
+    body("rejectionReason").optional().isString(),
+  ]),
+  async (req, res, next) => {
+    try {
+      const { status, approvedAmount, rejectionReason } = req.body
+      const updated = await InsuranceService.transitionClaim(req.params.id, status, {
+        approvedAmount: approvedAmount !== undefined ? Number(approvedAmount) : undefined,
+        rejectionReason,
+      })
+      sendSuccess(res, updated)
+    } catch (error) {
+      next(error)
+    }
+  }
+)
+
+insuranceRouter.delete("/claims/:id", requireInsuranceAccess, async (req, res, next) => {
+  try {
+    const deleted = await InsuranceService.deleteClaim(req.params.id)
+    if (!deleted) {
+      throw createHttpError(404, "Klaim tidak ditemukan")
+    }
+    return res.status(204).end()
+  } catch (error) {
+    next(error)
+  }
+})

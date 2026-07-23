@@ -4,6 +4,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -26,10 +27,11 @@ import {
     getPharmacyRequests,
     processPharmacyRequestWorkflow,
     returnPharmacyRequest,
+    updateMedicine,
     updatePharmacyRequest,
     verifyPharmacyRequestWorkflow,
 } from "@/lib/clinic-utils";
-import { AlertTriangle, Boxes, ClipboardList, Loader2, Package, RotateCw } from "lucide-react";
+import { AlertTriangle, Boxes, ClipboardList, Loader2, Package, Pencil, RotateCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 const pharmacyStatusOptions: { value: PharmacyRequest['status']; label: string }[] = [
@@ -42,6 +44,14 @@ const pharmacyStatusOptions: { value: PharmacyRequest['status']; label: string }
 
 const isDispensedStatus = (status: PharmacyRequest["status"]) => status === "dispensed" || status === "fulfilled"
 
+const getWorkflowHint = (status: PharmacyRequest["status"]) => {
+  if (status === "requested" || status === "pending") return "Langkah berikutnya: Verifikasi"
+  if (status === "verified") return "Langkah berikutnya: Proses"
+  if (status === "processing") return "Langkah berikutnya: Serahkan"
+  if (isDispensedStatus(status)) return "Resep sudah diserahkan; gunakan Retur Obat bila perlu."
+  return "Permintaan sudah dibatalkan."
+}
+
 const createEmptyEditForm = (): Partial<
   Pick<PharmacyRequest, "doctorName" | "verificationNotes" | "dispensingNotes">
 > => ({
@@ -50,6 +60,17 @@ const createEmptyEditForm = (): Partial<
   dispensingNotes: "",
 })
 
+type MedicineEditForm = Pick<
+  Medicine,
+  "name" | "stock" | "minStock" | "price" | "unit" | "expiryDate"
+>
+
+const toMedicineStatus = (stock: number, minStock: number): Medicine["status"] => {
+  if (stock === 0) return "Habis"
+  if (stock <= minStock) return "Stok Rendah"
+  return "Tersedia"
+}
+
 export default function FarmasiPage() {
   const [requests, setRequests] = useState<PharmacyRequest[]>([])
   const [medicines, setMedicines] = useState<Medicine[]>([])
@@ -57,6 +78,9 @@ export default function FarmasiPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [editingRequestId, setEditingRequestId] = useState<string | null>(null)
   const [editForm, setEditForm] = useState(createEmptyEditForm)
+  const [editingMedicine, setEditingMedicine] = useState<Medicine | null>(null)
+  const [medicineEditForm, setMedicineEditForm] = useState<MedicineEditForm | null>(null)
+  const [isSavingMedicine, setIsSavingMedicine] = useState(false)
   const [dialogAction, setDialogAction] = useState<{ type: 'delete' | 'return'; data: any; title: string; message: string; } | null>(null);
   const { toast } = useToast();
 
@@ -186,6 +210,90 @@ export default function FarmasiPage() {
       })
     } finally {
       setActionLoading(null)
+    }
+  }
+
+  const handleEditMedicine = (medicine: Medicine) => {
+    setEditingMedicine(medicine)
+    setMedicineEditForm({
+      name: medicine.name,
+      stock: medicine.stock,
+      minStock: medicine.minStock,
+      price: medicine.sellPrice ?? medicine.price,
+      unit: medicine.unit,
+      expiryDate: medicine.expiryDate.split("T")[0],
+    })
+  }
+
+  const resetMedicineEdit = () => {
+    setEditingMedicine(null)
+    setMedicineEditForm(null)
+  }
+
+  const handleSaveMedicine = async () => {
+    if (!editingMedicine || !medicineEditForm) return
+
+    const name = medicineEditForm.name.trim()
+    const stock = Number(medicineEditForm.stock)
+    const minStock = Number(medicineEditForm.minStock)
+    const price = Number(medicineEditForm.price)
+
+    if (
+      !name ||
+      !medicineEditForm.expiryDate ||
+      !medicineEditForm.unit.trim() ||
+      !Number.isFinite(stock) ||
+      !Number.isFinite(minStock) ||
+      !Number.isFinite(price) ||
+      stock < 0 ||
+      minStock < 0 ||
+      price < 0
+    ) {
+      toast({
+        title: "Data Obat Belum Valid",
+        description: "Lengkapi nama, satuan, tanggal kedaluwarsa, serta gunakan angka nol atau lebih untuk stok dan harga.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setIsSavingMedicine(true)
+    try {
+      const updated = await updateMedicine(editingMedicine.id, {
+        name,
+        stock,
+        minStock,
+        price,
+        sellPrice: price,
+        unit: medicineEditForm.unit.trim(),
+        expiryDate: medicineEditForm.expiryDate,
+        status: toMedicineStatus(stock, minStock),
+      })
+      setMedicines((previous) =>
+        previous.map((medicine) => (medicine.id === updated.id ? updated : medicine))
+      )
+      toast({
+        title: "Data Obat Diperbarui",
+        description: `${updated.name} berhasil menggantikan data sebelumnya.`,
+      })
+      resetMedicineEdit()
+    } catch (error) {
+      logClientError(error, {
+        module: "farmasi",
+        action: "memperbarui obat dari ringkasan stok",
+        entityId: editingMedicine.id,
+      })
+      toast({
+        title: "Gagal Memperbarui Obat",
+        description: createErrorDescription(error, {
+          module: "farmasi",
+          action: "memperbarui obat dari ringkasan stok",
+          entityId: editingMedicine.id,
+        }),
+        variant: "destructive",
+      })
+    } finally {
+      setIsSavingMedicine(false)
     }
   }
 
@@ -434,6 +542,9 @@ export default function FarmasiPage() {
                             Hapus
                           </Button>
                         </div>
+                        <p className="text-xs text-muted-foreground">
+                          {getWorkflowHint(request.status)}
+                        </p>
                       </TableCell>
                     </TableRow>
                   ))
@@ -444,12 +555,20 @@ export default function FarmasiPage() {
         </CardContent>
       </Card>
 
-      {editingRequestId && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Edit Permintaan Farmasi</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
+      <Dialog
+        open={editingRequestId !== null}
+        onOpenChange={(open) => {
+          if (!open) resetEditForm()
+        }}
+      >
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Edit Permintaan Farmasi</DialogTitle>
+            <DialogDescription>
+              Perbarui dokter penanggung jawab dan catatan permintaan farmasi.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label>Dokter Penanggung Jawab</Label>
@@ -490,20 +609,21 @@ export default function FarmasiPage() {
                 />
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                onClick={handleSaveEdit}
-                disabled={actionLoading === editingRequestId}
-              >
-                Perbarui Permintaan
-              </Button>
-              <Button variant="outline" onClick={resetEditForm}>
-                Batal
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={resetEditForm}>
+              Batal
+            </Button>
+            <Button
+              onClick={handleSaveEdit}
+              disabled={actionLoading === editingRequestId}
+            >
+              {actionLoading === editingRequestId && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Perbarui Permintaan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
         </TabsContent>
 
@@ -524,7 +644,15 @@ export default function FarmasiPage() {
                 <ul className="space-y-2">
                   {nearExpiry.map((medicine) => (
                     <li key={medicine.id} className="flex items-center justify-between gap-2">
-                      <span className="font-medium">{medicine.name}</span>
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto justify-start p-0 text-left font-medium"
+                        onClick={() => handleEditMedicine(medicine)}
+                      >
+                        {medicine.name}
+                        <Pencil className="ml-1.5 h-3.5 w-3.5" />
+                      </Button>
                       <span className="text-xs text-muted-foreground">
                         {medicine.expiryDate}
                       </span>
@@ -540,7 +668,15 @@ export default function FarmasiPage() {
                   .filter((medicine) => medicine.stock <= medicine.minStock)
                   .map((medicine) => (
                     <li key={medicine.id} className="flex items-center justify-between gap-2">
-                      <span>{medicine.name}</span>
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto justify-start p-0 text-left font-medium"
+                        onClick={() => handleEditMedicine(medicine)}
+                      >
+                        {medicine.name}
+                        <Pencil className="ml-1.5 h-3.5 w-3.5" />
+                      </Button>
                       <Badge className="bg-yellow-500/10 text-yellow-700 border-0">
                         {medicine.stock} tersisa
                       </Badge>
@@ -554,6 +690,115 @@ export default function FarmasiPage() {
         </TabsContent>
       </Tabs>
       </div>
+      <Dialog
+        open={editingMedicine !== null}
+        onOpenChange={(open) => {
+          if (!open && !isSavingMedicine) resetMedicineEdit()
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Data Obat</DialogTitle>
+            <DialogDescription>
+              Perubahan akan langsung menggantikan data {editingMedicine?.name} pada stok farmasi.
+            </DialogDescription>
+          </DialogHeader>
+          {medicineEditForm && (
+            <div className="grid gap-4 py-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="inventory-edit-name">Nama Obat</Label>
+                <Input
+                  id="inventory-edit-name"
+                  value={medicineEditForm.name}
+                  onChange={(event) =>
+                    setMedicineEditForm((previous) =>
+                      previous ? { ...previous, name: event.target.value } : previous
+                    )
+                  }
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="inventory-edit-stock">Stok</Label>
+                  <Input
+                    id="inventory-edit-stock"
+                    type="number"
+                    min="0"
+                    value={medicineEditForm.stock}
+                    onChange={(event) =>
+                      setMedicineEditForm((previous) =>
+                        previous ? { ...previous, stock: Number(event.target.value) } : previous
+                      )
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="inventory-edit-min-stock">Batas Stok Minimum</Label>
+                  <Input
+                    id="inventory-edit-min-stock"
+                    type="number"
+                    min="0"
+                    value={medicineEditForm.minStock}
+                    onChange={(event) =>
+                      setMedicineEditForm((previous) =>
+                        previous ? { ...previous, minStock: Number(event.target.value) } : previous
+                      )
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="inventory-edit-price">Harga Jual</Label>
+                  <Input
+                    id="inventory-edit-price"
+                    type="number"
+                    min="0"
+                    value={medicineEditForm.price}
+                    onChange={(event) =>
+                      setMedicineEditForm((previous) =>
+                        previous ? { ...previous, price: Number(event.target.value) } : previous
+                      )
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="inventory-edit-unit">Satuan</Label>
+                  <Input
+                    id="inventory-edit-unit"
+                    value={medicineEditForm.unit}
+                    onChange={(event) =>
+                      setMedicineEditForm((previous) =>
+                        previous ? { ...previous, unit: event.target.value } : previous
+                      )
+                    }
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="inventory-edit-expiry">Tanggal Kedaluwarsa</Label>
+                <Input
+                  id="inventory-edit-expiry"
+                  type="date"
+                  value={medicineEditForm.expiryDate}
+                  onChange={(event) =>
+                    setMedicineEditForm((previous) =>
+                      previous ? { ...previous, expiryDate: event.target.value } : previous
+                    )
+                  }
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={resetMedicineEdit} disabled={isSavingMedicine}>
+              Batal
+            </Button>
+            <Button onClick={handleSaveMedicine} disabled={isSavingMedicine}>
+              {isSavingMedicine && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Simpan Perubahan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <AlertDialog open={!!dialogAction} onOpenChange={(open) => !open && setDialogAction(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

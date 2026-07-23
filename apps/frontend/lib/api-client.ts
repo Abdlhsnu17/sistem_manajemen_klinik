@@ -12,6 +12,8 @@ import type {
     DocumentUpload,
     InpatientAdmission,
     InsuranceBridgeMember,
+    InsuranceClaim,
+    InsuranceClaimStatus,
     InsuranceProfile,
     LabOrder,
     LabResult,
@@ -832,6 +834,44 @@ class ApiClient {
       method: "POST",
       body: { participantNumber: memberNumber },
     })
+  }
+
+  // Insurance claims
+  async getInsuranceClaims(): Promise<InsuranceClaim[]> {
+    return this.request("/insurance/claims")
+  }
+
+  async getInsuranceClaim(id: string): Promise<InsuranceClaim> {
+    return this.request(`/insurance/claims/${id}`)
+  }
+
+  async createInsuranceClaim(payload: {
+    billingRecordId: string
+    provider?: InsuranceClaim["provider"]
+    policyNumber?: string
+    claimedAmount?: number
+    notes?: string
+  }): Promise<InsuranceClaim> {
+    return this.request("/insurance/claims", { method: "POST", body: payload })
+  }
+
+  async updateInsuranceClaim(id: string, payload: Partial<Pick<InsuranceClaim, "claimedAmount" | "policyNumber" | "notes">>): Promise<InsuranceClaim> {
+    return this.request(`/insurance/claims/${id}`, { method: "PUT", body: payload })
+  }
+
+  async updateInsuranceClaimStatus(
+    id: string,
+    status: Exclude<InsuranceClaimStatus, "draft">,
+    payload: { approvedAmount?: number; rejectionReason?: string } = {},
+  ): Promise<InsuranceClaim> {
+    return this.request(`/insurance/claims/${id}/status`, {
+      method: "POST",
+      body: { status, ...payload },
+    })
+  }
+
+  async deleteInsuranceClaim(id: string): Promise<void> {
+    return this.request(`/insurance/claims/${id}`, { method: "DELETE" })
   }
 
   // Referrals

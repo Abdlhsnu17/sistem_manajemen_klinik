@@ -23,6 +23,7 @@ export const COLLECTION_LABELS: Record<string, string> = {
   passwordResetRequests: "Permintaan Reset Kata Sandi",
   pharmacyRequests: "Permintaan Farmasi",
   insuranceProfiles: "Profil Asuransi",
+  insuranceClaims: "Klaim Asuransi",
   insuranceBridgeMembers: "Peserta Asuransi",
   beds: "Tempat Tidur",
   inpatientAdmissions: "Admisi Rawat Inap",

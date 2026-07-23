@@ -67,6 +67,9 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
   pharmacyRequests: { read: ["admin", "teknis", "dokter", "bidan", "perawat", "umum"], write: ["admin", "teknis"] },
   insuranceProfiles: { read: ["admin", "umum", "dokter", "bidan"], write: ["admin", "umum"] },
   insuranceBridgeMembers: { read: ["admin", "umum"], write: ["admin"] },
+  // insuranceClaims memakai custom router (routes/insurance.ts) karena punya state machine
+  // status klaim -> entri ini tak dipakai route generic tapi wajib ada agar Record exhaustive.
+  insuranceClaims: { read: ["admin", "umum"], write: ["admin", "umum"] },
   beds: { read: ["admin", "perawat", "dokter", "bidan"], write: ["admin", "perawat"] },
   inpatientAdmissions: {
     read: ["admin", "perawat", "dokter", "bidan"],

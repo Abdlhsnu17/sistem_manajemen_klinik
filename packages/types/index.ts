@@ -297,12 +297,19 @@ export type PaymentMethod =
   | "asuransi-syariah"
   | "bpjs"
 
+export type PaymentSource = "patient" | "insurance"
+
 export interface PaymentRecord {
   id: string
   medicalRecordId: string
   patientId: string
   amount: number
   method: PaymentMethod
+  /** Asal dana: "patient" (bayar sendiri) atau "insurance" (pencairan klaim
+   *  asuransi). Dana asuransi tidak dihitung sebagai kas kasir. Default "patient". */
+  paymentSource?: PaymentSource
+  /** Diisi saat pembayaran berasal dari pencairan sebuah klaim asuransi. */
+  insuranceClaimId?: string
   notes?: string
   createdAt: string
   paidAt: string
@@ -322,8 +329,44 @@ export interface BillingRecord {
   discount: number
   insuranceCoverage: number
   total: number
+  /** Total pembayaran dari pasien (di luar pencairan asuransi). */
   paidAmount: number
+  /** Total dana yang sudah diterima dari pihak asuransi. */
+  insurancePaidAmount: number
   status: "draft" | "calculated" | "waiting_payment" | "partially_paid" | "paid" | "claimed_to_insurance" | "cancelled"
+  notes?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type InsuranceClaimStatus =
+  | "draft"
+  | "submitted"
+  | "verified"
+  | "approved"
+  | "paid"
+  | "rejected"
+
+export interface InsuranceClaim {
+  id: string
+  billingRecordId: string
+  medicalRecordId: string
+  patientId: string
+  patientName: string
+  provider: "bpjs" | "asuransi-swasta"
+  policyNumber?: string
+  /** Nominal yang diajukan ke asuransi (default = insuranceCoverage tagihan). */
+  claimedAmount: number
+  /** Nominal yang disetujui asuransi (diisi saat status "approved"/"paid"). */
+  approvedAmount: number
+  status: InsuranceClaimStatus
+  /** Id PaymentRecord yang dibuat saat klaim dicairkan (status "paid"). */
+  paymentId?: string
+  submittedAt?: string
+  verifiedAt?: string
+  approvedAt?: string
+  paidAt?: string
+  rejectionReason?: string
   notes?: string
   createdAt: string
   updatedAt: string

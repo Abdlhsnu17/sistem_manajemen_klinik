@@ -1,4 +1,4 @@
-import type { BillingRecord, MedicalRecord, PaymentRecord, PharmacyRequest } from "../types";
+import type { BillingRecord, InsuranceClaim, MedicalRecord, PaymentRecord, PharmacyRequest } from "../types";
 import { now } from "../utils";
 import { createHttpError } from "../utils/httpError";
 import { CollectionService } from "./collectionService";
@@ -6,11 +6,23 @@ import { CollectionService } from "./collectionService";
 const DEFAULT_INPATIENT_DAILY_RATE = 250000
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 
-function calculateBillingStatus(total: number, paidAmount: number, hasInsurance = false): BillingRecord["status"] {
+/** Klaim yang sudah punya keputusan final dari asuransi (bukan lagi menunggu proses). */
+const SETTLED_CLAIM_STATUSES: InsuranceClaim["status"][] = ["paid", "rejected"]
+
+function isInsurancePayment(payment: Pick<PaymentRecord, "paymentSource">): boolean {
+  return payment.paymentSource === "insurance"
+}
+
+function calculateBillingStatus(
+  total: number,
+  patientPaid: number,
+  options: { hasInsurance: boolean; claimPending: boolean },
+): BillingRecord["status"] {
   if (total <= 0) return "calculated"
-  if (paidAmount >= total) return "paid"
-  if (paidAmount > 0) return "partially_paid"
-  return hasInsurance ? "claimed_to_insurance" : "waiting_payment"
+  if (patientPaid >= total) return "paid"
+  if (patientPaid > 0) return "partially_paid"
+  // Selama klaim asuransi belum ada keputusan final, tagihan pasien belum ditagihkan.
+  return options.hasInsurance && options.claimPending ? "claimed_to_insurance" : "waiting_payment"
 }
 
 function calculateAdmissionDays(admittedAt?: string, dischargedAt?: string) {
@@ -38,7 +50,7 @@ export class BillingService {
   }
 
   static async syncFromMedicalRecord(record: MedicalRecord) {
-    const [patients, appointments, services, medicines, payments, pharmacyRequests, insuranceProfiles, admissions, equipments] = await Promise.all([
+    const [patients, appointments, services, medicines, payments, pharmacyRequests, insuranceProfiles, admissions, equipments, insuranceClaims] = await Promise.all([
       CollectionService.list("patients"),
       CollectionService.list("appointments"),
       CollectionService.list("services"),
@@ -48,6 +60,7 @@ export class BillingService {
       CollectionService.list("insuranceProfiles"),
       CollectionService.list("inpatientAdmissions"),
       CollectionService.list("medicalEquipments"),
+      CollectionService.list("insuranceClaims"),
     ])
 
     const patient = patients.find((item) => item.id === record.patientId)
@@ -101,12 +114,37 @@ export class BillingService {
       return sum + (Number.isFinite(dailyRate) ? dailyRate : DEFAULT_INPATIENT_DAILY_RATE) * days
     }, 0)
 
-    const paidAmount = payments
-      .filter((payment) => payment.medicalRecordId === record.id)
+    const recordPayments = payments.filter((payment) => payment.medicalRecordId === record.id)
+    // Dana pasien dan dana asuransi dipisah: pembayaran asuransi tidak boleh
+    // dihitung menutup porsi tanggungan pasien (dan tidak masuk kas kasir).
+    const paidAmount = recordPayments
+      .filter((payment) => !isInsurancePayment(payment))
       .reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0)
+    const insurancePaidAmount = recordPayments
+      .filter((payment) => isInsurancePayment(payment))
+      .reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0)
+
     const insurance = insuranceProfiles.find((item) => item.patientId === record.patientId)
     const grossTotal = serviceCost + medicineCost + labCost + inpatientCost + equipmentCost
-    const insuranceCoverage = insurance ? Math.max(0, grossTotal * (1 - Math.min(insurance.rateMultiplier, 1))) : 0
+
+    // Porsi teoretis dari rateMultiplier profil asuransi (dipakai selama klaim
+    // belum ada keputusan final).
+    const theoreticalCoverage = insurance
+      ? Math.max(0, grossTotal * (1 - Math.min(insurance.rateMultiplier, 1)))
+      : 0
+
+    // Klaim final menentukan coverage sebenarnya: "paid" -> approvedAmount,
+    // "rejected" -> 0 (seluruh sisa jatuh ke pasien). Inilah penanganan selisih
+    // klaim ditolak / kurang bayar (Fase 4).
+    const claim = insuranceClaims.find((item) => item.medicalRecordId === record.id)
+    const claimSettled = claim ? SETTLED_CLAIM_STATUSES.includes(claim.status) : false
+    let insuranceCoverage = theoreticalCoverage
+    if (claim?.status === "paid") {
+      insuranceCoverage = Number(claim.approvedAmount ?? 0)
+    } else if (claim?.status === "rejected") {
+      insuranceCoverage = 0
+    }
+    insuranceCoverage = Math.max(0, Math.min(insuranceCoverage, grossTotal))
     const total = Math.max(0, grossTotal - insuranceCoverage)
 
     const payload: Partial<BillingRecord> = {
@@ -123,7 +161,11 @@ export class BillingService {
       insuranceCoverage,
       total,
       paidAmount,
-      status: calculateBillingStatus(total, paidAmount, Boolean(insurance)),
+      insurancePaidAmount,
+      status: calculateBillingStatus(total, paidAmount, {
+        hasInsurance: Boolean(insurance) || Boolean(claim),
+        claimPending: !claimSettled,
+      }),
       updatedAt: now(),
     }
 
@@ -176,19 +218,55 @@ export class BillingService {
       throw createHttpError(422, "Tagihan belum dapat dibuat untuk rekam medis ini.")
     }
 
-    const remainingAmount = Math.max(0, billing.total - billing.paidAmount)
+    const paymentSource = payload.paymentSource === "insurance" ? "insurance" : "patient"
+    // Pembayaran pasien dibatasi sisa tanggungan pasien; pembayaran asuransi
+    // dibatasi sisa coverage yang belum dicairkan.
+    const remainingAmount = paymentSource === "insurance"
+      ? Math.max(0, billing.insuranceCoverage - billing.insurancePaidAmount)
+      : Math.max(0, billing.total - billing.paidAmount)
     if (remainingAmount <= 0) {
-      throw createHttpError(409, "Tagihan sudah lunas.")
+      throw createHttpError(409, paymentSource === "insurance" ? "Coverage asuransi sudah cair penuh." : "Tagihan sudah lunas.")
     }
 
     const payment = await CollectionService.createItem("payments", {
       ...payload,
       patientId: record.patientId,
       medicalRecordId: record.id,
+      paymentSource,
       amount: Math.min(amount, remainingAmount),
       paidAt: payload.paidAt ?? now(),
     })
     await this.syncByRecordId(record.id)
+    return payment
+  }
+
+  /** Mencatat pencairan dana dari asuransi untuk sebuah rekam medis. Berbeda dari
+   *  recordPayment: nominal tidak dibatasi sisa tanggungan pasien, tapi tetap
+   *  ditandai paymentSource "insurance" agar tidak dihitung sebagai kas kasir. */
+  static async recordInsuranceDisbursement(payload: {
+    medicalRecordId: string
+    patientId: string
+    amount: number
+    method: PaymentRecord["method"]
+    insuranceClaimId?: string
+    notes?: string
+    paidAt?: string
+  }) {
+    const amount = Number(payload.amount)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw createHttpError(400, "Nominal pencairan asuransi harus lebih dari nol.")
+    }
+    const payment = await CollectionService.createItem("payments", {
+      medicalRecordId: payload.medicalRecordId,
+      patientId: payload.patientId,
+      amount,
+      method: payload.method,
+      paymentSource: "insurance",
+      insuranceClaimId: payload.insuranceClaimId,
+      notes: payload.notes,
+      paidAt: payload.paidAt ?? now(),
+    })
+    await this.syncByRecordId(payload.medicalRecordId)
     return payment
   }
 

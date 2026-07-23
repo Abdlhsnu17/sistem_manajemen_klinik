@@ -27,6 +27,8 @@ export type {
   EquipmentUsage,
   InpatientAdmission,
   InsuranceBridgeMember,
+  InsuranceClaim,
+  InsuranceClaimStatus,
   InsuranceProfile,
   LabOrder,
   LabResult,

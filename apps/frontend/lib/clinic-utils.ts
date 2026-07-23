@@ -22,6 +22,8 @@ import type {
     Expense,
     InpatientAdmission,
     InsuranceBridgeMember,
+    InsuranceClaim,
+    InsuranceClaimStatus,
     InsuranceProfile,
     LabOrder,
     LabResult,
@@ -866,6 +868,54 @@ export async function getInsuranceBridgeMembers(): Promise<InsuranceBridgeMember
 
 export async function verifyBpjsMember(participantNumber: string) {
   return apiClient.verifyBpjs(participantNumber)
+}
+
+// Klaim asuransi
+export async function getInsuranceClaims(): Promise<InsuranceClaim[]> {
+  const cached = cache.get<InsuranceClaim[]>("insuranceClaims")
+  if (cached) return cached
+  try {
+    const data = await apiClient.getInsuranceClaims()
+    cache.set("insuranceClaims", data)
+    return data
+  } catch (error) {
+    // Role tanpa akses klaim (mis. dokter/bidan) tetap bisa membuka halaman ini.
+    if (isForbiddenApiError(error)) {
+      return []
+    }
+    throw error
+  }
+}
+
+export async function createInsuranceClaim(payload: {
+  billingRecordId: string
+  provider?: InsuranceClaim["provider"]
+  policyNumber?: string
+  claimedAmount?: number
+  notes?: string
+}): Promise<InsuranceClaim> {
+  const created = await apiClient.createInsuranceClaim(payload)
+  cache.clear("insuranceClaims")
+  cache.clear("billingRecords")
+  return created
+}
+
+export async function updateInsuranceClaimStatus(
+  id: string,
+  status: Exclude<InsuranceClaimStatus, "draft">,
+  payload: { approvedAmount?: number; rejectionReason?: string } = {},
+): Promise<InsuranceClaim> {
+  const updated = await apiClient.updateInsuranceClaimStatus(id, status, payload)
+  cache.clear("insuranceClaims")
+  cache.clear("billingRecords")
+  cache.clear("payments")
+  return updated
+}
+
+export async function deleteInsuranceClaim(id: string): Promise<void> {
+  await apiClient.deleteInsuranceClaim(id)
+  cache.clear("insuranceClaims")
+  cache.clear("billingRecords")
 }
 
 // Master kode ICD-10/ICD-9-CM helpers

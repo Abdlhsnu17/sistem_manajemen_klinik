@@ -13,11 +13,6 @@ import {
     CommandItem,
     CommandList,
 } from "@/components/ui/command";
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from "@/components/ui/popover";
 import type { MedicalCode, MedicalCodeSystem } from "@/lib/auth-types";
 
 export interface SelectedMedicalCode {
@@ -70,7 +65,7 @@ export function MedicalCodePicker({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="w-full min-w-0 space-y-2">
       <div className="flex flex-wrap gap-2">
         {value.length === 0 ? (
           <span className="text-sm text-muted-foreground">Belum ada kode dipilih.</span>
@@ -94,26 +89,36 @@ export function MedicalCodePicker({
         )}
       </div>
       {!disabled && (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="outline" size="sm" role="combobox" aria-expanded={open}>
-              <Plus className="mr-2 h-4 w-4" />
-              Tambah Kode
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-[24rem] p-0" align="start">
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="box-border w-full min-w-0 justify-start"
+            role="combobox"
+            aria-expanded={open}
+            onClick={() => setOpen((current) => !current)}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            {open ? "Tutup Pilihan Kode" : "Tambah Kode"}
+          </Button>
+          {open && (
+            <div className="box-border w-full min-w-0 overflow-hidden rounded-lg border bg-popover shadow-sm">
             <Command
+              className="w-full min-w-0"
               filter={(itemValue, searchTerm) =>
-                itemValue.toLowerCase().includes(searchTerm.toLowerCase()) ? 1 : 0
+                itemValue.toLocaleLowerCase("id-ID").includes(searchTerm.toLocaleLowerCase("id-ID"))
+                  ? 1
+                  : 0
               }
             >
-              <CommandInput placeholder={placeholder} />
-              <CommandList>
+              <CommandInput className="w-full min-w-0" placeholder={placeholder} />
+              <CommandList className="max-h-64 w-full">
                 <CommandEmpty>{emptyMessage}</CommandEmpty>
                 <CommandGroup>
                   {options.map((item) => (
                     <CommandItem
                       key={item.id}
+                      className="w-full"
                       value={`${item.code} ${item.name} ${item.category ?? ""}`}
                       onSelect={() => addCode(item)}
                     >
@@ -130,8 +135,9 @@ export function MedicalCodePicker({
                 </CommandGroup>
               </CommandList>
             </Command>
-          </PopoverContent>
-        </Popover>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

@@ -19,7 +19,11 @@ export class CashierService {
       CollectionService.list("expenses"),
     ])
 
-    const dayPayments = payments.filter((payment) => paymentDate(payment) === target)
+    // Pencairan dana dari asuransi bukan transaksi loket kasir, jadi tidak
+    // dihitung sebagai kas masuk (tunai maupun non-tunai) pada tutup kas.
+    const dayPayments = payments.filter(
+      (payment) => paymentDate(payment) === target && payment.paymentSource !== "insurance",
+    )
     const systemCashTotal = dayPayments
       .filter((payment) => payment.method === "tunai")
       .reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0)

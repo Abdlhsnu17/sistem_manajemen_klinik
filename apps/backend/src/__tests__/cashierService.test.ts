@@ -23,6 +23,8 @@ describe("CashierService", () => {
         { amount: 100000, method: "tunai", paidAt: "2026-07-22T09:00:00.000Z" },
         { amount: 50000, method: "qris", paidAt: "2026-07-22T10:00:00.000Z" },
         { amount: 20000, method: "tunai", paidAt: "2026-07-21T10:00:00.000Z" },
+        // Pencairan asuransi tidak boleh dihitung sebagai kas kasir.
+        { amount: 500000, method: "bpjs", paymentSource: "insurance", paidAt: "2026-07-22T11:00:00.000Z" },
       ],
       [{ amount: 30000, paymentMethod: "tunai", date: "2026-07-22" }],
     )
