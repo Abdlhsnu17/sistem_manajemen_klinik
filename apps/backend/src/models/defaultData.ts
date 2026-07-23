@@ -28,10 +28,10 @@ import type {
   ReferralFacility,
   SatisfactionSurvey,
   Service,
-  Supplier,
   User,
 } from "../types"
 import { defaultMedicalCodes } from "./seed/medicalCodes"
+import { defaultSuppliers } from "./seed/suppliers"
 
 export const DEFAULT_ADMIN_USER: User = {
   id: "usr-admin-001",
@@ -85,7 +85,6 @@ const defaultRadiologyOrders: RadiologyOrder[] = []
 const defaultClinicalDocuments: ClinicalDocument[] = []
 const defaultReferralFacilities: ReferralFacility[] = []
 const defaultReferrals: Referral[] = []
-const defaultSuppliers: Supplier[] = []
 const defaultPurchaseOrders: PurchaseOrder[] = []
 const defaultExpenses: Expense[] = []
 const defaultCashierClosings: CashierClosing[] = []

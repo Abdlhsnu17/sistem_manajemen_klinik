@@ -277,6 +277,7 @@ const createTableStatements = [
   `CREATE TABLE IF NOT EXISTS stock_movements (
     id bigint NOT NULL AUTO_INCREMENT,
     medicineId varchar(64) NOT NULL,
+    batchId varchar(64) DEFAULT NULL,
     quantityChange int NOT NULL,
     reason varchar(32) NOT NULL,
     referenceId varchar(64) DEFAULT NULL,
@@ -285,6 +286,23 @@ const createTableStatements = [
     PRIMARY KEY (id),
     KEY idx_stock_movements_medicineId (medicineId),
     KEY idx_stock_movements_createdAt (createdAt)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS medicine_batches (
+    id varchar(64) NOT NULL,
+    medicineId varchar(64) NOT NULL,
+    batchNumber varchar(128) NOT NULL,
+    expiryDate date NOT NULL,
+    quantity int NOT NULL DEFAULT 0,
+    initialQuantity int NOT NULL DEFAULT 0,
+    buyPrice decimal(14,2) NOT NULL DEFAULT 0.00,
+    supplier varchar(128) DEFAULT NULL,
+    notes text DEFAULT NULL,
+    receivedAt datetime NOT NULL DEFAULT current_timestamp(),
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_medicine_batches_medicineId (medicineId),
+    KEY idx_medicine_batches_expiryDate (expiryDate)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
   `CREATE TABLE IF NOT EXISTS medical_equipments (
     id varchar(64) NOT NULL,
@@ -696,6 +714,9 @@ const createTableStatements = [
 ]
 
 const requiredColumns: Record<string, Record<string, string>> = {
+  stock_movements: {
+    batchId: "varchar(64) DEFAULT NULL",
+  },
   services: {
     applicableSpecializations: "longtext DEFAULT NULL",
   },
