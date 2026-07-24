@@ -333,26 +333,26 @@ export default function PengaturanPage() {
       <Tabs defaultValue="akun" className="gap-4">
         <TabsList
           className={cn(
-            "neumorphic-surface grid h-auto w-full grid-cols-2 gap-2 rounded-2xl bg-card p-2",
+            "grid w-full grid-cols-2",
             hasAdminAccess(currentUser) ? "sm:grid-cols-4" : "sm:grid-cols-2"
           )}
         >
-          <TabsTrigger value="akun" className="h-10 w-full px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+          <TabsTrigger value="akun">
             <UserIcon className="h-4 w-4" />
             Akun
           </TabsTrigger>
           {hasAdminAccess(currentUser) && (
-            <TabsTrigger value="klinik" className="h-10 w-full px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            <TabsTrigger value="klinik">
               <Building2 className="h-4 w-4" />
               Profil Klinik
             </TabsTrigger>
           )}
-          <TabsTrigger value="tampilan" className="h-10 w-full px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+          <TabsTrigger value="tampilan">
             <Palette className="h-4 w-4" />
             Tampilan
           </TabsTrigger>
           {hasAdminAccess(currentUser) && (
-            <TabsTrigger value="sistem" className="h-10 w-full px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            <TabsTrigger value="sistem">
               <Info className="h-4 w-4" />
               Sistem
             </TabsTrigger>

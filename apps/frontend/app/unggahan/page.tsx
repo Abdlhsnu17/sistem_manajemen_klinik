@@ -178,18 +178,14 @@ export default function UnggahanPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
-        <TabsList className="neumorphic-surface grid h-auto w-full grid-cols-2 gap-2 rounded-2xl bg-card p-2">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger
-            value="unggah-dokumen"
-            className="h-11 w-full rounded-xl px-4 text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-base"
-          >
+            value="unggah-dokumen"          >
             <UploadCloud className="h-4 w-4" />
             Unggah Dokumen
           </TabsTrigger>
           <TabsTrigger
-            value="hasil-unggah"
-            className="h-11 w-full rounded-xl px-4 text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-base"
-          >
+            value="hasil-unggah"          >
             <Download className="h-4 w-4" />
             Hasil Unggah
           </TabsTrigger>

@@ -275,18 +275,14 @@ export default function AsuransiPage() {
       </div>
 
       <Tabs defaultValue="profil-penjamin" className="gap-4">
-        <TabsList className="neumorphic-surface grid h-auto w-full grid-cols-2 gap-2 rounded-2xl bg-card p-2">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger
-            value="profil-penjamin"
-            className="h-11 w-full rounded-xl px-4 text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-base"
-          >
+            value="profil-penjamin"          >
             <ShieldCheck className="h-4 w-4" />
             Profil Penjamin
           </TabsTrigger>
           <TabsTrigger
-            value="klaim-asuransi"
-            className="h-11 w-full rounded-xl px-4 text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-base"
-          >
+            value="klaim-asuransi"          >
             <Banknote className="h-4 w-4" />
             Klaim Asuransi
           </TabsTrigger>

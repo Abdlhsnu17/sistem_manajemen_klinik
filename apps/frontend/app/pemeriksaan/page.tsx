@@ -849,13 +849,13 @@ export default function RekamMedisPage() {
 
               {(selectedAppointment || editingRecord) && (
                 <Tabs value={activeExamTab} onValueChange={setActiveExamTab} className="w-full min-w-0">
-                  <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
-                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="info">Diagnosis</TabsTrigger>
-                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="vitals">Vital Signs</TabsTrigger>
-                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="codes">Kode & Kondisi</TabsTrigger>
-                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="prescription">Resep Obat</TabsTrigger>
-                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="equipment">Alat Medis</TabsTrigger>
-                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="decision">Keputusan</TabsTrigger>
+                  <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+                    <TabsTrigger value="info">Diagnosis</TabsTrigger>
+                    <TabsTrigger value="vitals">Vital Signs</TabsTrigger>
+                    <TabsTrigger value="codes">Kode &amp; Kondisi</TabsTrigger>
+                    <TabsTrigger value="prescription">Resep Obat</TabsTrigger>
+                    <TabsTrigger value="equipment">Alat Medis</TabsTrigger>
+                    <TabsTrigger value="decision">Keputusan</TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="info" className="space-y-4 mt-4">

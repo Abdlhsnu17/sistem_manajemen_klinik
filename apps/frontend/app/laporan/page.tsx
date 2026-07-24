@@ -119,32 +119,24 @@ export default function LaporanPage() {
       )}
 
       <Tabs defaultValue="ringkasan" className="gap-4">
-        <TabsList className="neumorphic-surface grid h-auto w-full grid-cols-2 gap-2 rounded-2xl bg-card p-2 sm:grid-cols-4">
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
           <TabsTrigger
-            value="ringkasan"
-            className="h-11 w-full rounded-xl px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-          >
+            value="ringkasan"          >
             <ChartBar className="h-4 w-4" />
             Ringkasan
           </TabsTrigger>
           <TabsTrigger
-            value="klinis"
-            className="h-11 w-full rounded-xl px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-          >
+            value="klinis"          >
             <Stethoscope className="h-4 w-4" />
             Klinis
           </TabsTrigger>
           <TabsTrigger
-            value="kinerja"
-            className="h-11 w-full rounded-xl px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-          >
+            value="kinerja"          >
             <Activity className="h-4 w-4" />
             Kinerja
           </TabsTrigger>
           <TabsTrigger
-            value="pendapatan"
-            className="h-11 w-full rounded-xl px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-          >
+            value="pendapatan"          >
             <Wallet className="h-4 w-4" />
             Pendapatan
           </TabsTrigger>

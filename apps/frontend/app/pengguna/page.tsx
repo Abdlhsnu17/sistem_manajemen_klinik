@@ -278,18 +278,14 @@ export default function PenggunaPage() {
   return (
     <TooltipProvider>
     <Tabs defaultValue="daftar-pengguna" className="space-y-5">
-      <TabsList className="neumorphic-surface grid h-auto w-full grid-cols-2 gap-2 rounded-[1.25rem] bg-card p-2">
+      <TabsList className="grid w-full grid-cols-2">
         <TabsTrigger
-          value="daftar-pengguna"
-          className="h-11 w-full rounded-xl px-4 text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-base"
-        >
+          value="daftar-pengguna"        >
           <Users className="h-5 w-5" />
           Daftar Pengguna
         </TabsTrigger>
         <TabsTrigger
-          value="hak-akses-role"
-          className="h-11 w-full rounded-xl px-4 text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-base"
-        >
+          value="hak-akses-role"        >
           <ShieldCheck className="h-5 w-5" />
           Hak Akses Role
         </TabsTrigger>
