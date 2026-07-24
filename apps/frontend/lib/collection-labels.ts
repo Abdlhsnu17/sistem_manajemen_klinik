@@ -1,6 +1,6 @@
 /**
  * Nama koleksi yang disimpan backend (lihat models/defaultData.ts) dalam bentuk
- * yang bisa dibaca staf klinik. Dipakai di Jejak Audit agar tabel tidak
+ * yang bisa dibaca staf klinik. Dipakai di Riwayat Aktivitas agar tabel tidak
  * menampilkan identifier teknis seperti "inpatientAdmissions".
  */
 export const COLLECTION_LABELS: Record<string, string> = {
@@ -32,5 +32,5 @@ export const COLLECTION_LABELS: Record<string, string> = {
   satisfactionSurveys: "Survei Kepuasan",
   clinicSettings: "Pengaturan Klinik",
   documents: "Unggahan Dokumen",
-  auditLogs: "Jejak Audit",
+  auditLogs: "Riwayat Aktivitas",
 };

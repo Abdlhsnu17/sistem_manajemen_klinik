@@ -105,7 +105,7 @@ export default function AuditLogPage() {
     [selectedLog]
   );
 
-  if (loading) return <DataLoading message="Memuat jejak audit..." />;
+  if (loading) return <DataLoading message="Memuat riwayat aktivitas..." />;
   if (error) return <DataError error={error} onRetry={refetch} />;
 
   return (
@@ -114,7 +114,7 @@ export default function AuditLogPage() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
             <History className="h-6 w-6 text-primary" />
-            Jejak Audit
+            Riwayat Aktivitas
           </h1>
           <p className="text-muted-foreground">
             Riwayat setiap perubahan data yang tercatat sistem, lengkap dengan pelaku dan nilai sebelum/sesudah.

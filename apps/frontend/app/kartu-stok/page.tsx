@@ -739,7 +739,7 @@ export default function KartuStokPage() {
           <DialogHeader>
             <DialogTitle>Koreksi Stok Obat</DialogTitle>
             <DialogDescription>
-              Setiap koreksi tercatat permanen di kartu stok dan jejak audit.
+              Setiap koreksi tercatat permanen di kartu stok dan riwayat aktivitas.
             </DialogDescription>
           </DialogHeader>
 

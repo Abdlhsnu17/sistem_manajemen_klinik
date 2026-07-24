@@ -291,8 +291,8 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-primary/10 text-primary",
       },
       {
-        title: "Jejak Audit",
-        shortTitle: "Jejak Audit",
+        title: "Riwayat Aktivitas",
+        shortTitle: "Riwayat Aktivitas",
         description: "Telusuri riwayat perubahan data beserta pelakunya.",
         href: "/audit-log",
         icon: History,
