@@ -28,13 +28,22 @@ import {
     FlaskConical,
     PackageCheck,
     ReceiptText,
-    Stethoscope,
     Users,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+
+// Warna aksen ikon tahapan, dirotasi berdasarkan urutan modul.
+const STAGE_TONES = [
+  "text-chart-1",
+  "text-chart-2",
+  "text-chart-3",
+  "text-chart-4",
+  "text-chart-5",
+  "text-primary",
+]
 
 type OperationalStage = {
   title: string
@@ -84,12 +93,7 @@ export default function DashboardPage() {
     () => allowedModuleSections.reduce((total, section) => total + section.items.length, 0),
     [allowedModuleSections],
   )
-  const allowedModuleHrefSet = useMemo(
-    () => new Set(allowedModuleSections.flatMap((section) => section.items.map((item) => item.href))),
-    [allowedModuleSections],
-  )
-
-  const { stats, operationalStages } = useMemo(() => {
+  const { stats, stageDetailByHref } = useMemo(() => {
     const thisMonth = new Date()
     thisMonth.setDate(1)
     const newPatientsThisMonth = patientsList.filter(
@@ -139,66 +143,23 @@ export default function DashboardPage() {
         pendingNotifications,
       }
 
-    const stages: OperationalStage[] = [
-      {
-        title: "Pendaftaran",
-        description: "Registrasi baru/lama dan check in pasien.",
-        href: "/antrian",
-        value: nextStats.todayAppointments,
-        detail: `${nextStats.waitingQueue} menunggu`,
-        icon: CalendarDays,
-        toneClassName: "text-chart-4",
-      },
-      {
-        title: "Pemeriksaan",
-        description: "Pasien dipanggil, diperiksa, lalu diputuskan pulang/kontrol/rujuk/lab/resep/rawat inap.",
-        href: "/pemeriksaan",
-        value: nextStats.inProgress,
-        detail: `${nextStats.completed} selesai hari ini`,
-        icon: Stethoscope,
-        toneClassName: "text-chart-5",
-      },
-      {
-        title: "Laboratorium",
-        description: "Permintaan, input hasil, validasi, dan riwayat hasil lab.",
-        href: "/laboratorium",
-        value: nextStats.todayLabResults,
-        detail: `${nextStats.pendingLabResults} perlu hasil`,
-        icon: FlaskConical,
-        toneClassName: "text-chart-3",
-      },
-      {
-        title: "Farmasi",
-        description: "Resep masuk, verifikasi, racikan, penyerahan, retur, dan riwayat.",
-        href: "/farmasi",
-        value: nextStats.activePharmacyRequests,
-        detail: `${nextStats.completedPharmacyRequests} selesai`,
-        icon: PackageCheck,
-        toneClassName: "text-chart-2",
-      },
-      {
-        title: "Rawat Inap",
-        description: "Waiting admission, pilih kamar/bed, admisi, monitoring, dan pulang.",
-        href: "/rawat-inap",
-        value: nextStats.activeAdmissions,
-        detail: `${nextStats.availableBeds} bed tersedia`,
-        icon: BedDouble,
-        toneClassName: "text-chart-2",
-      },
-      {
-        title: "Pembayaran",
-        description: "Kasir, tagihan, pembayaran, piutang, refund, dan riwayat.",
-        href: "/pembayaran",
-        value: nextStats.todayPayments,
-        detail: `Rp ${nextStats.todayRevenue.toLocaleString("id-ID")}`,
-        icon: ReceiptText,
-        toneClassName: "text-primary",
-      },
-    ]
+    // Statistik yang tersedia dipetakan berdasarkan href modul. Modul tanpa
+    // statistik akan ditampilkan sebagai tahapan biasa (lihat visibleOperationalStages).
+    const stageDetailByHref: Record<string, { value: number | string; detail: string }> = {
+      "/antrian": { value: nextStats.todayAppointments, detail: `${nextStats.waitingQueue} menunggu` },
+      "/pasien": { value: nextStats.totalPatients, detail: `${nextStats.newPatientsThisMonth} baru bln ini` },
+      "/dokter": { value: nextStats.totalDoctors, detail: `${nextStats.activeDoctors} aktif` },
+      "/pemeriksaan": { value: nextStats.inProgress, detail: `${nextStats.completed} selesai hari ini` },
+      "/laboratorium": { value: nextStats.todayLabResults, detail: `${nextStats.pendingLabResults} perlu hasil` },
+      "/farmasi": { value: nextStats.activePharmacyRequests, detail: `${nextStats.completedPharmacyRequests} selesai` },
+      "/rawat-inap": { value: nextStats.activeAdmissions, detail: `${nextStats.availableBeds} bed tersedia` },
+      "/pembayaran": { value: nextStats.todayPayments, detail: `Rp ${nextStats.todayRevenue.toLocaleString("id-ID")}` },
+      "/peringatan": { value: nextStats.pendingNotifications, detail: "notifikasi menunggu" },
+    }
 
     return {
       stats: nextStats,
-      operationalStages: stages,
+      stageDetailByHref,
     }
   }, [
     patientsList,
@@ -300,7 +261,22 @@ export default function DashboardPage() {
   if (isLoading) return <DataLoading />
   if (combinedError) return <DataError error={combinedError} onRetry={handleRetry} />
 
-  const visibleOperationalStages = operationalStages.filter((stage) => allowedModuleHrefSet.has(stage.href))
+  // Semua modul yang boleh diakses peran ditampilkan sebagai tahapan alur, diperkaya
+  // statistik harian bila tersedia; sisanya menjadi pintasan modul biasa.
+  const visibleOperationalStages: OperationalStage[] = allowedModuleSections
+    .flatMap((section) => section.items)
+    .map((item, index) => {
+      const stat = stageDetailByHref[item.href]
+      return {
+        title: item.title,
+        description: item.description,
+        href: item.href,
+        value: stat?.value ?? "—",
+        detail: stat?.detail ?? "Buka modul",
+        icon: item.icon,
+        toneClassName: STAGE_TONES[index % STAGE_TONES.length],
+      }
+    })
   const statCards = [
     {
       title: "Pasien Hari Ini",
@@ -453,6 +429,11 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
+      {(() => {
+        // Kolom "Menu Utama" (Dashboard & Pendaftaran) tidak ditampilkan di grid kelompok modul.
+        const moduleGridSections = allowedModuleSections.filter((section) => section.id !== "menu-utama")
+        const moduleGridCount = moduleGridSections.reduce((total, section) => total + section.items.length, 0)
+        return (
       <section aria-labelledby="module-heading" className="space-y-3">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
@@ -462,11 +443,11 @@ export default function DashboardPage() {
             <p className="mt-1 text-sm text-muted-foreground">Pilih fitur berdasarkan kelompok kerja.</p>
           </div>
           <Badge variant="secondary" className="w-fit rounded-full px-3 py-1">
-            {allowedModuleSections.length} kelompok · {allowedModuleCount} modul
+            {moduleGridSections.length} kelompok · {moduleGridCount} modul
           </Badge>
         </div>
         <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {allowedModuleSections.map((section) => (
+          {moduleGridSections.map((section) => (
             <Card key={section.id} className="h-full gap-2 rounded-2xl px-3.5 py-3.5 shadow-sm">
               <CardHeader className="pb-2.5">
                 <div className="flex items-center justify-between gap-3">
@@ -500,6 +481,8 @@ export default function DashboardPage() {
           ))}
         </div>
       </section>
+        )
+      })()}
     </div>
   )
 }
