@@ -124,6 +124,17 @@ const createEmptyTriageForm = (): TriageForm => ({
   respiratoryRate: "",
 })
 
+const getTriageVitalSigns = (appointment?: Appointment | null): VitalSigns => ({
+  bloodPressure: appointment?.triage?.vitalSigns?.bloodPressure ?? "",
+  heartRate: appointment?.triage?.vitalSigns?.heartRate ?? "",
+  temperature: appointment?.triage?.vitalSigns?.temperature ?? "",
+  bloodGlucose: appointment?.triage?.vitalSigns?.bloodGlucose ?? "",
+  oxygenSaturation: appointment?.triage?.vitalSigns?.oxygenSaturation ?? "",
+  weight: appointment?.triage?.vitalSigns?.weight ?? "",
+  height: appointment?.triage?.vitalSigns?.height ?? "",
+  respiratoryRate: appointment?.triage?.vitalSigns?.respiratoryRate ?? "",
+})
+
 export default function RekamMedisPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -187,7 +198,13 @@ export default function RekamMedisPage() {
     if (appt?.status === "Dipanggil") {
       try {
         const startedAppointment = await startVisitExamWorkflow(appointmentId)
-        appt = { ...appt, ...startedAppointment }
+        appt = {
+          ...appt,
+          ...startedAppointment,
+          // Status kunjungan berubah, tetapi hasil triase harus tetap menjadi
+          // nilai awal pemeriksaan dokter.
+          triage: startedAppointment.triage ?? appt.triage,
+        }
         await refetchAppointments()
       } catch (error) {
         console.error("Gagal memulai pemeriksaan dari Ruang Pemeriksaan:", error)
@@ -203,21 +220,9 @@ export default function RekamMedisPage() {
     setFormData((currentFormData) => ({
       ...currentFormData,
       appointmentId,
-      // Otomatis isi keluhan dari data triase jika ada
-      symptoms: appt?.triage?.complaints ?? currentFormData.symptoms,
+      symptoms: appt?.triage?.complaints ?? "",
     }))
-    if (appt?.triage?.vitalSigns) {
-      setVitalSigns({
-        bloodPressure: appt.triage.vitalSigns.bloodPressure ?? "",
-        heartRate: appt.triage.vitalSigns.heartRate ?? "",
-        temperature: appt.triage.vitalSigns.temperature ?? "",
-        bloodGlucose: appt.triage.vitalSigns.bloodGlucose ?? "",
-        oxygenSaturation: appt.triage.vitalSigns.oxygenSaturation ?? "",
-        weight: appt.triage.vitalSigns.weight ?? "",
-        height: appt.triage.vitalSigns.height ?? "",
-        respiratoryRate: appt.triage.vitalSigns.respiratoryRate ?? "",
-      })
-    }
+    setVitalSigns(getTriageVitalSigns(appt))
     if (openDialog) {
       setIsDialogOpen(true)
     }
@@ -1628,7 +1633,7 @@ export default function RekamMedisPage() {
               ))}
             </div>
             <div className="space-y-2">
-              <Label>Catatan Perawat/Bidan</Label>
+              <Label>Catatan</Label>
               <Textarea value={triageForm.notes} onChange={(event) => setTriageForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Catatan risiko atau perhatian khusus untuk dokter" />
             </div>
             <DialogFooter>

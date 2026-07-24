@@ -372,6 +372,39 @@ CREATE TABLE IF NOT EXISTS `clinical_documents` (
   PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+DROP TABLE IF EXISTS `informed_consents`;
+CREATE TABLE IF NOT EXISTS `informed_consents` (
+  id varchar(64) NOT NULL,
+  patientId varchar(64) NOT NULL,
+  patientName varchar(128) NOT NULL,
+  medicalRecordId varchar(64) DEFAULT NULL,
+  admissionId varchar(64) DEFAULT NULL,
+  consentType varchar(32) NOT NULL DEFAULT 'tindakan-medis',
+  procedureName varchar(255) NOT NULL,
+  procedureCode varchar(32) DEFAULT NULL,
+  doctorId varchar(64) DEFAULT NULL,
+  doctorName varchar(128) DEFAULT NULL,
+  diagnosis text DEFAULT NULL,
+  indication text DEFAULT NULL,
+  risks text DEFAULT NULL,
+  alternatives text DEFAULT NULL,
+  prognosis text DEFAULT NULL,
+  grantedBy varchar(16) NOT NULL DEFAULT 'pasien',
+  guardianName varchar(128) DEFAULT NULL,
+  guardianRelation varchar(64) DEFAULT NULL,
+  guardianNik varchar(32) DEFAULT NULL,
+  witnessName varchar(128) DEFAULT NULL,
+  decision varchar(16) NOT NULL DEFAULT 'setuju',
+  status varchar(16) NOT NULL DEFAULT 'draft',
+  signedAt datetime DEFAULT NULL,
+  signedLocation varchar(160) DEFAULT NULL,
+  notes text DEFAULT NULL,
+  createdAt datetime NOT NULL DEFAULT current_timestamp(),
+  updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (id),
+  KEY idx_informed_consents_patient (patientId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- =====================================================================
 -- 4. FARMASI & OBAT
 -- =====================================================================
