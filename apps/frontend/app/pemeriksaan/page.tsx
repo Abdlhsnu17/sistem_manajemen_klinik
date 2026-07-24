@@ -393,7 +393,8 @@ export default function RekamMedisPage() {
     ].filter((field): field is string => Boolean(field))
 
     if (missingFields.length > 0) {
-      setActiveExamTab("info")
+      const diagnosisIncomplete = !formData.symptoms.trim() || !diagnosis
+      setActiveExamTab(diagnosisIncomplete ? "info" : "codes")
       const message = `Lengkapi terlebih dahulu: ${missingFields.join(", ")}.`
       setExamValidationMessage(message)
       toast({
@@ -405,7 +406,7 @@ export default function RekamMedisPage() {
     }
 
     if (clinicalDecision === "referral" && !referralDestination.trim()) {
-      setActiveExamTab("info")
+      setActiveExamTab("decision")
       setExamValidationMessage("Isi fasilitas atau tujuan rujukan sebelum menyimpan pemeriksaan.")
       toast({
         title: "Tujuan Rujukan Belum Diisi",
@@ -784,7 +785,7 @@ export default function RekamMedisPage() {
               Pemeriksaan Dokter
             </Button>
           </DialogTrigger>
-        <DialogContent className="max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl overflow-x-hidden overflow-y-auto">
+        <DialogContent className="max-h-[90vh] w-[calc(100%-2rem)] max-w-6xl overflow-x-hidden overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {isEditMode ? "Perbarui Hasil Pemeriksaan" : "Mulai Pemeriksaan Dokter"}
@@ -848,11 +849,13 @@ export default function RekamMedisPage() {
 
               {(selectedAppointment || editingRecord) && (
                 <Tabs value={activeExamTab} onValueChange={setActiveExamTab} className="w-full min-w-0">
-                  <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
-                    <TabsTrigger value="info">Diagnosis</TabsTrigger>
-                    <TabsTrigger value="vitals">Vital Signs</TabsTrigger>
-                    <TabsTrigger value="prescription">Resep Obat</TabsTrigger>
-                    <TabsTrigger value="equipment">Alat Medis</TabsTrigger>
+                  <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="info">Diagnosis</TabsTrigger>
+                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="vitals">Vital Signs</TabsTrigger>
+                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="codes">Kode & Kondisi</TabsTrigger>
+                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="prescription">Resep Obat</TabsTrigger>
+                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="equipment">Alat Medis</TabsTrigger>
+                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="decision">Keputusan</TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="info" className="space-y-4 mt-4">
@@ -912,124 +915,6 @@ export default function RekamMedisPage() {
                       />
                     </div>
 
-                    <div className="space-y-2">
-                      <Label>Kode Diagnosa (ICD-10)</Label>
-                      <MedicalCodePicker
-                        system="icd10"
-                        codes={medicalCodes}
-                        value={diagnosisCodes}
-                        onChange={setDiagnosisCodes}
-                        placeholder="Cari kode/nama diagnosa ICD-10..."
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="treatment">Tindakan / Penanganan *</Label>
-                      <Textarea
-                        id="treatment"
-                        value={formData.treatment}
-                        onChange={(e) =>
-                          setFormData({ ...formData, treatment: e.target.value })
-                        }
-                        placeholder="Tuliskan tindakan yang diberikan"
-                        required
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Kode Tindakan (ICD-9-CM)</Label>
-                      <MedicalCodePicker
-                        system="icd9cm"
-                        codes={medicalCodes}
-                        value={procedureCodes}
-                        onChange={setProcedureCodes}
-                        placeholder="Cari kode/nama tindakan ICD-9-CM..."
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="notes">Catatan Tambahan</Label>
-                      <Textarea
-                        id="notes"
-                        value={formData.notes}
-                        onChange={(e) =>
-                          setFormData({ ...formData, notes: e.target.value })
-                        }
-                        placeholder="Catatan lainnya (opsional)"
-                      />
-                    </div>
-
-                    <div className="mt-4 space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="clinical-decision" className="font-medium text-primary">
-                          Keputusan Dokter
-                        </Label>
-                        <Select
-                          value={clinicalDecision}
-                          onValueChange={(value) => setClinicalDecision(value as ClinicalDecision)}
-                        >
-                          <SelectTrigger id="clinical-decision">
-                            <SelectValue placeholder="Pilih keputusan dokter" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="prescription">Pulang + Resep</SelectItem>
-                            <SelectItem value="outpatient-discharge">Pulang Tanpa Resep</SelectItem>
-                            <SelectItem value="lab-required">Perlu Laboratorium</SelectItem>
-                            <SelectItem value="radiology-required">Perlu Radiologi</SelectItem>
-                            <SelectItem value="observation">Observasi</SelectItem>
-                            <SelectItem value="referral">Rujukan</SelectItem>
-                            <SelectItem value="inpatient-required">Perlu Rawat Inap</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <p className="text-xs text-muted-foreground">
-                          {clinicalDecisionDescriptions[clinicalDecision]}
-                        </p>
-                      </div>
-
-                      {clinicalDecision === "referral" && (
-                        <div className="space-y-2">
-                          <Label htmlFor="referral-destination">Tujuan Rujukan</Label>
-                          {referralFacilities.length > 0 ? (
-                            <Select value={referralDestination} onValueChange={setReferralDestination}>
-                              <SelectTrigger id="referral-destination">
-                                <SelectValue placeholder="Pilih fasilitas rujukan" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {referralFacilities.map((facility: ReferralFacility) => (
-                                  <SelectItem key={facility.id} value={facility.name}>
-                                    {facility.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          ) : (
-                            <Input
-                              id="referral-destination"
-                              value={referralDestination}
-                              onChange={(event) => setReferralDestination(event.target.value)}
-                              placeholder="Contoh: RS rujukan / poli spesialis"
-                            />
-                          )}
-                          <p className="text-xs text-muted-foreground">
-                            Draf rujukan akan otomatis dibuat di halaman Rujukan setelah pemeriksaan diselesaikan.
-                          </p>
-                        </div>
-                      )}
-
-                      {clinicalDecision === "observation" && (
-                        <div className="space-y-2">
-                          <Label htmlFor="observation-notes">Catatan Observasi</Label>
-                          <Textarea
-                            id="observation-notes"
-                            value={observationNotes}
-                            onChange={(event) => setObservationNotes(event.target.value)}
-                            placeholder="Rencana monitoring, durasi observasi, atau instruksi lanjutan"
-                          />
-                        </div>
-                      )}
-
-                    </div>
-
                     {selectedPatientLabResults.length > 0 && (
                       <div className="rounded-2xl border border-primary/40 bg-primary/5 p-4 space-y-3">
                         <div className="flex items-center justify-between">
@@ -1059,6 +944,66 @@ export default function RekamMedisPage() {
                         </p>
                       </div>
                     )}
+                  </TabsContent>
+
+                  <TabsContent value="codes" className="mt-4 space-y-4">
+                    <div className="rounded-lg border border-border/60 bg-transparent p-4">
+                      <div className="mb-4">
+                        <h4 className="font-medium">Kode Diagnosis & Kondisi Klinis</h4>
+                        <p className="text-sm text-muted-foreground">
+                          Lengkapi kode diagnosis, tindakan, dan catatan kondisi pasien.
+                        </p>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <Label>Kode Diagnosa (ICD-10)</Label>
+                          <MedicalCodePicker
+                            system="icd10"
+                            codes={medicalCodes}
+                            value={diagnosisCodes}
+                            onChange={setDiagnosisCodes}
+                            placeholder="Cari kode/nama diagnosa ICD-10..."
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="treatment">Tindakan / Penanganan *</Label>
+                          <Textarea
+                            id="treatment"
+                            value={formData.treatment}
+                            onChange={(e) =>
+                              setFormData({ ...formData, treatment: e.target.value })
+                            }
+                            placeholder="Tuliskan tindakan yang diberikan"
+                            required
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label>Kode Tindakan (ICD-9-CM)</Label>
+                          <MedicalCodePicker
+                            system="icd9cm"
+                            codes={medicalCodes}
+                            value={procedureCodes}
+                            onChange={setProcedureCodes}
+                            placeholder="Cari kode/nama tindakan ICD-9-CM..."
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="notes">Catatan Kondisi</Label>
+                          <Textarea
+                            id="notes"
+                            value={formData.notes}
+                            onChange={(e) =>
+                              setFormData({ ...formData, notes: e.target.value })
+                            }
+                            placeholder="Catatan kondisi pasien atau informasi tambahan (opsional)"
+                          />
+                        </div>
+                      </div>
+                    </div>
                   </TabsContent>
 
                   <TabsContent value="vitals" className="space-y-4 mt-4">
@@ -1388,6 +1333,83 @@ export default function RekamMedisPage() {
                               </CommandGroup>
                             </CommandList>
                           </Command>
+                        </div>
+                      )}
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="decision" className="mt-4 space-y-4">
+                    <div className="space-y-4 rounded-lg border border-primary/40 bg-primary/5 p-4">
+                      <div>
+                        <h4 className="font-medium text-primary">Keputusan Dokter</h4>
+                        <p className="text-sm text-muted-foreground">
+                          Tentukan tindak lanjut pasien setelah pemeriksaan selesai.
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="clinical-decision">Keputusan</Label>
+                        <Select
+                          value={clinicalDecision}
+                          onValueChange={(value) => setClinicalDecision(value as ClinicalDecision)}
+                        >
+                          <SelectTrigger id="clinical-decision" className="w-full">
+                            <SelectValue placeholder="Pilih keputusan dokter" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="prescription">Pulang + Resep</SelectItem>
+                            <SelectItem value="outpatient-discharge">Pulang Tanpa Resep</SelectItem>
+                            <SelectItem value="lab-required">Perlu Laboratorium</SelectItem>
+                            <SelectItem value="radiology-required">Perlu Radiologi</SelectItem>
+                            <SelectItem value="observation">Observasi</SelectItem>
+                            <SelectItem value="referral">Rujukan</SelectItem>
+                            <SelectItem value="inpatient-required">Perlu Rawat Inap</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <p className="text-sm text-muted-foreground">
+                          {clinicalDecisionDescriptions[clinicalDecision]}
+                        </p>
+                      </div>
+
+                      {clinicalDecision === "referral" && (
+                        <div className="space-y-2">
+                          <Label htmlFor="referral-destination">Tujuan Rujukan</Label>
+                          {referralFacilities.length > 0 ? (
+                            <Select value={referralDestination} onValueChange={setReferralDestination}>
+                              <SelectTrigger id="referral-destination" className="w-full">
+                                <SelectValue placeholder="Pilih fasilitas rujukan" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {referralFacilities.map((facility: ReferralFacility) => (
+                                  <SelectItem key={facility.id} value={facility.name}>
+                                    {facility.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <Input
+                              id="referral-destination"
+                              value={referralDestination}
+                              onChange={(event) => setReferralDestination(event.target.value)}
+                              placeholder="Contoh: RS rujukan / poli spesialis"
+                            />
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            Draf rujukan akan otomatis dibuat setelah pemeriksaan diselesaikan.
+                          </p>
+                        </div>
+                      )}
+
+                      {clinicalDecision === "observation" && (
+                        <div className="space-y-2">
+                          <Label htmlFor="observation-notes">Catatan Observasi</Label>
+                          <Textarea
+                            id="observation-notes"
+                            value={observationNotes}
+                            onChange={(event) => setObservationNotes(event.target.value)}
+                            placeholder="Rencana monitoring, durasi observasi, atau instruksi lanjutan"
+                          />
                         </div>
                       )}
                     </div>

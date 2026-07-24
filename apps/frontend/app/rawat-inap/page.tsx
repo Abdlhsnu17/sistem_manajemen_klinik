@@ -2,6 +2,7 @@
 
 import { DoctorSelect } from "@/components/doctor-select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataPagination, useDataPagination } from "@/components/data-pagination";
@@ -28,10 +29,14 @@ import type {
     Doctor,
     DoctorVisitNote,
     InpatientAdmission,
-    Patient
+    LabOrder,
+    Patient,
+    RadiologyOrder
 } from "@/lib/auth-types";
 import {
     createBed,
+    createLabOrder,
+    createRadiologyOrder,
     createVisitNote,
     deleteAdmission,
     deleteBed,
@@ -127,8 +132,15 @@ function admissionFormReducer(state: AdmissionFormReducerState, action: Admissio
   }
 }
 
-const initialVisitForm: Partial<Omit<DoctorVisitNote, 'note'>> = {
+type VisitFormState = {
+  admissionId: string
+  doctorId: string
+  doctorName: string
+}
+
+const initialVisitForm: VisitFormState = {
   admissionId: "",
+  doctorId: "",
   doctorName: "",
 };
 
@@ -184,6 +196,8 @@ export default function RawatInapPage() {
   const { data: patients = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients")
   const { data: doctors = [] } = useClinicData<Doctor>("doctors");
   const { data: billingRecords = [], loading: billingsLoading, error: billingsError, refetch: refetchBillings } = useClinicData<BillingRecord>("billing-records");
+  const { data: labOrders = [], refetch: refetchLabOrders } = useClinicData<LabOrder>("lab-orders");
+  const { data: radiologyOrders = [], refetch: refetchRadiologyOrders } = useClinicData<RadiologyOrder>("radiology-orders");
   const { toast } = useToast();
 
   const [admissionState, dispatchAdmission] = useReducer(admissionFormReducer, initialAdmissionReducerState);
@@ -194,6 +208,9 @@ export default function RawatInapPage() {
   const [transferringAdmission, setTransferringAdmission] = useState<InpatientAdmission | null>(null);
   const [selectedNewBedId, setSelectedNewBedId] = useState<string>("");
   const [editingVisitNoteId, setEditingVisitNoteId] = useState<string | null>(null)
+  const [labTestsInput, setLabTestsInput] = useState("")
+  const [radiologyStudyInput, setRadiologyStudyInput] = useState("")
+  const [isSavingOrder, setIsSavingOrder] = useState(false)
   const [activeTab, setActiveTab] = useState<RawatInapTab>(getInitialRawatInapTab)
   const [bedForm, setBedForm] = useState(initialBedForm)
   const [isSavingBed, setIsSavingBed] = useState(false)
@@ -236,6 +253,8 @@ export default function RawatInapPage() {
       refetchNotes(),
       refetchPatients(),
       refetchBillings(),
+      refetchLabOrders(),
+      refetchRadiologyOrders(),
     ])
   }
   
@@ -401,11 +420,20 @@ export default function RawatInapPage() {
 
   const handleVisitNote = async () => {
     if (!visitForm.admissionId) return
+    if (!visitForm.doctorName.trim()) {
+      toast({
+        title: "Dokter Belum Dipilih",
+        description: "Pilih dokter yang membuat catatan CPPT terlebih dahulu.",
+        variant: "destructive",
+      })
+      return
+    }
 
     const soapNote = JSON.stringify(soapForm)
 
     const payload = {
-      ...visitForm,
+      admissionId: visitForm.admissionId,
+      doctorName: visitForm.doctorName,
       note: soapNote,
     }
 
@@ -447,6 +475,107 @@ export default function RawatInapPage() {
     await refresh()
   }
 
+  const selectedCppytAdmission = useMemo(
+    () => (visitForm.admissionId ? admissionMap.get(visitForm.admissionId) ?? null : null),
+    [visitForm.admissionId, admissionMap]
+  )
+
+  const orderMatchesAdmission = useCallback(
+    (order: { admissionId?: string; medicalRecordId?: string }, admission: InpatientAdmission | null) => {
+      if (!admission) return false
+      if (order.admissionId) return order.admissionId === admission.id
+      return Boolean(admission.medicalRecordId) && order.medicalRecordId === admission.medicalRecordId
+    },
+    []
+  )
+
+  const admissionLabOrders = useMemo(
+    () => labOrders.filter((order) => orderMatchesAdmission(order, selectedCppytAdmission)),
+    [labOrders, selectedCppytAdmission, orderMatchesAdmission]
+  )
+  const admissionRadiologyOrders = useMemo(
+    () => radiologyOrders.filter((order) => orderMatchesAdmission(order, selectedCppytAdmission)),
+    [radiologyOrders, selectedCppytAdmission, orderMatchesAdmission]
+  )
+
+  const handleCreateLabOrder = async () => {
+    const admission = selectedCppytAdmission
+    if (!admission) return
+    const tests = labTestsInput.split(",").map((test) => test.trim()).filter(Boolean)
+    if (tests.length === 0) {
+      toast({
+        title: "Pemeriksaan Belum Diisi",
+        description: "Tuliskan minimal satu jenis pemeriksaan lab (pisahkan dengan koma).",
+        variant: "destructive",
+      })
+      return
+    }
+    setIsSavingOrder(true)
+    try {
+      await createLabOrder({
+        patientId: admission.patientId,
+        patientName: admission.patientName,
+        medicalRecordId: admission.medicalRecordId ?? "",
+        admissionId: admission.id,
+        doctorId: visitForm.doctorId || admission.attendingDoctorId || "",
+        doctorName: visitForm.doctorName || admission.attendingDoctorName || "Dokter",
+        tests,
+        priority: "routine",
+        status: "requested",
+      })
+      setLabTestsInput("")
+      await refresh()
+      toast({ title: "Order Lab Dibuat", description: `Order lab untuk ${admission.patientName} dikirim ke unit laboratorium.` })
+    } catch (error) {
+      toast({
+        title: "Order Lab Gagal",
+        description: error instanceof Error ? error.message : "Tidak dapat membuat order lab.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSavingOrder(false)
+    }
+  }
+
+  const handleCreateRadiologyOrder = async () => {
+    const admission = selectedCppytAdmission
+    if (!admission) return
+    const study = radiologyStudyInput.trim()
+    if (!study) {
+      toast({
+        title: "Studi Belum Diisi",
+        description: "Tuliskan jenis pemeriksaan radiologi terlebih dahulu.",
+        variant: "destructive",
+      })
+      return
+    }
+    setIsSavingOrder(true)
+    try {
+      await createRadiologyOrder({
+        patientId: admission.patientId,
+        patientName: admission.patientName,
+        medicalRecordId: admission.medicalRecordId ?? "",
+        admissionId: admission.id,
+        doctorId: visitForm.doctorId || admission.attendingDoctorId || "",
+        doctorName: visitForm.doctorName || admission.attendingDoctorName || "Dokter",
+        study,
+        priority: "routine",
+        status: "requested",
+      })
+      setRadiologyStudyInput("")
+      await refresh()
+      toast({ title: "Order Radiologi Dibuat", description: `Order radiologi untuk ${admission.patientName} dikirim ke unit radiologi.` })
+    } catch (error) {
+      toast({
+        title: "Order Radiologi Gagal",
+        description: error instanceof Error ? error.message : "Tidak dapat membuat order radiologi.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSavingOrder(false)
+    }
+  }
+
   const handleEditVisitNote = (note: DoctorVisitNote) => {
     setEditingVisitNoteId(note.id)
     try {
@@ -465,6 +594,7 @@ export default function RawatInapPage() {
     }
     setVisitForm({
       admissionId: note.admissionId,
+      doctorId: doctors.find((doctor) => doctor.name === note.doctorName)?.id ?? "",
       doctorName: note.doctorName,
     })
   }
@@ -1053,7 +1183,14 @@ export default function RawatInapPage() {
               <Label>Pilih Pasien untuk Melihat/Menambah CPPT</Label>
               <Select
                 value={visitForm.admissionId}
-                onValueChange={(value) => setVisitForm({ ...visitForm, admissionId: value })}
+                onValueChange={(value) => {
+                  const admission = ongoingAdmissions.find((item) => item.id === value)
+                  setVisitForm({
+                    admissionId: value,
+                    doctorId: admission?.attendingDoctorId ?? "",
+                    doctorName: admission?.attendingDoctorName ?? "",
+                  })
+                }}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Pilih pasien" />
@@ -1074,11 +1211,19 @@ export default function RawatInapPage() {
               <h3 className="font-medium text-foreground">{editingVisitNoteId ? "Edit CPPT / SOAP" : "Tambah CPPT / SOAP Baru"}</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <Label>Dokter</Label>
-                  <Input
-                    value={visitForm.doctorName}
-                    onChange={(event) => setVisitForm({ ...visitForm, doctorName: event.target.value })}
-                    placeholder="Nama dokter yang membuat catatan"
+                  <Label>Dokter *</Label>
+                  <DoctorSelect
+                    doctors={doctors}
+                    value={visitForm.doctorId}
+                    onValueChange={(doctorId) => {
+                      const doctor = doctors.find((item) => item.id === doctorId)
+                      setVisitForm({
+                        ...visitForm,
+                        doctorId,
+                        doctorName: doctor?.name ?? "",
+                      })
+                    }}
+                    placeholder={visitForm.doctorName || "Pilih dokter yang membuat catatan"}
                   />
                 </div>
               </div>
@@ -1101,7 +1246,7 @@ export default function RawatInapPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                  <Button onClick={handleVisitNote}>
+                  <Button onClick={handleVisitNote} disabled={!visitForm.doctorName.trim()}>
                     {editingVisitNoteId ? "Perbarui Catatan" : "Simpan CPPT"}
                   </Button>
                   {editingVisitNoteId && (
@@ -1178,6 +1323,70 @@ export default function RawatInapPage() {
               <Button type="button" variant="secondary" onClick={handleMonitoringNote}>
                 Simpan Monitoring
               </Button>
+            </div>
+          )}
+
+          {visitForm.admissionId && (
+            <div className="space-y-4 rounded-lg border p-4">
+              <div>
+                <h3 className="font-medium text-foreground">Pemeriksaan Penunjang (Lab &amp; Radiologi)</h3>
+                <p className="text-sm text-muted-foreground">
+                  Buat order lab/radiologi selama masa rawat inap. Order otomatis tertaut ke admisi pasien ini.
+                </p>
+              </div>
+              {!selectedCppytAdmission?.medicalRecordId && (
+                <p className="text-xs text-amber-600">
+                  Admisi ini belum tertaut rekam medis; order tetap dibuat dan ditautkan lewat admisi.
+                </p>
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2 rounded-md border p-3">
+                  <Label>Order Laboratorium</Label>
+                  <Input
+                    value={labTestsInput}
+                    onChange={(event) => setLabTestsInput(event.target.value)}
+                    placeholder="Contoh: Darah Lengkap, Elektrolit (pisahkan dengan koma)"
+                  />
+                  <Button size="sm" onClick={handleCreateLabOrder} disabled={isSavingOrder}>
+                    Kirim Order Lab
+                  </Button>
+                  <div className="space-y-1">
+                    {admissionLabOrders.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">Belum ada order lab untuk admisi ini.</p>
+                    ) : (
+                      admissionLabOrders.map((order) => (
+                        <div key={order.id} className="flex items-center justify-between text-xs">
+                          <span className="truncate">{order.tests?.join(", ") || "Pemeriksaan Lab"}</span>
+                          <Badge variant="outline">{order.status}</Badge>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+                <div className="space-y-2 rounded-md border p-3">
+                  <Label>Order Radiologi</Label>
+                  <Input
+                    value={radiologyStudyInput}
+                    onChange={(event) => setRadiologyStudyInput(event.target.value)}
+                    placeholder="Contoh: Rontgen Thorax AP"
+                  />
+                  <Button size="sm" onClick={handleCreateRadiologyOrder} disabled={isSavingOrder}>
+                    Kirim Order Radiologi
+                  </Button>
+                  <div className="space-y-1">
+                    {admissionRadiologyOrders.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">Belum ada order radiologi untuk admisi ini.</p>
+                    ) : (
+                      admissionRadiologyOrders.map((order) => (
+                        <div key={order.id} className="flex items-center justify-between text-xs">
+                          <span className="truncate">{order.study}</span>
+                          <Badge variant="outline">{order.status}</Badge>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 

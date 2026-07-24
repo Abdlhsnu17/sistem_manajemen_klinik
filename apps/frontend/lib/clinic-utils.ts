@@ -744,6 +744,12 @@ export async function getLabOrders(): Promise<LabOrder[]> {
   return data
 }
 
+export async function createLabOrder(payload: Partial<LabOrder>): Promise<LabOrder> {
+  const created = await apiClient.createLabOrder(payload)
+  cache.clear("labOrders")
+  return created
+}
+
 export async function updateLabOrder(id: string, payload: Partial<LabOrder>): Promise<LabOrder> {
   const updated = await apiClient.updateLabOrder(id, payload)
   cache.clear("labOrders")

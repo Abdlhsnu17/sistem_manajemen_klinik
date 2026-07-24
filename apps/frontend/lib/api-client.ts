@@ -438,6 +438,10 @@ class ApiClient {
     return this.request("/lab-orders")
   }
 
+  async createLabOrder(order: Partial<LabOrder>): Promise<LabOrder> {
+    return this.request("/lab-orders", { method: "POST", body: order })
+  }
+
   async updateLabOrder(id: string, order: Partial<LabOrder>): Promise<LabOrder> {
     return this.request(`/lab-orders/${id}`, {
       method: "PUT",

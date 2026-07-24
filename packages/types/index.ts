@@ -283,6 +283,7 @@ export interface LabOrder {
   patientId: string
   patientName: string
   medicalRecordId: string
+  admissionId?: string
   doctorId: string
   doctorName: string
   tests: string[]
@@ -301,6 +302,7 @@ export interface RadiologyOrder {
   patientId: string
   patientName: string
   medicalRecordId: string
+  admissionId?: string
   doctorId: string
   doctorName: string
   study: string
