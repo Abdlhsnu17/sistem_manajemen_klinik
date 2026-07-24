@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -99,6 +100,8 @@ export default function RujukanPage() {
       return true
     })
   }, [referrals, statusFilter, directionFilter])
+  const referralPagination = useDataPagination(filteredReferrals)
+  const facilityPagination = useDataPagination(facilities)
 
   const isLoading = referralsLoading || facilitiesLoading || patientsLoading
   const combinedError = referralsError || facilitiesError || patientsError
@@ -293,7 +296,10 @@ export default function RujukanPage() {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <CardTitle>Daftar Rujukan</CardTitle>
                 <div className="flex flex-wrap gap-2">
-                  <Select value={directionFilter} onValueChange={setDirectionFilter}>
+                  <Select value={directionFilter} onValueChange={(value) => {
+                    setDirectionFilter(value)
+                    referralPagination.resetPage()
+                  }}>
                     <SelectTrigger className="w-35"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Semua Arah</SelectItem>
@@ -301,7 +307,10 @@ export default function RujukanPage() {
                       <SelectItem value="incoming">Masuk</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <Select value={statusFilter} onValueChange={(value) => {
+                    setStatusFilter(value)
+                    referralPagination.resetPage()
+                  }}>
                     <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Semua Status</SelectItem>
@@ -335,7 +344,7 @@ export default function RujukanPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredReferrals.map((referral) => (
+                      referralPagination.paginatedItems.map((referral) => (
                         <TableRow key={referral.id}>
                           <TableCell>
                             <div>
@@ -360,6 +369,7 @@ export default function RujukanPage() {
                   </TableBody>
                 </Table>
               </div>
+              <DataPagination page={referralPagination.page} totalItems={referralPagination.totalItems} totalPages={referralPagination.totalPages} onPageChange={referralPagination.setPage} itemLabel="rujukan" />
             </CardContent>
           </Card>
         </TabsContent>
@@ -392,7 +402,7 @@ export default function RujukanPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      facilities.map((facility) => (
+                      facilityPagination.paginatedItems.map((facility) => (
                         <TableRow key={facility.id}>
                           <TableCell className="font-medium">{facility.name}</TableCell>
                           <TableCell className="capitalize">{facility.type.replace("-", " ")}</TableCell>
@@ -410,6 +420,7 @@ export default function RujukanPage() {
                   </TableBody>
                 </Table>
               </div>
+              <DataPagination page={facilityPagination.page} totalItems={facilityPagination.totalItems} totalPages={facilityPagination.totalPages} onPageChange={facilityPagination.setPage} itemLabel="fasilitas" />
             </CardContent>
           </Card>
         </TabsContent>

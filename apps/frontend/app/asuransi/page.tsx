@@ -3,11 +3,13 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
@@ -84,6 +86,8 @@ export default function AsuransiPage() {
     () => billings.find((b) => b.id === claimForm.billingRecordId) ?? null,
     [billings, claimForm.billingRecordId],
   );
+  const profilePagination = useDataPagination(profiles);
+  const claimPagination = useDataPagination(claims);
 
   const handleVerify = async () => {
     if (!formData.policyNumber) return;
@@ -109,10 +113,15 @@ export default function AsuransiPage() {
       return;
     }
     setIsSubmitting(true);
+    // rateMultiplier valid pada rentang [0,1]. 0 = pertanggungan 100%, 1 = tanpa
+    // pertanggungan. Input kosong/tidak valid jatuh ke 1 (tanpa pertanggungan).
+    const parsedMultiplier = Number(formData.rateMultiplier);
     const payload = {
       ...formData,
       patientName: patientMap.get(formData.patientId)?.name ?? formData.patientName,
-      rateMultiplier: Number(formData.rateMultiplier) || 1,
+      rateMultiplier: Number.isFinite(parsedMultiplier)
+        ? Math.max(0, Math.min(parsedMultiplier, 1))
+        : 1,
     };
 
     try {
@@ -265,7 +274,26 @@ export default function AsuransiPage() {
         <p className="text-sm text-muted-foreground">Kelola profil asuransi, ajukan klaim, dan catat pencairan dana penjamin.</p>
       </div>
 
-      <Card>
+      <Tabs defaultValue="profil-penjamin" className="gap-4">
+        <TabsList className="neumorphic-surface grid h-auto w-full grid-cols-2 gap-2 rounded-2xl bg-card p-2">
+          <TabsTrigger
+            value="profil-penjamin"
+            className="h-11 w-full rounded-xl px-4 text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-base"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            Profil Penjamin
+          </TabsTrigger>
+          <TabsTrigger
+            value="klaim-asuransi"
+            className="h-11 w-full rounded-xl px-4 text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-base"
+          >
+            <Banknote className="h-4 w-4" />
+            Klaim Asuransi
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="profil-penjamin">
+          <Card>
         <CardHeader>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <CardTitle>Profil Penjamin Pasien</CardTitle>
@@ -293,7 +321,7 @@ export default function AsuransiPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  profiles.map((profile) => (
+                  profilePagination.paginatedItems.map((profile) => (
                     <TableRow key={profile.id}>
                       <TableCell><div><p className="font-medium">{profile.patientName}</p><p className="text-xs text-muted-foreground">No. RM: {patientMap.get(profile.patientId)?.noRM}</p></div></TableCell>
                       <TableCell><Badge variant={profile.provider === 'bpjs' ? 'default' : 'secondary'}>{profile.provider.toUpperCase()}</Badge></TableCell>
@@ -312,10 +340,13 @@ export default function AsuransiPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination page={profilePagination.page} totalItems={profilePagination.totalItems} totalPages={profilePagination.totalPages} onPageChange={profilePagination.setPage} itemLabel="profil" />
         </CardContent>
-      </Card>
+          </Card>
+        </TabsContent>
 
-      <Card>
+        <TabsContent value="klaim-asuransi">
+          <Card>
         <CardHeader>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -348,7 +379,7 @@ export default function AsuransiPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  claims.map((claim) => {
+                  claimPagination.paginatedItems.map((claim) => {
                     const meta = CLAIM_STATUS_META[claim.status];
                     const busy = claimBusyId === claim.id;
                     return (
@@ -392,8 +423,11 @@ export default function AsuransiPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination page={claimPagination.page} totalItems={claimPagination.totalItems} totalPages={claimPagination.totalPages} onPageChange={claimPagination.setPage} itemLabel="klaim" />
         </CardContent>
-      </Card>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       {/* Dialog profil */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>

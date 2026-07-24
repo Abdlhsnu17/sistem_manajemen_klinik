@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
     Tooltip,
@@ -72,8 +74,10 @@ export default function UnggahanPage() {
   const [file, setFile] = useState<File | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [isUploading, setIsUploading] = useState(false)
+  const [activeTab, setActiveTab] = useState("unggah-dokumen")
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [documentToDelete, setDocumentToDelete] = useState<DocumentUpload | null>(null)
+  const documentPagination = useDataPagination(documents)
 
   const downloadUrl = (id: string) => `${DOCUMENT_API_BASE}/documents/${id}/download`
   const viewUrl = (id: string) => `${DOCUMENT_API_BASE}/documents/${id}/view`
@@ -99,6 +103,7 @@ export default function UnggahanPage() {
         description: "Dokumen telah dihapus dan tidak lagi tersedia.",
       })
       await loadDocuments()
+      setActiveTab("hasil-unggah")
     } catch (err) {
       console.error("Gagal menghapus unggahan:", err)
       toast({
@@ -172,7 +177,26 @@ export default function UnggahanPage() {
         </p>
       </div>
 
-      <Card>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
+        <TabsList className="neumorphic-surface grid h-auto w-full grid-cols-2 gap-2 rounded-2xl bg-card p-2">
+          <TabsTrigger
+            value="unggah-dokumen"
+            className="h-11 w-full rounded-xl px-4 text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-base"
+          >
+            <UploadCloud className="h-4 w-4" />
+            Unggah Dokumen
+          </TabsTrigger>
+          <TabsTrigger
+            value="hasil-unggah"
+            className="h-11 w-full rounded-xl px-4 text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-base"
+          >
+            <Download className="h-4 w-4" />
+            Hasil Unggah
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="unggah-dokumen">
+          <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <UploadCloud className="size-4" />
@@ -271,9 +295,11 @@ export default function UnggahanPage() {
             </div>
           </form>
         </CardContent>
-      </Card>
+          </Card>
+        </TabsContent>
 
-      <Card className="space-y-4">
+        <TabsContent value="hasil-unggah">
+          <Card className="space-y-4">
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <Download className="size-4" />
@@ -291,7 +317,10 @@ export default function UnggahanPage() {
               </Label>
       <Select
         value={filterCategory}
-        onValueChange={(value) => setFilterCategory(value as DocumentCategory | typeof ALL_CATEGORY_FILTER_VALUE)}
+        onValueChange={(value) => {
+          setFilterCategory(value as DocumentCategory | typeof ALL_CATEGORY_FILTER_VALUE)
+          documentPagination.resetPage()
+        }}
       >
         <SelectTrigger>
           <SelectValue placeholder="Semua kategori" />
@@ -336,7 +365,7 @@ export default function UnggahanPage() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    documents.map((document) => (
+                    documentPagination.paginatedItems.map((document) => (
                       <TableRow key={document.id}>
                         <TableCell className="font-semibold">
                           <div className="flex items-center gap-2">
@@ -435,10 +464,13 @@ export default function UnggahanPage() {
                 </TableBody>
               </Table>
               </div>
+              <DataPagination page={documentPagination.page} totalItems={documentPagination.totalItems} totalPages={documentPagination.totalPages} onPageChange={documentPagination.setPage} itemLabel="dokumen" />
             </TooltipProvider>
           )}
           </CardContent>
-      </Card>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent>

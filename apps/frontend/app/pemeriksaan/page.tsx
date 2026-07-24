@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import {
     Command,
     CommandEmpty,
@@ -290,6 +291,7 @@ export default function RekamMedisPage() {
         !records.some((record) => record.appointmentId === appointment.id),
     )
     .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`) || a.queueNumber - b.queueNumber)
+  const activeVisitPagination = useDataPagination(activeVisitAppointments)
   const waitingTriageAppointments = activeVisitAppointments.filter(
     (appointment) => appointment.status === "Menunggu" || !appointment.triage,
   )
@@ -1503,7 +1505,7 @@ export default function RekamMedisPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  activeVisitAppointments.map((appointment) => (
+                  activeVisitPagination.paginatedItems.map((appointment) => (
                     <TableRow key={appointment.id}>
                       <TableCell className="font-semibold">{appointment.queueNumber}</TableCell>
                       <TableCell>
@@ -1563,6 +1565,7 @@ export default function RekamMedisPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination page={activeVisitPagination.page} totalItems={activeVisitPagination.totalItems} totalPages={activeVisitPagination.totalPages} onPageChange={activeVisitPagination.setPage} itemLabel="pasien" />
         </CardContent>
       </Card>
 

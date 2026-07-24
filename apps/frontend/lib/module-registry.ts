@@ -151,6 +151,15 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-chart-4/10 text-chart-4",
       },
       {
+        title: "Persetujuan Tindakan",
+        shortTitle: "Consent",
+        description: "Kelola informed consent pasien dan cetak surat persetujuan tindakan.",
+        href: "/persetujuan-tindakan",
+        icon: ClipboardCheck,
+        roles: ["admin", "dokter", "perawat", "bidan", "umum"],
+        toneClassName: "bg-chart-5/10 text-chart-5",
+      },
+      {
         title: "Dokter",
         description: "Atur profil, spesialisasi, dan jadwal dokter.",
         href: "/dokter",
@@ -318,11 +327,7 @@ export function getAllowedModuleSections(role?: UserRole | null, allowedHrefs?: 
     .map((section) => ({
       ...section,
       items: allowedHrefs
-        ? section.items.filter(
-            (item) =>
-              allowedHrefs.has(item.href) &&
-              (role === "admin" || item.roles.includes(role))
-          )
+        ? section.items.filter((item) => allowedHrefs.has(item.href))
         : role === "admin"
         ? section.items
         : section.items.filter((item) => item.roles.includes(role)),

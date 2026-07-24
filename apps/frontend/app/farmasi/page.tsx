@@ -4,6 +4,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,6 +74,7 @@ const toMedicineStatus = (stock: number, minStock: number): Medicine["status"] =
 
 export default function FarmasiPage() {
   const [requests, setRequests] = useState<PharmacyRequest[]>([])
+  const requestPagination = useDataPagination(requests)
   const [medicines, setMedicines] = useState<Medicine[]>([])
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
@@ -462,7 +464,7 @@ export default function FarmasiPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  requests.map((request) => (
+                  requestPagination.paginatedItems.map((request) => (
                     <TableRow key={request.id}>
                       <TableCell>{request.patientName}</TableCell>
                       <TableCell>{request.doctorName || "Belum ditentukan"}</TableCell>
@@ -552,6 +554,7 @@ export default function FarmasiPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination page={requestPagination.page} totalItems={requestPagination.totalItems} totalPages={requestPagination.totalPages} onPageChange={requestPagination.setPage} itemLabel="permintaan" />
         </CardContent>
       </Card>
 

@@ -109,18 +109,31 @@ export class InsuranceService {
     }
 
     const existingClaims = await this.listClaims()
+    // Tagihan hanya boleh diklaim ulang jika klaim sebelumnya ditolak. Klaim yang
+    // masih berjalan maupun yang sudah dicairkan ("paid") memblokir klaim baru
+    // agar tidak terjadi pencairan ganda atas tagihan yang sama.
     const duplicate = existingClaims.find(
-      (claim) => claim.billingRecordId === billing.id && !TERMINAL_CLAIM_STATUSES.includes(claim.status),
+      (claim) => claim.billingRecordId === billing.id && claim.status !== "rejected",
     )
     if (duplicate) {
-      throw createHttpError(409, "Sudah ada klaim aktif untuk tagihan ini.")
+      throw createHttpError(409, duplicate.status === "paid"
+        ? "Tagihan ini sudah memiliki klaim yang dicairkan."
+        : "Sudah ada klaim aktif untuk tagihan ini.")
     }
 
     const profiles = await CollectionService.list("insuranceProfiles")
     const profile = profiles.find((item) => item.patientId === billing.patientId)
-    const claimedAmount = Number(data.claimedAmount ?? billing.insuranceCoverage ?? 0)
-    if (!Number.isFinite(claimedAmount) || claimedAmount <= 0) {
+    const coverage = Number(billing.insuranceCoverage ?? 0)
+    if (!Number.isFinite(coverage) || coverage <= 0) {
       throw createHttpError(422, "Tagihan ini tidak memiliki porsi asuransi untuk diklaim.")
+    }
+    const claimedAmount = Number(data.claimedAmount ?? coverage)
+    if (!Number.isFinite(claimedAmount) || claimedAmount <= 0) {
+      throw createHttpError(422, "Nominal klaim harus lebih dari nol.")
+    }
+    // Nominal klaim tidak boleh melebihi porsi asuransi tagihan.
+    if (claimedAmount > coverage) {
+      throw createHttpError(422, "Nominal klaim tidak boleh melebihi porsi asuransi tagihan.")
     }
 
     const created = await CollectionService.createItem("insuranceClaims", {

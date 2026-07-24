@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,6 +55,7 @@ export default function KodeDiagnosaPage() {
       )
       .sort((a, b) => a.code.localeCompare(b.code, "id"));
   }, [codes, systemFilter, search]);
+  const codePagination = useDataPagination(filtered);
 
   const counts = useMemo(
     () => ({
@@ -136,7 +138,10 @@ export default function KodeDiagnosaPage() {
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <CardTitle>Daftar Kode Terstandar</CardTitle>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Select value={systemFilter} onValueChange={(v) => setSystemFilter(v as MedicalCodeSystem)}>
+              <Select value={systemFilter} onValueChange={(v) => {
+                setSystemFilter(v as MedicalCodeSystem);
+                codePagination.resetPage();
+              }}>
                 <SelectTrigger className="w-full sm:w-56"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="icd10">{SYSTEM_LABELS.icd10} · {counts.icd10}</SelectItem>
@@ -149,7 +154,10 @@ export default function KodeDiagnosaPage() {
                   className="w-full pl-8 sm:w-64"
                   placeholder="Cari kode / nama / kategori"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    codePagination.resetPage();
+                  }}
                 />
               </div>
               <Button onClick={() => openDialog()}><Plus className="mr-2 h-4 w-4" />Tambah Kode</Button>
@@ -176,7 +184,7 @@ export default function KodeDiagnosaPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filtered.map((code) => (
+                  codePagination.paginatedItems.map((code) => (
                     <TableRow key={code.id}>
                       <TableCell className="font-mono font-medium">{code.code}</TableCell>
                       <TableCell>{code.name}</TableCell>
@@ -196,6 +204,13 @@ export default function KodeDiagnosaPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination
+            page={codePagination.page}
+            totalItems={codePagination.totalItems}
+            totalPages={codePagination.totalPages}
+            onPageChange={codePagination.setPage}
+            itemLabel="kode"
+          />
         </CardContent>
       </Card>
 

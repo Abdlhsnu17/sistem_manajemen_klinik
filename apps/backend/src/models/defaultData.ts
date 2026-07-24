@@ -10,6 +10,7 @@ import type {
   DoctorVisitNote,
   DocumentUpload,
   Expense,
+  InformedConsent,
   InpatientAdmission,
   InsuranceBridgeMember,
   InsuranceClaim,
@@ -85,6 +86,7 @@ const defaultClinicSettings: ClinicSetting[] = []
 const defaultAuditLogs: AuditLog[] = []
 const defaultRadiologyOrders: RadiologyOrder[] = []
 const defaultClinicalDocuments: ClinicalDocument[] = []
+const defaultInformedConsents: InformedConsent[] = []
 const defaultReferralFacilities: ReferralFacility[] = []
 const defaultReferrals: Referral[] = []
 const defaultPurchaseOrders: PurchaseOrder[] = []
@@ -120,6 +122,7 @@ export const defaultData = {
   auditLogs: defaultAuditLogs,
   radiologyOrders: defaultRadiologyOrders,
   clinicalDocuments: defaultClinicalDocuments,
+  informedConsents: defaultInformedConsents,
   referralFacilities: defaultReferralFacilities,
   referrals: defaultReferrals,
   suppliers: defaultSuppliers,

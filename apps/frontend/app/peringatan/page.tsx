@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
@@ -19,10 +20,13 @@ const CATEGORY_META: Record<AlertCategory, { label: string; icon: typeof Package
 };
 
 function AlertTable({ alerts }: { alerts: OperationalAlert[] }) {
+  const alertPagination = useDataPagination(alerts);
+
   if (alerts.length === 0) {
     return <p className="py-8 text-center text-sm text-muted-foreground">Tidak ada peringatan pada kategori ini. 🎉</p>;
   }
   return (
+    <div className="space-y-3">
     <div className="overflow-x-auto">
       <Table>
         <TableHeader>
@@ -34,7 +38,7 @@ function AlertTable({ alerts }: { alerts: OperationalAlert[] }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {alerts.map((alert) => {
+          {alertPagination.paginatedItems.map((alert) => {
             const meta = CATEGORY_META[alert.category];
             return (
               <TableRow key={alert.id}>
@@ -55,6 +59,8 @@ function AlertTable({ alerts }: { alerts: OperationalAlert[] }) {
           })}
         </TableBody>
       </Table>
+    </div>
+    <DataPagination page={alertPagination.page} totalItems={alertPagination.totalItems} totalPages={alertPagination.totalPages} onPageChange={alertPagination.setPage} itemLabel="peringatan" />
     </div>
   );
 }

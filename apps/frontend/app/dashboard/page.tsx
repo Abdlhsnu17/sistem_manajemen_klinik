@@ -664,7 +664,7 @@ export default function DashboardPage() {
           <h1 className="text-2xl font-bold text-foreground">
             Selamat Datang, {currentUser.name}
           </h1>
-          <p className="text-sm text-muted-foreground">Ini adalah ringkasan aktivitas klinik Anda hari ini.</p>
+          <p className="text-sm text-muted-foreground"></p>
         </div>
       </div>
 

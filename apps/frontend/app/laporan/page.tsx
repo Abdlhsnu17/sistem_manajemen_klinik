@@ -11,7 +11,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
-import { Download } from "lucide-react"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Activity, ChartBar, Download, Stethoscope, Wallet } from "lucide-react"
 import { getFinancialReport, getMorbidityReport, getProfitLossReport, getReferralReport, getVisitReport } from "@/lib/clinic-utils"
 import type { FinancialSummary, MorbidityEntry, ReferralStats, VisitCounts } from "@/lib/api-client"
 import type { ProfitLossReport } from "@/lib/auth-types"
@@ -103,12 +104,53 @@ export default function LaporanPage() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">Laporan & Analitik</h1>
+        <p className="text-sm text-muted-foreground">
+          Pantau ringkasan, laporan klinis, kinerja, dan pendapatan klinik.
+        </p>
+      </div>
+
       {loadError && (
         <Alert variant="destructive">
           <AlertTitle>Gagal memuat laporan</AlertTitle>
           <AlertDescription>{loadError}</AlertDescription>
         </Alert>
       )}
+
+      <Tabs defaultValue="ringkasan" className="gap-4">
+        <TabsList className="neumorphic-surface grid h-auto w-full grid-cols-2 gap-2 rounded-2xl bg-card p-2 sm:grid-cols-4">
+          <TabsTrigger
+            value="ringkasan"
+            className="h-11 w-full rounded-xl px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          >
+            <ChartBar className="h-4 w-4" />
+            Ringkasan
+          </TabsTrigger>
+          <TabsTrigger
+            value="klinis"
+            className="h-11 w-full rounded-xl px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          >
+            <Stethoscope className="h-4 w-4" />
+            Klinis
+          </TabsTrigger>
+          <TabsTrigger
+            value="kinerja"
+            className="h-11 w-full rounded-xl px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          >
+            <Activity className="h-4 w-4" />
+            Kinerja
+          </TabsTrigger>
+          <TabsTrigger
+            value="pendapatan"
+            className="h-11 w-full rounded-xl px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          >
+            <Wallet className="h-4 w-4" />
+            Pendapatan
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="ringkasan" className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
           <CardHeader>
@@ -178,7 +220,9 @@ export default function LaporanPage() {
           )}
         </CardContent>
       </Card>
+        </TabsContent>
 
+        <TabsContent value="klinis" className="space-y-4">
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
@@ -280,7 +324,9 @@ export default function LaporanPage() {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
 
+        <TabsContent value="kinerja">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-4">
@@ -345,7 +391,9 @@ export default function LaporanPage() {
           </CardContent>
         </Card>
       </div>
+        </TabsContent>
 
+        <TabsContent value="pendapatan">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>
           <CardHeader>
@@ -421,6 +469,8 @@ export default function LaporanPage() {
           </CardContent>
         </Card>
       </div>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

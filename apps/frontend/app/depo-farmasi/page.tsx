@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,6 +89,8 @@ export default function ObatPage() {
       : medicinesList;
     return [...filtered].sort((a, b) => a.name.localeCompare(b.name, "id-ID", { sensitivity: "base" }));
   }, [medicinesList, searchQuery]);
+
+  const medicinePagination = useDataPagination(displayedMedicines);
 
   // --- Add Medicine Logic ---
   const handleSelectFormulariumMedicine = (medicineName: string) => {
@@ -358,8 +361,8 @@ export default function ObatPage() {
           <CardTitle>Daftar Obat</CardTitle>
           <CardDescription>
             {searchQuery.trim()
-              ? `Menampilkan ${displayedMedicines.length} dari ${medicinesList.length} jenis obat.`
-              : `Total ${medicinesList.length} jenis obat terdaftar.`}
+              ? `Ditemukan ${displayedMedicines.length} dari ${medicinesList.length} jenis obat. Maksimal 20 obat per halaman.`
+              : `Total ${medicinesList.length} jenis obat terdaftar. Maksimal 20 obat per halaman.`}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -367,7 +370,10 @@ export default function ObatPage() {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                medicinePagination.resetPage();
+              }}
               placeholder="Cari nama obat atau kategori..."
               className="pl-9"
             />
@@ -393,7 +399,7 @@ export default function ObatPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  displayedMedicines.map((medicine) => (
+                  medicinePagination.paginatedItems.map((medicine) => (
                     <TableRow key={medicine.id}>
                       <TableCell className="font-medium">{medicine.name}</TableCell>
                       <TableCell>{medicine.category}</TableCell>
@@ -417,6 +423,13 @@ export default function ObatPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination
+            page={medicinePagination.page}
+            totalItems={medicinePagination.totalItems}
+            totalPages={medicinePagination.totalPages}
+            onPageChange={medicinePagination.setPage}
+            itemLabel="obat"
+          />
         </CardContent>
       </Card>
 

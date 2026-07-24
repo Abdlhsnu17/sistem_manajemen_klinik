@@ -5,6 +5,7 @@ import React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
     Dialog,
@@ -1213,8 +1214,11 @@ function QueueTable({
   onContinueExamination: (appointmentId: string) => void
   onDelete: (id: string) => void
 }) {
+  const queuePagination = useDataPagination(appointments)
+
   return (
-    <div className="rounded-md border overflow-x-auto">
+    <div className="space-y-3">
+      <div className="rounded-md border overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
@@ -1236,7 +1240,7 @@ function QueueTable({
               </TableCell>
             </TableRow>
           ) : (
-            appointments.map((appt) => (
+            queuePagination.paginatedItems.map((appt) => (
               <TableRow key={appt.id}>
                 <TableCell>
                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">
@@ -1348,6 +1352,8 @@ function QueueTable({
           )}
         </TableBody>
       </Table>
+      </div>
+      <DataPagination page={queuePagination.page} totalItems={queuePagination.totalItems} totalPages={queuePagination.totalPages} onPageChange={queuePagination.setPage} itemLabel="antrean" />
     </div>
   )
 }

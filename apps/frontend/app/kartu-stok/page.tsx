@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -175,6 +176,8 @@ export default function KartuStokPage() {
         .sort((a, b) => new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime()),
     [batches, medicineFilter]
   );
+  const movementPagination = useDataPagination(displayedMovements);
+  const batchPagination = useDataPagination(displayedBatches);
 
   const selectedAdjustMedicine = medicinesById.get(adjustMedicineId);
 
@@ -518,7 +521,7 @@ export default function KartuStokPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  displayedMovements.map((movement) => (
+                  movementPagination.paginatedItems.map((movement) => (
                     <TableRow key={movement.id}>
                       <TableCell className="whitespace-nowrap">{formatTimestamp(movement.createdAt)}</TableCell>
                       <TableCell className="font-medium">
@@ -546,6 +549,7 @@ export default function KartuStokPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination page={movementPagination.page} totalItems={movementPagination.totalItems} totalPages={movementPagination.totalPages} onPageChange={movementPagination.setPage} itemLabel="mutasi" />
         </CardContent>
       </Card>
         </TabsContent>
@@ -583,7 +587,7 @@ export default function KartuStokPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      displayedBatches.map((batch) => {
+                      batchPagination.paginatedItems.map((batch) => {
                         const unit = medicinesById.get(batch.medicineId)?.unit ?? "";
                         return (
                           <TableRow key={batch.id}>
@@ -611,6 +615,7 @@ export default function KartuStokPage() {
                   </TableBody>
                 </Table>
               </div>
+              <DataPagination page={batchPagination.page} totalItems={batchPagination.totalItems} totalPages={batchPagination.totalPages} onPageChange={batchPagination.setPage} itemLabel="batch" />
             </CardContent>
           </Card>
         </TabsContent>

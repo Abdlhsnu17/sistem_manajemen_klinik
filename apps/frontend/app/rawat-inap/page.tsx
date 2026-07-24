@@ -1,10 +1,10 @@
 "use client"
 
 import { DoctorSelect } from "@/components/doctor-select";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import {
     Dialog,
     DialogContent,
@@ -40,10 +40,10 @@ import {
     updateAdmission,
     updateVisitNote
 } from "@/lib/clinic-utils";
-import { AlertCircle, AlertTriangle, BedDouble, FileText, Trash2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, BedDouble, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useReducer, useState } from "react";
 
-const rawatInapTabs = ["bed", "admisi", "perawatan", "pemulangan", "riwayat"] as const
+const rawatInapTabs = ["bed", "menunggu", "admisi", "perawatan", "pemulangan", "riwayat"] as const
 type RawatInapTab = (typeof rawatInapTabs)[number]
 
 const getInitialRawatInapTab = (): RawatInapTab => {
@@ -221,6 +221,11 @@ export default function RawatInapPage() {
     () => admissions.filter(a => terminalAdmissionStatuses.includes(a.status)),
     [admissions]
   );
+  const bedPagination = useDataPagination(beds);
+  const pendingAdmissionPagination = useDataPagination(pendingAdmissions);
+  const ongoingAdmissionPagination = useDataPagination(ongoingAdmissions);
+  const completedAdmissionPagination = useDataPagination(completedAdmissions);
+  const notePagination = useDataPagination(notes);
   const availableBedCount = useMemo(() => beds.filter((bed) => bed.status === "available").length, [beds])
   const occupiedBedCount = useMemo(() => beds.filter((bed) => bed.status === "occupied").length, [beds])
 
@@ -243,8 +248,11 @@ export default function RawatInapPage() {
 
   const handleSelectPending = (admission: InpatientAdmission) => {
     dispatchAdmission({ type: 'START_EDIT', payload: { admission, patientNoRM: patientMap.get(admission.patientId)?.noRM } });
-    // Scroll to the form for better UX
-    document.getElementById('admission-form')?.scrollIntoView({ behavior: 'smooth' });
+    // Pindah ke tab admisi lalu scroll ke form untuk UX yang lebih baik
+    handleTabChange('admisi')
+    setTimeout(() => {
+      document.getElementById('admission-form')?.scrollIntoView({ behavior: 'smooth' });
+    }, 0);
   }
 
   const handleCancelAdmission = () => {
@@ -657,8 +665,9 @@ export default function RawatInapPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-5">
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-6">
           <TabsTrigger value="bed">Manajemen Bed</TabsTrigger>
+          <TabsTrigger value="menunggu">Menunggu Penerimaan</TabsTrigger>
           <TabsTrigger value="admisi">Admisi & Assessment</TabsTrigger>
           <TabsTrigger value="perawatan">Timeline Perawatan (CPPT)</TabsTrigger>
           <TabsTrigger value="pemulangan">Proses Pulang</TabsTrigger>
@@ -724,7 +733,7 @@ export default function RawatInapPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  beds.map((bed) => {
+                  bedPagination.paginatedItems.map((bed) => {
                   const assignedPatient = bed.assignedPatientId
                     ? patientMap.get(bed.assignedPatientId)
                     : undefined
@@ -773,6 +782,61 @@ export default function RawatInapPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination
+            page={bedPagination.page}
+            pageSize={bedPagination.pageSize}
+            totalItems={bedPagination.totalItems}
+            totalPages={bedPagination.totalPages}
+            onPageChange={bedPagination.setPage}
+            itemLabel="bed"
+          />
+        </CardContent>
+      </Card>
+        </TabsContent>
+
+        <TabsContent value="menunggu" className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Pasien Menunggu Penerimaan</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Pasien yang telah direkomendasikan untuk rawat inap oleh dokter dan menunggu penempatan bed.
+          </p>
+        </CardHeader>
+        <CardContent>
+          {pendingAdmissions.length > 0 ? (
+            <div className="space-y-3">
+              <div className="overflow-x-auto rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Pasien</TableHead>
+                      <TableHead>Dokter Perekomendasi</TableHead>
+                      <TableHead>Tanggal Rekomendasi</TableHead>
+                      <TableHead>Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pendingAdmissionPagination.paginatedItems.map((admission) => (
+                      <TableRow key={admission.id}>
+                        <TableCell>{admission.patientName}</TableCell>
+                        <TableCell>{admission.attendingDoctorName ?? '-'}</TableCell>
+                        <TableCell>{new Date(admission.admittedAt).toLocaleDateString('id-ID')}</TableCell>
+                        <TableCell><Button size="sm" onClick={() => handleSelectPending(admission)}>Proses Penerimaan</Button></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <DataPagination
+                page={pendingAdmissionPagination.page}
+                pageSize={pendingAdmissionPagination.pageSize}
+                totalItems={pendingAdmissionPagination.totalItems}
+                totalPages={pendingAdmissionPagination.totalPages}
+                onPageChange={pendingAdmissionPagination.setPage}
+                itemLabel="pasien"
+              />
+            </div>
+          ) : <p className="text-sm text-muted-foreground">Belum ada pasien yang menunggu penerimaan.</p>}
         </CardContent>
       </Card>
         </TabsContent>
@@ -784,7 +848,7 @@ export default function RawatInapPage() {
           <p className="text-sm text-muted-foreground">
             {admissionState.editingId
               ? `Proses admisi untuk pasien ${admissionState.form.patientName || ''}. Lengkapi assessment awal dan pilih bed.`
-              : "Pilih pasien dari daftar 'Menunggu Penerimaan' di bawah untuk memulai proses admisi."}
+              : "Pilih pasien dari tab 'Menunggu Penerimaan' untuk memulai proses admisi."}
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -904,50 +968,6 @@ export default function RawatInapPage() {
           </div>
         </CardContent>
       </Card>
-
-      <Alert>
-        <FileText className="h-4 w-4" />
-        <AlertTitle>Alur Kerja Rekomendasi</AlertTitle>
-        <AlertDescription>
-          Untuk menambahkan pasien ke daftar "Menunggu Penerimaan", dokter harus memilih keputusan <strong>Perlu Rawat Inap</strong> dari modul <strong>Ruang Pemeriksaan</strong>.
-          Ini akan secara otomatis membuat entri dengan status "pending".
-        </AlertDescription>
-      </Alert>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Pasien Menunggu Penerimaan</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Pasien yang telah direkomendasikan untuk rawat inap oleh dokter dan menunggu penempatan bed.
-          </p>
-        </CardHeader>
-        <CardContent>
-          {pendingAdmissions.length > 0 ? (
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Pasien</TableHead>
-                    <TableHead>Dokter Perekomendasi</TableHead>
-                    <TableHead>Tanggal Rekomendasi</TableHead>
-                    <TableHead>Aksi</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pendingAdmissions.map((admission) => (
-                    <TableRow key={admission.id}>
-                      <TableCell>{admission.patientName}</TableCell>
-                      <TableCell>{admission.attendingDoctorName ?? '-'}</TableCell>
-                      <TableCell>{new Date(admission.admittedAt).toLocaleDateString('id-ID')}</TableCell>
-                      <TableCell><Button size="sm" onClick={() => handleSelectPending(admission)}>Proses Penerimaan</Button></TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          ) : <p className="text-sm text-muted-foreground">Belum ada pasien yang menunggu penerimaan.</p>}
-        </CardContent>
-      </Card>
         </TabsContent>
 
         <TabsContent value="perawatan" className="space-y-6">
@@ -975,7 +995,7 @@ export default function RawatInapPage() {
                       Belum ada pasien yang sedang dirawat.
                     </TableCell>
                   </TableRow>
-                ) : ongoingAdmissions.map((admission) => {
+                ) : ongoingAdmissionPagination.paginatedItems.map((admission) => {
                   const relatedPatient = patientMap.get(admission.patientId)
                   const patientAgeLabel = formatPatientAge(relatedPatient?.birthDate)
                   return (
@@ -1011,6 +1031,14 @@ export default function RawatInapPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination
+            page={ongoingAdmissionPagination.page}
+            pageSize={ongoingAdmissionPagination.pageSize}
+            totalItems={ongoingAdmissionPagination.totalItems}
+            totalPages={ongoingAdmissionPagination.totalPages}
+            onPageChange={ongoingAdmissionPagination.setPage}
+            itemLabel="pasien"
+          />
         </CardContent>
       </Card>
 
@@ -1165,7 +1193,7 @@ export default function RawatInapPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {notes.map((note) => {
+                {notePagination.paginatedItems.map((note) => {
                   const relatedAdmission = admissionMap.get(note.admissionId)
                   const visitPatient = relatedAdmission ? patientMap.get(relatedAdmission.patientId) : undefined
                   const visitAgeLabel = formatPatientAge(visitPatient?.birthDate)
@@ -1208,6 +1236,14 @@ export default function RawatInapPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination
+            page={notePagination.page}
+            pageSize={notePagination.pageSize}
+            totalItems={notePagination.totalItems}
+            totalPages={notePagination.totalPages}
+            onPageChange={notePagination.setPage}
+            itemLabel="catatan"
+          />
         </CardContent>
       </Card>
         </TabsContent>
@@ -1239,7 +1275,7 @@ export default function RawatInapPage() {
                           Belum ada pasien aktif yang perlu diselesaikan.
                         </TableCell>
                       </TableRow>
-                    ) : ongoingAdmissions.map((admission) => (
+                    ) : ongoingAdmissionPagination.paginatedItems.map((admission) => (
                       <TableRow key={admission.id}>
                         <TableCell>{admission.patientName}</TableCell>
                         <TableCell>{admission.bedNumber || "-"}</TableCell>
@@ -1299,6 +1335,14 @@ export default function RawatInapPage() {
                   </TableBody>
                 </Table>
               </div>
+              <DataPagination
+                page={ongoingAdmissionPagination.page}
+                pageSize={ongoingAdmissionPagination.pageSize}
+                totalItems={ongoingAdmissionPagination.totalItems}
+                totalPages={ongoingAdmissionPagination.totalPages}
+                onPageChange={ongoingAdmissionPagination.setPage}
+                itemLabel="pasien"
+              />
             </CardContent>
           </Card>
         </TabsContent>
@@ -1328,7 +1372,7 @@ export default function RawatInapPage() {
                           Belum ada riwayat rawat inap selesai.
                         </TableCell>
                       </TableRow>
-                    ) : completedAdmissions.map((admission) => (
+                    ) : completedAdmissionPagination.paginatedItems.map((admission) => (
                       <TableRow key={admission.id}>
                         <TableCell>{admission.patientName}</TableCell>
                         <TableCell>{admission.bedNumber || "-"}</TableCell>
@@ -1345,6 +1389,14 @@ export default function RawatInapPage() {
                   </TableBody>
                 </Table>
               </div>
+              <DataPagination
+                page={completedAdmissionPagination.page}
+                pageSize={completedAdmissionPagination.pageSize}
+                totalItems={completedAdmissionPagination.totalItems}
+                totalPages={completedAdmissionPagination.totalPages}
+                onPageChange={completedAdmissionPagination.setPage}
+                itemLabel="riwayat"
+              />
             </CardContent>
           </Card>
         </TabsContent>

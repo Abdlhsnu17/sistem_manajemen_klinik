@@ -20,6 +20,7 @@ import type {
     DocumentCategory,
     DocumentUpload,
     Expense,
+    InformedConsent,
     InpatientAdmission,
     InsuranceBridgeMember,
     InsuranceClaim,
@@ -1030,6 +1031,28 @@ export async function closeCashier(payload: {
   const result = await apiClient.closeCashier(payload)
   cache.clear("cashierClosings")
   return result
+}
+
+// Informed Consent helpers (persetujuan tindakan)
+export async function getInformedConsents(): Promise<InformedConsent[]> {
+  const cached = cache.get<InformedConsent[]>("informedConsents")
+  if (cached) return cached
+  const data = await apiClient.getInformedConsents()
+  cache.set("informedConsents", data)
+  return data
+}
+
+export async function saveInformedConsent(consent: Partial<InformedConsent>): Promise<InformedConsent> {
+  const payload = consent.id
+    ? await apiClient.updateInformedConsent(consent.id, consent)
+    : await apiClient.createInformedConsent(consent)
+  cache.clear("informedConsents")
+  return payload
+}
+
+export async function deleteInformedConsent(id: string): Promise<void> {
+  await apiClient.deleteInformedConsent(id)
+  cache.clear("informedConsents")
 }
 
 // Referral helpers

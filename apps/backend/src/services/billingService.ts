@@ -129,14 +129,23 @@ export class BillingService {
 
     // Porsi teoretis dari rateMultiplier profil asuransi (dipakai selama klaim
     // belum ada keputusan final).
+    // rateMultiplier di-clamp ke [0,1] agar nilai di luar rentang (mis. negatif)
+    // tidak menghasilkan coverage > 100% atau porsi negatif secara diam-diam.
+    const parsedMultiplier = Number(insurance?.rateMultiplier)
+    const rateMultiplier = Number.isFinite(parsedMultiplier) ? Math.max(0, Math.min(parsedMultiplier, 1)) : 1
     const theoreticalCoverage = insurance
-      ? Math.max(0, grossTotal * (1 - Math.min(insurance.rateMultiplier, 1)))
+      ? Math.max(0, grossTotal * (1 - rateMultiplier))
       : 0
 
     // Klaim final menentukan coverage sebenarnya: "paid" -> approvedAmount,
     // "rejected" -> 0 (seluruh sisa jatuh ke pasien). Inilah penanganan selisih
     // klaim ditolak / kurang bayar (Fase 4).
-    const claim = insuranceClaims.find((item) => item.medicalRecordId === record.id)
+    // Satu rekam medis bisa memiliki beberapa klaim (mis. klaim ditolak lalu
+    // diklaim ulang). Coverage ditentukan klaim TERBARU sebagai keputusan yang
+    // berlaku, bukan sekadar klaim pertama yang ditemukan.
+    const claim = insuranceClaims
+      .filter((item) => item.medicalRecordId === record.id)
+      .sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime())[0]
     const claimSettled = claim ? SETTLED_CLAIM_STATUSES.includes(claim.status) : false
     let insuranceCoverage = theoreticalCoverage
     if (claim?.status === "paid") {

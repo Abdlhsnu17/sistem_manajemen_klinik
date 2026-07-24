@@ -28,6 +28,7 @@ import type {
     PurchaseOrder,
     ReceivePurchaseOrderLine,
     Supplier,
+    InformedConsent,
     Medicine,
     MedicineBatch,
     Patient,
@@ -932,6 +933,32 @@ class ApiClient {
 
   async deleteReferralFacility(id: string): Promise<void> {
     return this.request(`/referral-facilities/${id}`, { method: "DELETE" })
+  }
+
+  // Backup & Restore (admin)
+  async importBackup(snapshot: unknown): Promise<{ restored: Record<string, number> }> {
+    return this.request("/backup/import", { method: "POST", body: snapshot as RequestBody })
+  }
+
+  async runBackup(): Promise<{ file: string; log: string }> {
+    return this.request("/backup/run", { method: "POST", body: {} })
+  }
+
+  // Informed Consent (persetujuan tindakan)
+  async getInformedConsents(): Promise<InformedConsent[]> {
+    return this.request("/informed-consents")
+  }
+
+  async createInformedConsent(consent: Partial<InformedConsent>): Promise<InformedConsent> {
+    return this.request("/informed-consents", { method: "POST", body: consent })
+  }
+
+  async updateInformedConsent(id: string, consent: Partial<InformedConsent>): Promise<InformedConsent> {
+    return this.request(`/informed-consents/${id}`, { method: "PUT", body: consent })
+  }
+
+  async deleteInformedConsent(id: string): Promise<void> {
+    return this.request(`/informed-consents/${id}`, { method: "DELETE" })
   }
 
   // Radiology

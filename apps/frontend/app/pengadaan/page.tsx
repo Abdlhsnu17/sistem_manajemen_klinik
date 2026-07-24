@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -83,6 +84,8 @@ export default function PengadaanPage() {
 
   const medicineMap = useMemo(() => new Map(medicines.map((m) => [m.id, m])), [medicines]);
   const activeSuppliers = useMemo(() => suppliers.filter((s) => s.status === "aktif"), [suppliers]);
+  const purchaseOrderPagination = useDataPagination(purchaseOrders);
+  const supplierPagination = useDataPagination(suppliers);
 
   const draftTotal = useMemo(
     () => draftItems.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0), 0),
@@ -308,7 +311,7 @@ export default function PengadaanPage() {
                     {purchaseOrders.length === 0 ? (
                       <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">Belum ada purchase order.</TableCell></TableRow>
                     ) : (
-                      purchaseOrders.map((po) => {
+                      purchaseOrderPagination.paginatedItems.map((po) => {
                         const canReceive = po.status !== "selesai" && po.status !== "batal";
                         return (
                           <TableRow key={po.id}>
@@ -336,6 +339,7 @@ export default function PengadaanPage() {
                   </TableBody>
                 </Table>
               </div>
+              <DataPagination page={purchaseOrderPagination.page} totalItems={purchaseOrderPagination.totalItems} totalPages={purchaseOrderPagination.totalPages} onPageChange={purchaseOrderPagination.setPage} itemLabel="purchase order" />
             </CardContent>
           </Card>
         </TabsContent>
@@ -366,7 +370,7 @@ export default function PengadaanPage() {
                     {suppliers.length === 0 ? (
                       <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">Belum ada supplier.</TableCell></TableRow>
                     ) : (
-                      suppliers.map((supplier) => (
+                      supplierPagination.paginatedItems.map((supplier) => (
                         <TableRow key={supplier.id}>
                           <TableCell className="font-mono">{supplier.code}</TableCell>
                           <TableCell className="font-medium">{supplier.name}</TableCell>
@@ -385,6 +389,7 @@ export default function PengadaanPage() {
                   </TableBody>
                 </Table>
               </div>
+              <DataPagination page={supplierPagination.page} totalItems={supplierPagination.totalItems} totalPages={supplierPagination.totalPages} onPageChange={supplierPagination.setPage} itemLabel="supplier" />
             </CardContent>
           </Card>
         </TabsContent>

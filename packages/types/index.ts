@@ -235,6 +235,49 @@ export interface ClinicalDocument {
   updatedAt: string
 }
 
+export type InformedConsentType =
+  | "tindakan-medis"
+  | "tindakan-bedah"
+  | "anestesi"
+  | "rawat-inap"
+  | "transfusi-darah"
+  | "persetujuan-umum"
+export type InformedConsentGrantedBy = "pasien" | "wali"
+export type InformedConsentDecision = "setuju" | "menolak"
+export type InformedConsentStatus = "draft" | "signed"
+
+export interface InformedConsent {
+  id: string
+  patientId: string
+  patientName: string
+  medicalRecordId?: string
+  admissionId?: string
+  consentType: InformedConsentType
+  procedureName: string
+  procedureCode?: string
+  doctorId?: string
+  doctorName?: string
+  // Elemen penjelasan (PMK 290/2008): diagnosis, indikasi, tindakan, risiko, alternatif, prognosis
+  diagnosis?: string
+  indication?: string
+  risks?: string
+  alternatives?: string
+  prognosis?: string
+  // Pemberi persetujuan
+  grantedBy: InformedConsentGrantedBy
+  guardianName?: string
+  guardianRelation?: string
+  guardianNik?: string
+  witnessName?: string
+  decision: InformedConsentDecision
+  status: InformedConsentStatus
+  signedAt?: string
+  signedLocation?: string
+  notes?: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface LabOrder {
   id: string
   patientId: string

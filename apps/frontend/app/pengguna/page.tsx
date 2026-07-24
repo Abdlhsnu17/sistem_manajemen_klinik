@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RoleAccessManager } from "@/components/role-access-manager";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import {
     Dialog,
     DialogContent,
@@ -222,6 +223,7 @@ export default function PenggunaPage() {
       u.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
       u.email.toLowerCase().includes(searchTerm.toLowerCase())
   )
+  const userPagination = useDataPagination(filteredUsers)
 
   const countByRoles = (roles: User["role"][]) =>
     users.filter((user) => roles.includes(user.role)).length
@@ -275,25 +277,25 @@ export default function PenggunaPage() {
 
   return (
     <TooltipProvider>
-    <Tabs defaultValue="data-pengguna" className="space-y-5">
-      <TabsList className="neumorphic-surface h-auto w-full justify-start gap-2 rounded-[1.25rem] bg-card p-3">
+    <Tabs defaultValue="daftar-pengguna" className="space-y-5">
+      <TabsList className="neumorphic-surface grid h-auto w-full grid-cols-2 gap-2 rounded-[1.25rem] bg-card p-2">
         <TabsTrigger
-          value="data-pengguna"
-          className="h-12 flex-none rounded-2xl px-5 text-base data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          value="daftar-pengguna"
+          className="h-11 w-full rounded-xl px-4 text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-base"
         >
           <Users className="h-5 w-5" />
-          Data Pengguna
+          Daftar Pengguna
         </TabsTrigger>
         <TabsTrigger
           value="hak-akses-role"
-          className="h-12 flex-none rounded-2xl px-5 text-base data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          className="h-11 w-full rounded-xl px-4 text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-base"
         >
           <ShieldCheck className="h-5 w-5" />
           Hak Akses Role
         </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="data-pengguna" className="space-y-6">
+      <TabsContent value="daftar-pengguna" className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
@@ -470,7 +472,10 @@ export default function PenggunaPage() {
               <Input
                 placeholder="Cari pengguna..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value)
+                  userPagination.resetPage()
+                }}
                 className="pl-9"
               />
             </div>
@@ -498,7 +503,7 @@ export default function PenggunaPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredUsers.map((user) => (
+                  userPagination.paginatedItems.map((user) => (
                     <TableRow key={user.id}>
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-2">
@@ -542,6 +547,13 @@ export default function PenggunaPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination
+            page={userPagination.page}
+            totalItems={userPagination.totalItems}
+            totalPages={userPagination.totalPages}
+            onPageChange={userPagination.setPage}
+            itemLabel="pengguna"
+          />
         </CardContent>
       </Card>
       </TabsContent>

@@ -258,7 +258,13 @@ export async function updateUser(id: string, payload: UpdateUserPayload): Promis
     method: "PUT",
     body: payload,
   })
-  return sanitizeUser(user)
+  const safeUser = sanitizeUser(user)
+
+  if (getCurrentUser()?.id === id) {
+    setLocalSession(safeUser)
+  }
+
+  return safeUser
 }
 
 export async function deleteUser(id: string): Promise<void> {
@@ -282,5 +288,7 @@ export async function updateUserAvatar(formData: FormData): Promise<SafeUser> {
     method: "POST",
     body: formData,
   })
-  return sanitizeUser(user)
+  const safeUser = sanitizeUser(user)
+  setLocalSession(safeUser)
+  return safeUser
 }

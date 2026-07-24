@@ -4,6 +4,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import {
     Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle
 } from "@/components/ui/dialog";
@@ -98,6 +99,7 @@ export default function LaboratoriumPage() {
         .filter((result) => result.patientId === selectedPatientId)
         .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())
   }, [labResults, selectedPatientId])
+  const labResultPagination = useDataPagination(selectedPatientLabResults)
 
   const activeLabOrders = useMemo(
     () =>
@@ -432,6 +434,7 @@ export default function LaboratoriumPage() {
                 : "Pilih seorang pasien untuk melihat riwayat hasil laboratorium mereka."}
             </p>
           ) : (
+            <div className="space-y-3">
             <div className="rounded-md border overflow-x-auto">
               <Table className="text-[13px]">
               <TableHeader>
@@ -444,7 +447,7 @@ export default function LaboratoriumPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {selectedPatientLabResults.map((result) => (
+                {labResultPagination.paginatedItems.map((result) => (
                   <TableRow key={result.id}>
                     <TableCell>{formatDate(result.performedAt)}</TableCell>
                     <TableCell>{result.testName}</TableCell>
@@ -468,6 +471,8 @@ export default function LaboratoriumPage() {
                 ))}
               </TableBody>
               </Table>
+            </div>
+            <DataPagination page={labResultPagination.page} totalItems={labResultPagination.totalItems} totalPages={labResultPagination.totalPages} onPageChange={labResultPagination.setPage} itemLabel="hasil" />
             </div>
           )}
         </CardContent>

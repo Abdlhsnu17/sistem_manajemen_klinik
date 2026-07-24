@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -136,6 +137,10 @@ export default function KasPage() {
   };
 
   const totalExpenses = useMemo(() => expenses.reduce((sum, e) => sum + Number(e.amount ?? 0), 0), [expenses]);
+  const sortedExpenses = useMemo(() => [...expenses].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")), [expenses]);
+  const sortedClosings = useMemo(() => [...closings].sort((a, b) => (b.closingDate ?? "").localeCompare(a.closingDate ?? "")), [closings]);
+  const expensePagination = useDataPagination(sortedExpenses);
+  const closingPagination = useDataPagination(sortedClosings);
 
   const isLoading = expensesLoading || closingsLoading;
   const combinedError = expensesError || closingsError;
@@ -185,7 +190,7 @@ export default function KasPage() {
                     {expenses.length === 0 ? (
                       <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">Belum ada pengeluaran.</TableCell></TableRow>
                     ) : (
-                      [...expenses].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).map((expense) => (
+                      expensePagination.paginatedItems.map((expense) => (
                         <TableRow key={expense.id}>
                           <TableCell>{expense.date ? new Date(expense.date).toLocaleDateString("id-ID") : "-"}</TableCell>
                           <TableCell><Badge variant="outline">{CATEGORY_LABEL[expense.category] ?? expense.category}</Badge></TableCell>
@@ -204,6 +209,7 @@ export default function KasPage() {
                   </TableBody>
                 </Table>
               </div>
+              <DataPagination page={expensePagination.page} totalItems={expensePagination.totalItems} totalPages={expensePagination.totalPages} onPageChange={expensePagination.setPage} itemLabel="pengeluaran" />
             </CardContent>
           </Card>
         </TabsContent>
@@ -255,7 +261,7 @@ export default function KasPage() {
                     {closings.length === 0 ? (
                       <TableRow><TableCell colSpan={5} className="py-8 text-center text-muted-foreground">Belum ada penutupan kas.</TableCell></TableRow>
                     ) : (
-                      [...closings].sort((a, b) => (b.closingDate ?? "").localeCompare(a.closingDate ?? "")).map((closing) => (
+                      closingPagination.paginatedItems.map((closing) => (
                         <TableRow key={closing.id}>
                           <TableCell>{closing.closingDate ? new Date(closing.closingDate).toLocaleDateString("id-ID") : "-"}</TableCell>
                           <TableCell>{closing.cashierName}</TableCell>
@@ -268,6 +274,7 @@ export default function KasPage() {
                   </TableBody>
                 </Table>
               </div>
+              <DataPagination page={closingPagination.page} totalItems={closingPagination.totalItems} totalPages={closingPagination.totalPages} onPageChange={closingPagination.setPage} itemLabel="penutupan" />
             </CardContent>
           </Card>
         </TabsContent>

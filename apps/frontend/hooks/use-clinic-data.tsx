@@ -37,6 +37,7 @@ import type {
     DocumentCategory,
     DocumentUpload,
     Expense,
+    InformedConsent,
     InpatientAdmission,
     InsuranceBridgeMember,
     InsuranceClaim,
@@ -72,6 +73,7 @@ import {
     getDoctors,
     getDocuments,
     getExpenses,
+    getInformedConsents,
     getInsuranceBridgeMembers,
     getInsuranceClaims,
     getInsuranceProfiles,
@@ -110,6 +112,7 @@ type CollectionType =
   | "lab-orders"
   | "lab-results"
   | "radiology-orders"
+  | "informed-consents"
   | "payments"
   | "billing-records"
   | "payment-summaries"
@@ -145,6 +148,7 @@ type DataType =
   | LabOrder
   | LabResult
   | RadiologyOrder
+  | InformedConsent
   | PaymentRecord
   | BillingRecord
   | PaymentSummary
@@ -214,6 +218,7 @@ export function useClinicData<T extends DataType>(
       "lab-orders": getLabOrders as () => Promise<T[]>,
       "lab-results": getLabResults as () => Promise<T[]>,
       "radiology-orders": getRadiologyOrders as () => Promise<T[]>,
+      "informed-consents": getInformedConsents as () => Promise<T[]>,
       payments: getPayments as () => Promise<T[]>,
       "billing-records": getBillingRecords as () => Promise<T[]>,
       "payment-summaries": getPaymentSummaries as () => Promise<T[]>,

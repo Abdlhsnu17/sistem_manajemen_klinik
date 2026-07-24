@@ -36,6 +36,7 @@ const pathMap: Record<RoutedCollectionName, string> = {
   auditLogs: "audit-logs",
   radiologyOrders: "radiology-orders",
   clinicalDocuments: "clinical-documents",
+  informedConsents: "informed-consents",
   referralFacilities: "referral-facilities",
   suppliers: "suppliers",
   purchaseOrders: "purchase-orders",
