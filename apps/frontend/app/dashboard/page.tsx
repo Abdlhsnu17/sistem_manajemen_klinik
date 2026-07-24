@@ -1,7 +1,6 @@
 "use client"
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import type {
@@ -26,71 +25,16 @@ import {
     ArrowRight,
     BedDouble,
     CalendarDays,
-    ClipboardList,
-    Download,
     FlaskConical,
     PackageCheck,
     ReceiptText,
     Stethoscope,
-    TrendingUp,
     Users,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import {
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Cell,
-    Pie,
-    PieChart,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from "recharts";
-
-type ReportRow = {
-  section: string
-  description: string
-  value: string
-  detail?: string
-}
-
-type DashboardStats = {
-  totalPatients: number
-  newPatientsThisMonth: number
-  totalDoctors: number
-  activeDoctors: number
-  todayAppointments: number
-  waitingQueue: number
-  inProgress: number
-  completed: number
-  todayRevenue: number
-  todayPayments: number
-  activeAdmissions: number
-  waitingAdmissions: number
-  occupiedBeds: number
-  availableBeds: number
-  todayLabResults: number
-  pendingLabResults: number
-  activePharmacyRequests: number
-  completedPharmacyRequests: number
-  pendingNotifications: number
-}
-
-type WeeklyVisitDatum = {
-  name: string
-  kunjungan: number
-}
-
-type QueueDatum = {
-  name: string
-  value: number
-  color: string
-}
 
 type OperationalStage = {
   title: string
@@ -100,173 +44,6 @@ type OperationalStage = {
   detail: string
   icon: typeof Activity
   toneClassName: string
-}
-
-function buildReportRows(args: {
-  stats: DashboardStats,
-  weeklyData: WeeklyVisitDatum[],
-  queueData: QueueDatum[],
-  doctors: Doctor[]
-  patients: Patient[]
-  appointments: Appointment[]
-}): ReportRow[] {
-  const { stats, weeklyData, queueData, doctors, patients, appointments } = args
-  const activeDoctors = doctors.filter((doctor) => doctor.status === "Aktif").length
-  const inactiveDoctors = doctors.length - activeDoctors
-
-  const rows: ReportRow[] = [
-    {
-      section: "Statistik Pasien",
-      description: "Total Pasien",
-      value: stats.totalPatients.toLocaleString("id-ID"),
-      detail: `Baru bulan ini: ${stats.newPatientsThisMonth.toLocaleString("id-ID")}`,
-    },
-    {
-      section: "Statistik Dokter",
-      description: "Dokter Aktif",
-      value: activeDoctors.toString(),
-      detail: `Total dokter: ${doctors.length}, Tidak aktif: ${inactiveDoctors}`,
-    },
-    {
-      section: "Antrian",
-      description: "Total Janji",
-      value: appointments.length.toLocaleString("id-ID"),
-      detail: `Hari ini: ${stats.todayAppointments} (Menunggu: ${stats.waitingQueue})`,
-    },
-    {
-      section: "Keuangan",
-      description: "Pendapatan Hari Ini",
-      value: `Rp ${stats.todayRevenue.toLocaleString("id-ID")}`,
-      detail: `${stats.todayPayments} transaksi`,
-    },
-    {
-      section: "Rawat Inap",
-      description: "Pasien Aktif",
-      value: stats.activeAdmissions.toLocaleString("id-ID"),
-      detail: `${stats.waitingAdmissions} waiting admission, ${stats.availableBeds} bed tersedia`,
-    },
-    {
-      section: "Laboratorium",
-      description: "Hasil Hari Ini",
-      value: stats.todayLabResults.toLocaleString("id-ID"),
-      detail: `${stats.pendingLabResults} perlu hasil`,
-    },
-    {
-      section: "Farmasi",
-      description: "Resep Aktif",
-      value: stats.activePharmacyRequests.toLocaleString("id-ID"),
-      detail: `${stats.completedPharmacyRequests} selesai`,
-    },
-  ]
-
-  queueData.forEach((entry) => {
-    rows.push({
-      section: "Status Antrian",
-      description: entry.name,
-      value: entry.value.toString(),
-    })
-  })
-
-  weeklyData.forEach((entry) => {
-    rows.push({
-      section: "Kunjungan Mingguan",
-      description: entry.name,
-      value: entry.kunjungan.toString(),
-    })
-  })
-
-  if (patients.length > 0) {
-    rows.push({
-      section: "Pasien",
-      description: "Contoh pasien terbaru",
-      value: patients.slice(0, 3).map((patient) => patient.name).join(", "),
-    })
-  } else {
-    rows.push({
-      section: "Pasien",
-      description: "Contoh pasien terbaru",
-      value: "Belum ada data pasien",
-    })
-  }
-
-  return rows
-}
-
-function sanitizeForCsv(value: string | number) {
-  return `"${String(value).replace(/"/g, '""')}"`
-}
-
-function generateCSV(rows: ReportRow[]) {
-  const header = ["Bagian", "Keterangan", "Nilai", "Detail"]
-  const body = rows.map((row) =>
-    [
-      row.section,
-      row.description,
-      row.value,
-      row.detail ?? "",
-    ]
-      .map(sanitizeForCsv)
-      .join(",")
-  )
-  return [header.map(sanitizeForCsv).join(","), ...body].join("\n")
-}
-
-function escapeHtml(value: string) {
-  return String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-}
-
-function generateExcelHtml(rows: ReportRow[]) {
-  const rowsMarkup = rows
-    .map(
-      (row) => `
-        <tr>
-          <td>${escapeHtml(row.section)}</td>
-          <td>${escapeHtml(row.description)}</td>
-          <td>${escapeHtml(row.value)}</td>
-          <td>${escapeHtml(row.detail ?? "")}</td>
-        </tr>
-      `
-    )
-    .join("")
-
-  return `<!DOCTYPE html>
-    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
-      <head>
-        <meta charset="UTF-8" />
-        <title>Laporan Klinik</title>
-      </head>
-      <body>
-        <table border="1" cellpadding="4" cellspacing="0">
-          <thead>
-            <tr>
-              <th>Bagian</th>
-              <th>Keterangan</th>
-              <th>Nilai</th>
-              <th>Detail</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rowsMarkup}
-          </tbody>
-        </table>
-      </body>
-    </html>`
-}
-
-function triggerDownload(content: string, filename: string, mimeType: string) {
-  if (typeof window === "undefined") return
-  const blob = new Blob([content], { type: mimeType })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement("a")
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function isSameLocalDate(dateValue?: string) {
@@ -290,7 +67,7 @@ export default function DashboardPage() {
   
   const { data: patientsList = [], loading: patientsLoading, error: patientsError, refetch: refetchPatients } = useClinicData<Patient>("patients", undefined, { enabled: canRead("patients") })
   const { data: doctorsList = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors", undefined, { enabled: canRead("doctors") })
-  const { data: appointmentsList = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments", undefined, { enabled: canRead("appointments") })
+  const { loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments", undefined, { enabled: canRead("appointments") })
   const { data: todayAppointmentsList = [], loading: todayAppointmentsLoading, error: todayAppointmentsError, refetch: refetchTodayAppointments } = useClinicData<Appointment>("appointments/today", undefined, { enabled: canRead("appointments/today") })
   const { data: admissionsList = [], loading: admissionsLoading, error: admissionsError, refetch: refetchAdmissions } = useClinicData<InpatientAdmission>("inpatient-admissions", undefined, { enabled: canRead("inpatient-admissions") })
   const { data: bedsList = [], loading: bedsLoading, error: bedsError, refetch: refetchBeds } = useClinicData<Bed>("beds", undefined, { enabled: canRead("beds") })
@@ -312,7 +89,7 @@ export default function DashboardPage() {
     [allowedModuleSections],
   )
 
-  const { stats, weeklyData, queueData, operationalStages } = useMemo(() => {
+  const { stats, operationalStages } = useMemo(() => {
     const thisMonth = new Date()
     thisMonth.setDate(1)
     const newPatientsThisMonth = patientsList.filter(
@@ -339,17 +116,6 @@ export default function DashboardPage() {
       ["fulfilled", "dispensed"].includes(request.status)
     ).length
     const pendingNotifications = notificationsList.filter((notification) => notification.status === "pending").length
-
-    const days = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
-    const weekData = days.map((day, index) => {
-      const date = new Date()
-      const currentDayIndex = date.getDay()
-      const diff = index - currentDayIndex
-      date.setDate(date.getDate() + diff)
-      const dateStr = date.toISOString().split("T")[0]
-      const count = appointmentsList.filter((a) => a.date === dateStr).length
-      return { name: day, kunjungan: count }
-    })
 
     const nextStats = {
         totalPatients: patientsList.length,
@@ -432,18 +198,11 @@ export default function DashboardPage() {
 
     return {
       stats: nextStats,
-      weeklyData: weekData,
-      queueData: [
-        { name: "Menunggu", value: waiting, color: "hsl(var(--chart-4))" },
-        { name: "Diperiksa", value: inProgress, color: "hsl(var(--chart-1))" },
-        { name: "Selesai", value: completed, color: "hsl(var(--chart-2))" },
-      ],
       operationalStages: stages,
     }
   }, [
     patientsList,
     doctorsList,
-    appointmentsList,
     todayAppointmentsList,
     paymentsList,
     admissionsList,
@@ -452,30 +211,6 @@ export default function DashboardPage() {
     pharmacyRequestsList,
     notificationsList,
   ])
-
-  const reportRows = useMemo(
-    () =>
-      buildReportRows({
-        stats,
-        weeklyData,
-        queueData,
-        doctors: doctorsList,
-        patients: patientsList,
-        appointments: appointmentsList,
-      }),
-    [stats, weeklyData, queueData, doctorsList, patientsList, appointmentsList],
-  )
-
-  const handleDownload = (format: "csv" | "xlsx") => {
-    const timestamp = new Date().toISOString().split("T")[0]
-    if (format === "csv") {
-      const csv = generateCSV(reportRows)
-      triggerDownload(csv, `laporan-klinik-${timestamp}.csv`, "text/csv;charset=utf-8;")
-    } else {
-      const html = generateExcelHtml(reportRows)
-      triggerDownload(html, `laporan-klinik-${timestamp}.xlsx`, "application/vnd.ms-excel")
-    }
-  }
 
   useEffect(() => {
     const user = getCurrentUser()
@@ -722,7 +457,7 @@ export default function DashboardPage() {
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
             <h2 id="module-heading" className="text-lg font-bold tracking-tight text-foreground">
-              Pusat Modul Klinik
+              Menu Utama
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">Pilih fitur berdasarkan kelompok kerja.</p>
           </div>
@@ -765,133 +500,6 @@ export default function DashboardPage() {
           ))}
         </div>
       </section>
-
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Card className="rounded-2xl shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-primary" />
-              Kunjungan Minggu Ini
-            </CardTitle>
-            <CardDescription>Perbandingan jumlah kunjungan pasien dalam tujuh hari.</CardDescription>
-          </CardHeader>
-          <CardContent className="px-0">
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={weeklyData}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" vertical={false} />
-                <XAxis dataKey="name" className="text-xs" />
-                <YAxis className="text-xs" allowDecimals={false} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "12px",
-                  }}
-                />
-                <Bar dataKey="kunjungan" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-2xl shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base">Status Antrian Hari Ini</CardTitle>
-            <CardDescription>Distribusi pasien pada setiap status layanan.</CardDescription>
-          </CardHeader>
-          <CardContent className="px-0">
-            {stats.todayAppointments > 0 ? (
-              <div className="flex items-center justify-center">
-                <ResponsiveContainer width="100%" height={200}>
-                  <PieChart>
-                    <Pie
-                      data={queueData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={50}
-                      outerRadius={80}
-                      paddingAngle={5}
-                      dataKey="value"
-                    >
-                      {queueData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "12px",
-                      }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <div className="flex h-[200px] items-center justify-center text-sm text-muted-foreground">
-                Belum ada kunjungan hari ini
-              </div>
-            )}
-            <div className="flex flex-wrap justify-center gap-4">
-              {queueData.map((item) => (
-                <div key={item.name} className="flex items-center gap-2">
-                  <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                  <span className="text-xs text-muted-foreground">
-                    {item.name}: {item.value}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="gap-3 rounded-2xl py-4 shadow-sm">
-        <CardHeader>
-          <CardTitle className="text-base">Ringkasan Hari Ini</CardTitle>
-        </CardHeader>
-        <CardContent className="px-0">
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
-            {[
-              ["Dokter Aktif", stats.activeDoctors],
-              ["Tempat Tidur Terpakai", stats.occupiedBeds],
-              ["Pasien Baru Bulan Ini", stats.newPatientsThisMonth],
-              ["Notifikasi Tertunda", stats.pendingNotifications],
-              ["Antrian Menunggu", stats.waitingQueue],
-              ["Sedang Diperiksa", stats.inProgress],
-              ["Selesai Hari Ini", stats.completed],
-              ["Total Pasien Terdaftar", stats.totalPatients],
-            ].map(([label, value]) => (
-              <div key={label} className="min-w-0 rounded-xl border border-border/60 bg-background/40 px-3 py-2.5">
-                <span className="block truncate text-[11px] text-muted-foreground">{label}</span>
-                <span className="mt-1 block text-base font-bold text-foreground">{value}</span>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card className="flex-row items-center justify-between gap-4 rounded-2xl px-5 py-4 shadow-sm">
-          <CardHeader className="flex-1 border-0 pb-0">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Download className="h-4 w-4 text-primary" />
-              Laporan Klinik
-            </CardTitle>
-            <CardDescription>Unduh ringkasan operasional dalam Excel atau CSV.</CardDescription>
-          </CardHeader>
-          <CardContent className="px-0">
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" size="sm" className="gap-2" onClick={() => handleDownload("xlsx")}>
-                <Download className="h-4 w-4" />
-                Unduh Excel
-              </Button>
-              <Button variant="outline" size="sm" className="gap-2" onClick={() => handleDownload("csv")}>
-                <ClipboardList className="h-4 w-4" />
-                Unduh CSV
-              </Button>
-            </div>
-          </CardContent>
-      </Card>
     </div>
   )
 }
