@@ -52,7 +52,7 @@ export default function DashboardPage() {
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-5 pb-6">
       <section className="relative overflow-hidden rounded-2xl border border-border/60 bg-card px-5 py-5 shadow-sm sm:px-6">
-        <div className="absolute inset-y-0 right-0 hidden w-1/3 bg-gradient-to-l from-primary/10 to-transparent lg:block" />
+        <div className="absolute inset-y-0 right-0 hidden w-1/3 bg-linear-to-l from-primary/10 to-transparent lg:block" />
         <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div className="flex min-w-0 items-center gap-4">
             {avatarUrl ? (
