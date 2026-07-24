@@ -12,11 +12,23 @@ import type {
     DocumentUpload,
     InpatientAdmission,
     InsuranceBridgeMember,
+    InsuranceClaim,
+    InsuranceClaimStatus,
     InsuranceProfile,
     LabOrder,
     LabResult,
+    CashierClosing,
+    CashierDailySummary,
+    Expense,
+    MedicalCode,
     MedicalEquipment,
     MedicalRecord,
+    OperationalAlertsResponse,
+    ProfitLossReport,
+    PurchaseOrder,
+    ReceivePurchaseOrderLine,
+    Supplier,
+    InformedConsent,
     Medicine,
     MedicineBatch,
     Patient,
@@ -249,6 +261,29 @@ class ApiClient {
     return this.request(`/services/${id}`, { method: "DELETE" })
   }
 
+  // Master kode ICD-10/ICD-9-CM
+  async getMedicalCodes(): Promise<MedicalCode[]> {
+    return this.request("/medical-codes")
+  }
+
+  async createMedicalCode(code: Omit<MedicalCode, "id" | "createdAt" | "updatedAt">): Promise<MedicalCode> {
+    return this.request("/medical-codes", {
+      method: "POST",
+      body: code,
+    })
+  }
+
+  async updateMedicalCode(id: string, code: Partial<MedicalCode>): Promise<MedicalCode> {
+    return this.request(`/medical-codes/${id}`, {
+      method: "PUT",
+      body: code,
+    })
+  }
+
+  async deleteMedicalCode(id: string): Promise<void> {
+    return this.request(`/medical-codes/${id}`, { method: "DELETE" })
+  }
+
   async getClinicSettings(): Promise<ClinicSetting[]> {
     return this.request("/clinic-settings")
   }
@@ -401,6 +436,10 @@ class ApiClient {
   // Lab Results
   async getLabOrders(): Promise<LabOrder[]> {
     return this.request("/lab-orders")
+  }
+
+  async createLabOrder(order: Partial<LabOrder>): Promise<LabOrder> {
+    return this.request("/lab-orders", { method: "POST", body: order })
   }
 
   async updateLabOrder(id: string, order: Partial<LabOrder>): Promise<LabOrder> {
@@ -684,6 +723,90 @@ class ApiClient {
     return this.request(`/reports/rujukan${query ? `?${query}` : ""}`)
   }
 
+  // Pengadaan: Supplier
+  async getSuppliers(): Promise<Supplier[]> {
+    return this.request("/suppliers")
+  }
+
+  async createSupplier(supplier: Omit<Supplier, "id" | "createdAt" | "updatedAt">): Promise<Supplier> {
+    return this.request("/suppliers", { method: "POST", body: supplier })
+  }
+
+  async updateSupplier(id: string, supplier: Partial<Supplier>): Promise<Supplier> {
+    return this.request(`/suppliers/${id}`, { method: "PUT", body: supplier })
+  }
+
+  async deleteSupplier(id: string): Promise<void> {
+    return this.request(`/suppliers/${id}`, { method: "DELETE" })
+  }
+
+  // Pengadaan: Purchase Order
+  async getPurchaseOrders(): Promise<PurchaseOrder[]> {
+    return this.request("/purchase-orders")
+  }
+
+  async createPurchaseOrder(order: Omit<PurchaseOrder, "id" | "createdAt" | "updatedAt">): Promise<PurchaseOrder> {
+    return this.request("/purchase-orders", { method: "POST", body: order })
+  }
+
+  async updatePurchaseOrder(id: string, order: Partial<PurchaseOrder>): Promise<PurchaseOrder> {
+    return this.request(`/purchase-orders/${id}`, { method: "PUT", body: order })
+  }
+
+  async deletePurchaseOrder(id: string): Promise<void> {
+    return this.request(`/purchase-orders/${id}`, { method: "DELETE" })
+  }
+
+  async receivePurchaseOrder(id: string, items: ReceivePurchaseOrderLine[]): Promise<PurchaseOrder> {
+    return this.request(`/purchase-orders/${id}/receive`, { method: "POST", body: { items } })
+  }
+
+  // Kas: pengeluaran
+  async getExpenses(): Promise<Expense[]> {
+    return this.request("/expenses")
+  }
+
+  async createExpense(expense: Omit<Expense, "id" | "createdAt" | "updatedAt">): Promise<Expense> {
+    return this.request("/expenses", { method: "POST", body: expense })
+  }
+
+  async updateExpense(id: string, expense: Partial<Expense>): Promise<Expense> {
+    return this.request(`/expenses/${id}`, { method: "PUT", body: expense })
+  }
+
+  async deleteExpense(id: string): Promise<void> {
+    return this.request(`/expenses/${id}`, { method: "DELETE" })
+  }
+
+  // Kas: tutup kasir
+  async getCashierClosings(): Promise<CashierClosing[]> {
+    return this.request("/cashier-closings")
+  }
+
+  async getCashierSummary(date: string): Promise<CashierDailySummary> {
+    return this.request(`/cashier/summary?date=${encodeURIComponent(date)}`)
+  }
+
+  async closeCashier(payload: { closingDate: string; cashierName: string; openingBalance: number; countedCashTotal: number; notes?: string }): Promise<CashierClosing> {
+    return this.request("/cashier/close", { method: "POST", body: payload })
+  }
+
+  // Laporan laba-rugi
+  async getProfitLossReport(filters?: { from?: string; to?: string }): Promise<ProfitLossReport> {
+    const entries = Object.entries(filters ?? {}).filter(([, value]) => Boolean(value)) as [string, string][]
+    const query = entries.length ? `?${new URLSearchParams(entries).toString()}` : ""
+    return this.request(`/reports/laba-rugi${query}`)
+  }
+
+  // Peringatan operasional
+  async getOperationalAlerts(params?: { expiryDays?: number; maintenanceDays?: number }): Promise<OperationalAlertsResponse> {
+    const entries = Object.entries(params ?? {}).filter(([, value]) => value !== undefined)
+    const query = entries.length
+      ? `?${new URLSearchParams(entries.map(([key, value]) => [key, String(value)])).toString()}`
+      : ""
+    return this.request(`/alerts${query}`)
+  }
+
   // Insurance
   async getInsuranceProfiles(): Promise<InsuranceProfile[]> {
     return this.request("/insurance/profiles")
@@ -716,6 +839,44 @@ class ApiClient {
       method: "POST",
       body: { participantNumber: memberNumber },
     })
+  }
+
+  // Insurance claims
+  async getInsuranceClaims(): Promise<InsuranceClaim[]> {
+    return this.request("/insurance/claims")
+  }
+
+  async getInsuranceClaim(id: string): Promise<InsuranceClaim> {
+    return this.request(`/insurance/claims/${id}`)
+  }
+
+  async createInsuranceClaim(payload: {
+    billingRecordId: string
+    provider?: InsuranceClaim["provider"]
+    policyNumber?: string
+    claimedAmount?: number
+    notes?: string
+  }): Promise<InsuranceClaim> {
+    return this.request("/insurance/claims", { method: "POST", body: payload })
+  }
+
+  async updateInsuranceClaim(id: string, payload: Partial<Pick<InsuranceClaim, "claimedAmount" | "policyNumber" | "notes">>): Promise<InsuranceClaim> {
+    return this.request(`/insurance/claims/${id}`, { method: "PUT", body: payload })
+  }
+
+  async updateInsuranceClaimStatus(
+    id: string,
+    status: Exclude<InsuranceClaimStatus, "draft">,
+    payload: { approvedAmount?: number; rejectionReason?: string } = {},
+  ): Promise<InsuranceClaim> {
+    return this.request(`/insurance/claims/${id}/status`, {
+      method: "POST",
+      body: { status, ...payload },
+    })
+  }
+
+  async deleteInsuranceClaim(id: string): Promise<void> {
+    return this.request(`/insurance/claims/${id}`, { method: "DELETE" })
   }
 
   // Referrals
@@ -776,6 +937,32 @@ class ApiClient {
 
   async deleteReferralFacility(id: string): Promise<void> {
     return this.request(`/referral-facilities/${id}`, { method: "DELETE" })
+  }
+
+  // Backup & Restore (admin)
+  async importBackup(snapshot: unknown): Promise<{ restored: Record<string, number> }> {
+    return this.request("/backup/import", { method: "POST", body: snapshot as RequestBody })
+  }
+
+  async runBackup(): Promise<{ file: string; log: string }> {
+    return this.request("/backup/run", { method: "POST", body: {} })
+  }
+
+  // Informed Consent (persetujuan tindakan)
+  async getInformedConsents(): Promise<InformedConsent[]> {
+    return this.request("/informed-consents")
+  }
+
+  async createInformedConsent(consent: Partial<InformedConsent>): Promise<InformedConsent> {
+    return this.request("/informed-consents", { method: "POST", body: consent })
+  }
+
+  async updateInformedConsent(id: string, consent: Partial<InformedConsent>): Promise<InformedConsent> {
+    return this.request(`/informed-consents/${id}`, { method: "PUT", body: consent })
+  }
+
+  async deleteInformedConsent(id: string): Promise<void> {
+    return this.request(`/informed-consents/${id}`, { method: "DELETE" })
   }
 
   // Radiology

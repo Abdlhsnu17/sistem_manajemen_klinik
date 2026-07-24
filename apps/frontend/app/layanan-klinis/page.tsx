@@ -5,6 +5,7 @@ import React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import {
     Dialog,
     DialogContent,
@@ -183,6 +184,7 @@ export default function LayananPage() {
       const matchesCategory = filterCategory === "all" || s.category === filterCategory;
       return matchesSearch && matchesCategory;
     }), [services, searchTerm, filterCategory]);
+  const servicePagination = useDataPagination(filteredServices);
 
   const serviceStats = React.useMemo(() => {
     const total = services.length;
@@ -456,7 +458,10 @@ export default function LayananPage() {
                 <Input
                   placeholder="Cari layanan..."
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    servicePagination.resetPage();
+                  }}
                   className="pl-9"
                 />
               </div>
@@ -489,7 +494,7 @@ export default function LayananPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredServices.map((service) => (
+                  servicePagination.paginatedItems.map((service) => (
                     <TableRow key={service.id}>
                       <TableCell>
                         <div>
@@ -557,6 +562,13 @@ export default function LayananPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination
+            page={servicePagination.page}
+            totalItems={servicePagination.totalItems}
+            totalPages={servicePagination.totalPages}
+            onPageChange={servicePagination.setPage}
+            itemLabel="layanan"
+          />
         </CardContent>
       </Card>
 

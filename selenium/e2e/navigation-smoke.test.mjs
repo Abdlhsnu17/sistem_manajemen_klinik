@@ -19,7 +19,7 @@ const routes = [
   {
     name: "Dashboard",
     pathname: "/dashboard",
-    expectedTexts: ["Ini adalah ringkasan aktivitas klinik Anda hari ini.", "Pasien Hari Ini", "Antrian Aktif"],
+    expectedTexts: ["Pantau aktivitas klinik", "Pasien Hari Ini", "Pusat Modul Klinik"],
   },
   {
     name: "Pendaftaran",

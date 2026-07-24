@@ -4,6 +4,28 @@ import { DEFAULT_ADMIN_USER, DEFAULT_SUPER_ADMIN_USER, defaultData } from "./def
 
 type Row = Record<string, any>
 
+// Baik pool maupun koneksi transaksi mengekspos `.query`, sehingga fungsi
+// penulisan bisa berbagi implementasi tanpa peduli sedang di dalam transaksi.
+type Queryable = Pick<typeof db, "query">
+
+// Menjalankan `fn` dalam satu koneksi + transaksi khusus. Perubahan multi-tabel
+// menjadi atomik (commit/rollback) dan pengaturan sesi seperti FOREIGN_KEY_CHECKS
+// terisolasi ke koneksi ini, tidak bocor ke request lain di pool.
+async function withTransaction<T>(fn: (conn: Queryable) => Promise<T>): Promise<T> {
+  const conn = await db.getConnection()
+  try {
+    await conn.beginTransaction()
+    const result = await fn(conn)
+    await conn.commit()
+    return result
+  } catch (error) {
+    await conn.rollback()
+    throw error
+  } finally {
+    conn.release()
+  }
+}
+
 const REQUIRED_DEFAULT_USERS = [DEFAULT_SUPER_ADMIN_USER, DEFAULT_ADMIN_USER]
 
 const tableMap: Record<CollectionName, string> = {
@@ -11,6 +33,7 @@ const tableMap: Record<CollectionName, string> = {
   patients: "patients",
   doctors: "doctors",
   services: "services",
+  medicalCodes: "medical_codes",
   appointments: "appointments",
   medicalRecords: "medical_records",
   medicines: "medicines",
@@ -23,6 +46,7 @@ const tableMap: Record<CollectionName, string> = {
   pharmacyRequests: "pharmacy_requests",
   insuranceProfiles: "insurance_profiles",
   insuranceBridgeMembers: "insurance_bridge_members",
+  insuranceClaims: "insurance_claims",
   beds: "beds",
   inpatientAdmissions: "inpatient_admissions",
   doctorVisitNotes: "doctor_visit_notes",
@@ -33,8 +57,13 @@ const tableMap: Record<CollectionName, string> = {
   auditLogs: "audit_logs",
   radiologyOrders: "radiology_orders",
   clinicalDocuments: "clinical_documents",
+  informedConsents: "informed_consents",
   referralFacilities: "referral_facilities",
   referrals: "referrals",
+  suppliers: "suppliers",
+  purchaseOrders: "purchase_orders",
+  expenses: "expenses",
+  cashierClosings: "cashier_closings",
 }
 
 const tableColumns: Record<CollectionName, string[]> = {
@@ -42,18 +71,20 @@ const tableColumns: Record<CollectionName, string[]> = {
   patients: ["id", "noRM", "nik", "name", "birthDate", "gender", "address", "phone", "email", "bloodType", "allergies", "emergencyContact", "emergencyPhone", "createdAt", "updatedAt"],
   doctors: ["id", "name", "specialization", "phone", "email", "status", "createdAt"],
   services: ["id", "name", "category", "price", "duration", "description", "status", "applicableSpecializations"],
+  medicalCodes: ["id", "system", "code", "name", "category", "isActive", "createdAt", "updatedAt"],
   appointments: ["id", "patientId", "patientName", "doctorId", "doctorName", "serviceId", "serviceName", "date", "time", "status", "queueNumber", "notes", "createdAt"],
   medicalRecords: ["id", "patientId", "appointmentId", "doctorId", "doctorName", "date", "diagnosis", "symptoms", "treatment", "soap", "diagnosisCodes", "procedureCodes", "clinicalHistory", "clinicalDecision", "referralDestination", "observationNotes", "status", "lockedAt", "lockedBy", "notes", "createdAt", "updatedAt"],
   medicines: ["id", "code", "name", "genericName", "brandName", "category", "form", "strength", "unit", "group", "stock", "minStock", "maxStock", "price", "buyPrice", "sellPrice", "manufacturer", "supplier", "batchNumber", "expiryDate", "location", "barcode", "description", "status", "isActive", "requiresPrescription", "lastStockOpname", "stockOpnameNotes", "createdAt", "updatedAt"],
   medicalEquipments: ["id", "code", "name", "category", "brand", "model", "quantity", "condition", "location", "purchaseDate", "lastMaintenanceDate", "nextMaintenanceDate", "notes", "status", "createdAt", "updatedAt"],
-  labOrders: ["id", "patientId", "patientName", "medicalRecordId", "doctorId", "doctorName", "priority", "status", "notes", "reviewedAt", "reviewedByDoctorId", "reviewedByDoctorName", "requestedAt", "updatedAt"],
+  labOrders: ["id", "patientId", "patientName", "medicalRecordId", "admissionId", "doctorId", "doctorName", "priority", "status", "notes", "reviewedAt", "reviewedByDoctorId", "reviewedByDoctorName", "requestedAt", "updatedAt"],
   labResults: ["id", "patientId", "labOrderId", "testName", "resultValue", "unit", "notes", "reviewedAt", "reviewedByDoctorId", "reviewedByDoctorName", "performedAt", "createdAt"],
-  payments: ["id", "medicalRecordId", "patientId", "amount", "method", "notes", "createdAt", "paidAt"],
-  billingRecords: ["id", "medicalRecordId", "patientId", "patientName", "serviceCost", "medicineCost", "labCost", "inpatientCost", "equipmentCost", "adminCost", "discount", "insuranceCoverage", "total", "paidAmount", "status", "notes", "createdAt", "updatedAt"],
+  payments: ["id", "medicalRecordId", "patientId", "amount", "method", "paymentSource", "insuranceClaimId", "notes", "createdAt", "paidAt"],
+  billingRecords: ["id", "medicalRecordId", "patientId", "patientName", "serviceCost", "medicineCost", "labCost", "inpatientCost", "equipmentCost", "adminCost", "discount", "insuranceCoverage", "total", "paidAmount", "insurancePaidAmount", "status", "notes", "createdAt", "updatedAt"],
   passwordResetRequests: ["id", "userId", "email", "token", "expiresAt", "used", "createdAt"],
   pharmacyRequests: ["id", "patientId", "patientName", "medicalRecordId", "requestedBy", "doctorId", "doctorName", "status", "verificationNotes", "dispensingNotes", "requestedAt", "fulfilledAt", "notes", "updatedAt"],
   insuranceProfiles: ["id", "patientId", "patientName", "provider", "policyNumber", "planName", "validUntil", "rateMultiplier", "coverageNotes", "lastVerifiedAt", "createdAt", "updatedAt"],
   insuranceBridgeMembers: ["id", "participantNumber", "name", "facility", "status", "coverageLevel", "lastClaimDate"],
+  insuranceClaims: ["id", "billingRecordId", "medicalRecordId", "patientId", "patientName", "provider", "policyNumber", "claimedAmount", "approvedAmount", "status", "paymentId", "submittedAt", "verifiedAt", "approvedAt", "paidAt", "rejectionReason", "notes", "createdAt", "updatedAt"],
   beds: ["id", "bedNumber", "ward", "status", "lastCleanedAt", "assignedPatientId"],
   inpatientAdmissions: ["id", "patientId", "patientName", "bedId", "bedNumber", "ward", "admittedAt", "expectedDischarge", "status", "attendingDoctorId", "attendingDoctorName", "notes", "dischargedAt", "dischargeDisposition", "medicalRecordId", "updatedAt"],
   doctorVisitNotes: ["id", "admissionId", "doctorId", "doctorName", "date", "note", "updatedAt"],
@@ -62,10 +93,15 @@ const tableColumns: Record<CollectionName, string[]> = {
   documents: ["id", "title", "category", "description", "filename", "originalName", "mimeType", "size", "uploadedAt", "uploader", "createdAt", "updatedAt"],
   clinicSettings: ["id", "name", "address", "phone", "email", "operationalHours", "description", "createdAt", "updatedAt"],
   auditLogs: ["id", "collection", "itemId", "action", "userId", "username", "role", "beforeSnapshot", "afterSnapshot", "reason", "createdAt"],
-  radiologyOrders: ["id", "patientId", "patientName", "medicalRecordId", "doctorId", "doctorName", "study", "priority", "status", "indication", "findings", "impression", "reviewedAt", "reviewedByDoctorId", "reviewedByDoctorName", "requestedAt", "updatedAt"],
+  radiologyOrders: ["id", "patientId", "patientName", "medicalRecordId", "admissionId", "doctorId", "doctorName", "study", "priority", "status", "indication", "findings", "impression", "reviewedAt", "reviewedByDoctorId", "reviewedByDoctorName", "requestedAt", "updatedAt"],
   clinicalDocuments: ["id", "patientId", "patientName", "medicalRecordId", "type", "title", "content", "status", "signedBy", "signedAt", "createdAt", "updatedAt"],
+  informedConsents: ["id", "patientId", "patientName", "medicalRecordId", "admissionId", "consentType", "procedureName", "procedureCode", "doctorId", "doctorName", "diagnosis", "indication", "risks", "alternatives", "prognosis", "grantedBy", "guardianName", "guardianRelation", "guardianNik", "witnessName", "decision", "status", "signedAt", "signedLocation", "notes", "createdAt", "updatedAt"],
   referralFacilities: ["id", "name", "type", "address", "phone", "notes", "createdAt", "updatedAt"],
   referrals: ["id", "direction", "patientId", "patientName", "medicalRecordId", "doctorId", "doctorName", "facilityId", "facilityName", "diagnosis", "reason", "status", "supportingDocumentUrl", "notes", "sentAt", "receivedAt", "followedUpAt", "rejectedAt", "completedAt", "createdAt", "updatedAt"],
+  suppliers: ["id", "code", "name", "contactPerson", "phone", "email", "address", "status", "notes", "createdAt", "updatedAt"],
+  purchaseOrders: ["id", "poNumber", "supplierId", "supplierName", "status", "orderDate", "expectedDate", "items", "totalAmount", "notes", "createdAt", "updatedAt"],
+  expenses: ["id", "date", "category", "description", "amount", "paymentMethod", "notes", "recordedBy", "createdAt", "updatedAt"],
+  cashierClosings: ["id", "closingDate", "cashierName", "openingBalance", "systemCashTotal", "cashExpenseTotal", "expectedCashTotal", "countedCashTotal", "difference", "notes", "createdAt"],
 }
 
 const detailTables: Partial<Record<CollectionName, string[]>> = {
@@ -267,6 +303,7 @@ const createTableStatements = [
   `CREATE TABLE IF NOT EXISTS stock_movements (
     id bigint NOT NULL AUTO_INCREMENT,
     medicineId varchar(64) NOT NULL,
+    batchId varchar(64) DEFAULT NULL,
     quantityChange int NOT NULL,
     reason varchar(32) NOT NULL,
     referenceId varchar(64) DEFAULT NULL,
@@ -275,6 +312,23 @@ const createTableStatements = [
     PRIMARY KEY (id),
     KEY idx_stock_movements_medicineId (medicineId),
     KEY idx_stock_movements_createdAt (createdAt)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS medicine_batches (
+    id varchar(64) NOT NULL,
+    medicineId varchar(64) NOT NULL,
+    batchNumber varchar(128) NOT NULL,
+    expiryDate date NOT NULL,
+    quantity int NOT NULL DEFAULT 0,
+    initialQuantity int NOT NULL DEFAULT 0,
+    buyPrice decimal(14,2) NOT NULL DEFAULT 0.00,
+    supplier varchar(128) DEFAULT NULL,
+    notes text DEFAULT NULL,
+    receivedAt datetime NOT NULL DEFAULT current_timestamp(),
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_medicine_batches_medicineId (medicineId),
+    KEY idx_medicine_batches_expiryDate (expiryDate)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
   `CREATE TABLE IF NOT EXISTS medical_equipments (
     id varchar(64) NOT NULL,
@@ -300,6 +354,7 @@ const createTableStatements = [
     patientId varchar(64) NOT NULL,
     patientName varchar(128) NOT NULL,
     medicalRecordId varchar(64) NOT NULL,
+    admissionId varchar(64) DEFAULT NULL,
     doctorId varchar(64) NOT NULL,
     doctorName varchar(128) NOT NULL,
     priority varchar(32) NOT NULL DEFAULT 'routine',
@@ -339,6 +394,8 @@ const createTableStatements = [
     patientId varchar(64) NOT NULL,
     amount decimal(14,2) NOT NULL DEFAULT 0.00,
     method varchar(64) NOT NULL,
+    paymentSource varchar(16) NOT NULL DEFAULT 'patient',
+    insuranceClaimId varchar(64) DEFAULT NULL,
     notes text DEFAULT NULL,
     createdAt datetime NOT NULL DEFAULT current_timestamp(),
     paidAt datetime NOT NULL,
@@ -359,6 +416,7 @@ const createTableStatements = [
     insuranceCoverage decimal(14,2) NOT NULL DEFAULT 0.00,
     total decimal(14,2) NOT NULL DEFAULT 0.00,
     paidAmount decimal(14,2) NOT NULL DEFAULT 0.00,
+    insurancePaidAmount decimal(14,2) NOT NULL DEFAULT 0.00,
     status varchar(32) NOT NULL DEFAULT 'draft',
     notes text DEFAULT NULL,
     createdAt datetime NOT NULL DEFAULT current_timestamp(),
@@ -428,6 +486,30 @@ const createTableStatements = [
     coverageLevel varchar(32) NOT NULL,
     lastClaimDate date NOT NULL,
     PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS insurance_claims (
+    id varchar(64) NOT NULL,
+    billingRecordId varchar(64) NOT NULL,
+    medicalRecordId varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    patientName varchar(128) NOT NULL DEFAULT '',
+    provider varchar(32) NOT NULL DEFAULT 'bpjs',
+    policyNumber varchar(128) DEFAULT NULL,
+    claimedAmount decimal(14,2) NOT NULL DEFAULT 0.00,
+    approvedAmount decimal(14,2) NOT NULL DEFAULT 0.00,
+    status varchar(24) NOT NULL DEFAULT 'draft',
+    paymentId varchar(64) DEFAULT NULL,
+    submittedAt datetime DEFAULT NULL,
+    verifiedAt datetime DEFAULT NULL,
+    approvedAt datetime DEFAULT NULL,
+    paidAt datetime DEFAULT NULL,
+    rejectionReason text DEFAULT NULL,
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_insurance_claims_billing (billingRecordId),
+    KEY idx_insurance_claims_record (medicalRecordId)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
   `CREATE TABLE IF NOT EXISTS beds (
     id varchar(64) NOT NULL,
@@ -544,6 +626,7 @@ const createTableStatements = [
     patientId varchar(64) NOT NULL,
     patientName varchar(128) NOT NULL,
     medicalRecordId varchar(64) NOT NULL,
+    admissionId varchar(64) DEFAULT NULL,
     doctorId varchar(64) NOT NULL,
     doctorName varchar(128) DEFAULT NULL,
     study varchar(128) NOT NULL,
@@ -573,6 +656,37 @@ const createTableStatements = [
     createdAt datetime NOT NULL DEFAULT current_timestamp(),
     updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
     PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS informed_consents (
+    id varchar(64) NOT NULL,
+    patientId varchar(64) NOT NULL,
+    patientName varchar(128) NOT NULL,
+    medicalRecordId varchar(64) DEFAULT NULL,
+    admissionId varchar(64) DEFAULT NULL,
+    consentType varchar(32) NOT NULL DEFAULT 'tindakan-medis',
+    procedureName varchar(255) NOT NULL,
+    procedureCode varchar(32) DEFAULT NULL,
+    doctorId varchar(64) DEFAULT NULL,
+    doctorName varchar(128) DEFAULT NULL,
+    diagnosis text DEFAULT NULL,
+    indication text DEFAULT NULL,
+    risks text DEFAULT NULL,
+    alternatives text DEFAULT NULL,
+    prognosis text DEFAULT NULL,
+    grantedBy varchar(16) NOT NULL DEFAULT 'pasien',
+    guardianName varchar(128) DEFAULT NULL,
+    guardianRelation varchar(64) DEFAULT NULL,
+    guardianNik varchar(32) DEFAULT NULL,
+    witnessName varchar(128) DEFAULT NULL,
+    decision varchar(16) NOT NULL DEFAULT 'setuju',
+    status varchar(16) NOT NULL DEFAULT 'draft',
+    signedAt datetime DEFAULT NULL,
+    signedLocation varchar(160) DEFAULT NULL,
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_informed_consents_patient (patientId)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
   `CREATE TABLE IF NOT EXISTS referral_facilities (
     id varchar(64) NOT NULL,
@@ -609,9 +723,86 @@ const createTableStatements = [
     updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
     PRIMARY KEY (id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS medical_codes (
+    id varchar(64) NOT NULL,
+    \`system\` varchar(16) NOT NULL DEFAULT 'icd10',
+    code varchar(32) NOT NULL,
+    name varchar(255) NOT NULL,
+    category varchar(128) DEFAULT NULL,
+    isActive tinyint(1) NOT NULL DEFAULT 1,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_medical_codes_system_code (\`system\`, code),
+    KEY idx_medical_codes_system (\`system\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS suppliers (
+    id varchar(64) NOT NULL,
+    code varchar(64) NOT NULL,
+    name varchar(160) NOT NULL,
+    contactPerson varchar(128) DEFAULT NULL,
+    phone varchar(32) DEFAULT NULL,
+    email varchar(128) DEFAULT NULL,
+    address text DEFAULT NULL,
+    status varchar(16) NOT NULL DEFAULT 'aktif',
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_suppliers_code (code)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS purchase_orders (
+    id varchar(64) NOT NULL,
+    poNumber varchar(64) NOT NULL,
+    supplierId varchar(64) NOT NULL,
+    supplierName varchar(160) NOT NULL,
+    status varchar(24) NOT NULL DEFAULT 'draft',
+    orderDate date NOT NULL,
+    expectedDate date DEFAULT NULL,
+    items longtext DEFAULT NULL,
+    totalAmount decimal(14,2) NOT NULL DEFAULT 0.00,
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_purchase_orders_number (poNumber),
+    KEY idx_purchase_orders_supplier (supplierId)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS expenses (
+    id varchar(64) NOT NULL,
+    date date NOT NULL,
+    category varchar(32) NOT NULL DEFAULT 'lainnya',
+    description varchar(255) NOT NULL,
+    amount decimal(14,2) NOT NULL DEFAULT 0.00,
+    paymentMethod varchar(16) NOT NULL DEFAULT 'tunai',
+    notes text DEFAULT NULL,
+    recordedBy varchar(128) DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_expenses_date (date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
+  `CREATE TABLE IF NOT EXISTS cashier_closings (
+    id varchar(64) NOT NULL,
+    closingDate date NOT NULL,
+    cashierName varchar(128) NOT NULL,
+    openingBalance decimal(14,2) NOT NULL DEFAULT 0.00,
+    systemCashTotal decimal(14,2) NOT NULL DEFAULT 0.00,
+    cashExpenseTotal decimal(14,2) NOT NULL DEFAULT 0.00,
+    expectedCashTotal decimal(14,2) NOT NULL DEFAULT 0.00,
+    countedCashTotal decimal(14,2) NOT NULL DEFAULT 0.00,
+    difference decimal(14,2) NOT NULL DEFAULT 0.00,
+    notes text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_cashier_closings_date (closingDate)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
 ]
 
 const requiredColumns: Record<string, Record<string, string>> = {
+  stock_movements: {
+    batchId: "varchar(64) DEFAULT NULL",
+  },
   services: {
     applicableSpecializations: "longtext DEFAULT NULL",
   },
@@ -637,8 +828,13 @@ const requiredColumns: Record<string, Record<string, string>> = {
     lockedBy: "varchar(64) DEFAULT NULL",
     updatedAt: "datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()",
   },
+  payment_records: {
+    paymentSource: "varchar(16) NOT NULL DEFAULT 'patient'",
+    insuranceClaimId: "varchar(64) DEFAULT NULL",
+  },
   billing_records: {
     patientName: "varchar(128) DEFAULT NULL",
+    insurancePaidAmount: "decimal(14,2) NOT NULL DEFAULT 0.00",
     serviceCost: "decimal(14,2) NOT NULL DEFAULT 0.00",
     medicineCost: "decimal(14,2) NOT NULL DEFAULT 0.00",
     labCost: "decimal(14,2) NOT NULL DEFAULT 0.00",
@@ -756,7 +952,7 @@ function normalizeValue(value: unknown) {
   return value
 }
 
-const JSON_COLUMNS = new Set(["soap", "diagnosisCodes", "procedureCodes", "clinicalHistory", "applicableSpecializations"])
+const JSON_COLUMNS = new Set(["soap", "diagnosisCodes", "procedureCodes", "clinicalHistory", "applicableSpecializations", "items"])
 
 function parseJsonColumn(value: unknown) {
   if (typeof value !== "string" || value.length === 0) return value
@@ -800,16 +996,16 @@ function pickColumns(collection: CollectionName, item: Row) {
   return picked
 }
 
-async function insertRow(collection: CollectionName, item: Row) {
+async function insertRow(executor: Queryable, collection: CollectionName, item: Row) {
   const table = tableMap[collection]
   const data = pickColumns(collection, item)
-  await db.query(`INSERT INTO \`${table}\` SET ?`, [data])
+  await executor.query(`INSERT INTO \`${table}\` SET ?`, [data])
 }
 
-async function insertDetails(collection: CollectionName, item: Row) {
+async function insertDetails(executor: Queryable, collection: CollectionName, item: Row) {
   if (collection === "doctors") {
     for (const schedule of item.schedules ?? []) {
-      await db.query("INSERT INTO doctor_schedules (id, doctorId, day, startTime, endTime) VALUES (UUID(), ?, ?, ?, ?)", [
+      await executor.query("INSERT INTO doctor_schedules (id, doctorId, day, startTime, endTime) VALUES (UUID(), ?, ?, ?, ?)", [
         item.id,
         schedule.day,
         schedule.startTime,
@@ -821,10 +1017,10 @@ async function insertDetails(collection: CollectionName, item: Row) {
   if (collection === "appointments") {
     const serviceIds = item.serviceIds?.length ? item.serviceIds : item.serviceId ? [item.serviceId] : []
     for (const serviceId of serviceIds) {
-      await db.query("INSERT IGNORE INTO appointment_services (appointmentId, serviceId) VALUES (?, ?)", [item.id, serviceId])
+      await executor.query("INSERT IGNORE INTO appointment_services (appointmentId, serviceId) VALUES (?, ?)", [item.id, serviceId])
     }
     if (item.triage) {
-      await db.query(
+      await executor.query(
         `INSERT INTO appointment_triage (
           appointmentId, bloodPressure, heartRate, temperature, bloodGlucose,
           oxygenSaturation, weight, height, respiratoryRate, complaints, notes,
@@ -851,19 +1047,19 @@ async function insertDetails(collection: CollectionName, item: Row) {
 
   if (collection === "medicalRecords") {
     for (const prescription of item.prescription ?? []) {
-      await db.query(
+      await executor.query(
         "INSERT INTO prescriptions (id, medicalRecordId, medicineId, medicineName, dosage, frequency, duration, quantity, notes) VALUES (UUID(), ?, ?, ?, ?, ?, ?, ?, ?)",
         [item.id, prescription.medicineId, prescription.medicineName, prescription.dosage, prescription.frequency, prescription.duration, prescription.quantity, prescription.notes ?? null],
       )
     }
     for (const equipment of item.equipmentsUsed ?? []) {
-      await db.query(
+      await executor.query(
         "INSERT INTO medical_record_equipments (id, medicalRecordId, equipmentId, equipmentName, usageNotes) VALUES (UUID(), ?, ?, ?, ?)",
         [item.id, equipment.equipmentId, equipment.equipmentName, equipment.usageNotes ?? null],
       )
     }
     if (item.vitalSigns) {
-      await db.query(
+      await executor.query(
         "INSERT INTO vital_signs (medicalRecordId, bloodPressure, heartRate, temperature, bloodGlucose, oxygenSaturation, weight, height, respiratoryRate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [item.id, item.vitalSigns.bloodPressure ?? null, item.vitalSigns.heartRate ?? null, item.vitalSigns.temperature ?? null, item.vitalSigns.bloodGlucose ?? null, item.vitalSigns.oxygenSaturation ?? null, item.vitalSigns.weight ?? null, item.vitalSigns.height ?? null, item.vitalSigns.respiratoryRate ?? null],
       )
@@ -872,13 +1068,13 @@ async function insertDetails(collection: CollectionName, item: Row) {
 
   if (collection === "labOrders") {
     for (const testName of item.tests ?? []) {
-      await db.query("INSERT INTO lab_order_tests (id, labOrderId, testName) VALUES (UUID(), ?, ?)", [item.id, testName])
+      await executor.query("INSERT INTO lab_order_tests (id, labOrderId, testName) VALUES (UUID(), ?, ?)", [item.id, testName])
     }
   }
 
   if (collection === "pharmacyRequests") {
     for (const prescription of item.items ?? item.prescription ?? []) {
-      await db.query(
+      await executor.query(
         "INSERT INTO pharmacy_request_items (id, pharmacyRequestId, medicineId, medicineName, dosage, frequency, duration, quantity, notes) VALUES (UUID(), ?, ?, ?, ?, ?, ?, ?, ?)",
         [item.id, prescription.medicineId, prescription.medicineName, prescription.dosage, prescription.frequency, prescription.duration, prescription.quantity, prescription.notes ?? null],
       )
@@ -886,7 +1082,7 @@ async function insertDetails(collection: CollectionName, item: Row) {
   }
 }
 
-async function deleteDetails(collection: CollectionName, id?: string) {
+async function deleteDetails(executor: Queryable, collection: CollectionName, id?: string) {
   const detailNames = detailTables[collection] ?? []
   for (const table of detailNames) {
     const fk =
@@ -896,7 +1092,7 @@ async function deleteDetails(collection: CollectionName, id?: string) {
       table === "lab_order_tests" ? "labOrderId" :
       table === "pharmacy_request_items" ? "pharmacyRequestId" :
       "medicalRecordId"
-    await db.query(id ? `DELETE FROM \`${table}\` WHERE \`${fk}\` = ?` : `DELETE FROM \`${table}\``, id ? [id] : [])
+    await executor.query(id ? `DELETE FROM \`${table}\` WHERE \`${fk}\` = ?` : `DELETE FROM \`${table}\``, id ? [id] : [])
   }
 }
 
@@ -1011,17 +1207,57 @@ export async function readCollection<K extends CollectionName>(collection: K): P
   return hydrated as DefaultData[K]
 }
 
+// Ganti seluruh isi koleksi sekaligus. Dipakai hanya untuk seeding dan
+// restore backup — BUKAN untuk mutasi satu record (lihat insertOne/updateOne/
+// deleteOne). Dijalankan dalam satu transaksi agar tidak meninggalkan tabel
+// dalam keadaan setengah terisi bila terjadi kegagalan di tengah proses.
 export async function writeCollection<K extends CollectionName>(collection: K, data: DefaultData[K]): Promise<void> {
   const table = tableMap[collection]
-  await db.query("SET FOREIGN_KEY_CHECKS = 0")
-  try {
-    await deleteDetails(collection)
-    await db.query(`DELETE FROM \`${table}\``)
-    for (const item of data as Row[]) {
-      await insertRow(collection, item)
-      await insertDetails(collection, item)
+  await withTransaction(async (conn) => {
+    await conn.query("SET FOREIGN_KEY_CHECKS = 0")
+    try {
+      await deleteDetails(conn, collection)
+      await conn.query(`DELETE FROM \`${table}\``)
+      for (const item of data as Row[]) {
+        await insertRow(conn, collection, item)
+        await insertDetails(conn, collection, item)
+      }
+    } finally {
+      await conn.query("SET FOREIGN_KEY_CHECKS = 1")
     }
-  } finally {
-    await db.query("SET FOREIGN_KEY_CHECKS = 1")
-  }
+  })
+}
+
+// Mutasi satu record — menggantikan pola lama "baca semua, tulis ulang semua".
+// Setiap operasi atomik dan hanya menyentuh baris yang bersangkutan sehingga
+// biayanya O(1), bukan O(n), dan aman terhadap request yang berjalan bersamaan.
+export async function insertOne<K extends CollectionName>(collection: K, item: DefaultData[K][number]): Promise<void> {
+  await withTransaction(async (conn) => {
+    await insertRow(conn, collection, item as Row)
+    await insertDetails(conn, collection, item as Row)
+  })
+}
+
+export async function updateOne<K extends CollectionName>(collection: K, id: string, item: DefaultData[K][number]): Promise<void> {
+  await withTransaction(async (conn) => {
+    const data = pickColumns(collection, item as Row)
+    delete data.id
+    if (Object.keys(data).length > 0) {
+      await conn.query(`UPDATE \`${tableMap[collection]}\` SET ? WHERE id = ?`, [data, id])
+    }
+    // Tabel detail tidak punya identitas mandiri, jadi disinkronkan dengan cara
+    // menghapus lalu menulis ulang milik record ini saja.
+    if ((detailTables[collection] ?? []).length > 0) {
+      await deleteDetails(conn, collection, id)
+      await insertDetails(conn, collection, item as Row)
+    }
+  })
+}
+
+export async function deleteOne<K extends CollectionName>(collection: K, id: string): Promise<boolean> {
+  return withTransaction(async (conn) => {
+    await deleteDetails(conn, collection, id)
+    const [result] = await conn.query(`DELETE FROM \`${tableMap[collection]}\` WHERE id = ?`, [id])
+    return (result as { affectedRows?: number }).affectedRows ? true : false
+  })
 }

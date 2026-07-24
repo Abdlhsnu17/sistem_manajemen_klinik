@@ -2,6 +2,7 @@ import type { User } from "@/lib/auth-types";
 import type { LucideIcon } from "lucide-react";
 import {
     BedDouble,
+    BellRing,
     CalendarDays,
     ChartBar,
     ClipboardCheck,
@@ -18,7 +19,10 @@ import {
     Share2,
     ShieldCheck,
     Stethoscope,
+    Tags,
+    Truck,
     UploadCloud,
+    Wallet,
     UserCog,
     Users,
     Warehouse,
@@ -90,6 +94,15 @@ export const moduleSections: ModuleSection[] = [
         roles: ["admin", "umum"],
         toneClassName: "bg-primary/10 text-primary",
       },
+      {
+        title: "Kode Diagnosa",
+        shortTitle: "Kode ICD",
+        description: "Master kode ICD-10 (diagnosa) dan ICD-9-CM (tindakan) untuk standardisasi rekam medis.",
+        href: "/kode-diagnosa",
+        icon: Tags,
+        roles: ["admin"],
+        toneClassName: "bg-chart-3/10 text-chart-3",
+      },
     ],
   },
   {
@@ -138,6 +151,15 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-chart-4/10 text-chart-4",
       },
       {
+        title: "Persetujuan Tindakan",
+        shortTitle: "Consent",
+        description: "Kelola informed consent pasien dan cetak surat persetujuan tindakan.",
+        href: "/persetujuan-tindakan",
+        icon: ClipboardCheck,
+        roles: ["admin", "dokter", "perawat", "bidan", "umum"],
+        toneClassName: "bg-chart-5/10 text-chart-5",
+      },
+      {
         title: "Dokter",
         description: "Atur profil, spesialisasi, dan jadwal dokter.",
         href: "/dokter",
@@ -176,6 +198,14 @@ export const moduleSections: ModuleSection[] = [
         roles: ["admin", "teknis"],
         toneClassName: "bg-chart-1/10 text-chart-1",
       },
+      {
+        title: "Pengadaan",
+        description: "Kelola supplier, purchase order, dan penerimaan barang ke stok.",
+        href: "/pengadaan",
+        icon: Truck,
+        roles: ["admin", "teknis"],
+        toneClassName: "bg-chart-4/10 text-chart-4",
+      },
     ],
   },
   {
@@ -190,6 +220,14 @@ export const moduleSections: ModuleSection[] = [
         icon: CreditCard,
         roles: ["admin", "umum", "teknis"],
         toneClassName: "bg-primary/10 text-primary",
+      },
+      {
+        title: "Kas",
+        description: "Catat pengeluaran operasional dan lakukan tutup kas harian.",
+        href: "/kas",
+        icon: Wallet,
+        roles: ["admin", "umum"],
+        toneClassName: "bg-chart-2/10 text-chart-2",
       },
       {
         title: "Asuransi",
@@ -214,6 +252,14 @@ export const moduleSections: ModuleSection[] = [
     label: "Manajemen Klinik",
     hint: "Layanan, aset, komunikasi, dan dokumen",
     items: [
+      {
+        title: "Peringatan",
+        description: "Deteksi dini stok menipis, obat kedaluwarsa, dan jadwal maintenance alat.",
+        href: "/peringatan",
+        icon: BellRing,
+        roles: ["admin", "teknis", "perawat", "dokter", "bidan"],
+        toneClassName: "bg-destructive/10 text-destructive",
+      },
       {
         title: "Alat Medis",
         description: "Kelola inventori, kondisi, dan jadwal pemeliharaan.",
@@ -254,8 +300,8 @@ export const moduleSections: ModuleSection[] = [
         toneClassName: "bg-primary/10 text-primary",
       },
       {
-        title: "Jejak Audit",
-        shortTitle: "Jejak Audit",
+        title: "Riwayat Aktivitas",
+        shortTitle: "Riwayat Aktivitas",
         description: "Telusuri riwayat perubahan data beserta pelakunya.",
         href: "/audit-log",
         icon: History,
@@ -281,11 +327,7 @@ export function getAllowedModuleSections(role?: UserRole | null, allowedHrefs?: 
     .map((section) => ({
       ...section,
       items: allowedHrefs
-        ? section.items.filter(
-            (item) =>
-              allowedHrefs.has(item.href) &&
-              (role === "admin" || item.roles.includes(role))
-          )
+        ? section.items.filter((item) => allowedHrefs.has(item.href))
         : role === "admin"
         ? section.items
         : section.items.filter((item) => item.roles.includes(role)),

@@ -3,7 +3,15 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
+import {
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from "@/components/ui/command";
 import {
     Dialog,
     DialogContent,
@@ -24,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { MedicalCodePicker, type SelectedMedicalCode } from "@/components/medical-code-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
@@ -33,6 +42,7 @@ import type {
     Doctor,
     EquipmentUsage,
     LabResult,
+    MedicalCode,
     MedicalEquipment,
     MedicalRecord,
     Medicine,
@@ -59,6 +69,7 @@ import {
     ClipboardPlus,
     FileText,
     Heart,
+    Loader2,
     Pencil,
     Pill,
     Plus,
@@ -69,7 +80,7 @@ import {
     X,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const clinicalDecisionLabels: Record<ClinicalDecision, string> = {
   "prescription": "Pulang + Resep",
@@ -113,6 +124,17 @@ const createEmptyTriageForm = (): TriageForm => ({
   respiratoryRate: "",
 })
 
+const getTriageVitalSigns = (appointment?: Appointment | null): VitalSigns => ({
+  bloodPressure: appointment?.triage?.vitalSigns?.bloodPressure ?? "",
+  heartRate: appointment?.triage?.vitalSigns?.heartRate ?? "",
+  temperature: appointment?.triage?.vitalSigns?.temperature ?? "",
+  bloodGlucose: appointment?.triage?.vitalSigns?.bloodGlucose ?? "",
+  oxygenSaturation: appointment?.triage?.vitalSigns?.oxygenSaturation ?? "",
+  weight: appointment?.triage?.vitalSigns?.weight ?? "",
+  height: appointment?.triage?.vitalSigns?.height ?? "",
+  respiratoryRate: appointment?.triage?.vitalSigns?.respiratoryRate ?? "",
+})
+
 export default function RekamMedisPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -123,6 +145,7 @@ export default function RekamMedisPage() {
   const { data: doctors = [], loading: doctorsLoading, error: doctorsError, refetch: refetchDoctors } = useClinicData<Doctor>("doctors");
   const { data: medicines = [], loading: medicinesLoading, error: medicinesError, refetch: refetchMedicines } = useClinicData<Medicine>("medicines");
   const { data: services = [], loading: servicesLoading, error: servicesError, refetch: refetchServices } = useClinicData<Service>("services");
+  const { data: medicalCodes = [] } = useClinicData<MedicalCode>("medical-codes");
   const { data: payments = [], loading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useClinicData<PaymentRecord>("payments");
   const { data: equipments = [], loading: equipmentsLoading, error: equipmentsError, refetch: refetchEquipments } = useClinicData<MedicalEquipment>("medical-equipments");
   const { data: labResults = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results");
@@ -138,6 +161,9 @@ export default function RekamMedisPage() {
   const [triageAppointment, setTriageAppointment] = useState<Appointment | null>(null)
   const [triageForm, setTriageForm] = useState<TriageForm>(createEmptyTriageForm())
   const [isSavingTriage, setIsSavingTriage] = useState(false)
+  const [isSavingExam, setIsSavingExam] = useState(false)
+  const [examValidationMessage, setExamValidationMessage] = useState<string | null>(null)
+  const [activeExamTab, setActiveExamTab] = useState("info")
   const [formData, setFormData] = useState({
     appointmentId: "",
     diagnosis: "",
@@ -156,18 +182,29 @@ export default function RekamMedisPage() {
     respiratoryRate: "",
   })
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
+  const [medicinePickerOpen, setMedicinePickerOpen] = useState(false)
+  const [diagnosisCodes, setDiagnosisCodes] = useState<SelectedMedicalCode[]>([])
+  const [procedureCodes, setProcedureCodes] = useState<SelectedMedicalCode[]>([])
   const [selectedEquipments, setSelectedEquipments] = useState<EquipmentUsage[]>([])
+  const [equipmentPickerOpen, setEquipmentPickerOpen] = useState(false)
   const [clinicalDecision, setClinicalDecision] = useState<ClinicalDecision>("prescription")
   const [referralDestination, setReferralDestination] = useState("")
   const [observationNotes, setObservationNotes] = useState("")
-  const currentUser = getCurrentUser()
+  const [currentUser] = useState(() => getCurrentUser())
+  const autoOpenedAppointmentRef = useRef<string | null>(null)
 
   const handleAppointmentSelect = useCallback(async (appointmentId: string, openDialog = false) => {
     let appt = appointments.find((appointment) => appointment.id === appointmentId)
     if (appt?.status === "Dipanggil") {
       try {
         const startedAppointment = await startVisitExamWorkflow(appointmentId)
-        appt = { ...appt, ...startedAppointment }
+        appt = {
+          ...appt,
+          ...startedAppointment,
+          // Status kunjungan berubah, tetapi hasil triase harus tetap menjadi
+          // nilai awal pemeriksaan dokter.
+          triage: startedAppointment.triage ?? appt.triage,
+        }
         await refetchAppointments()
       } catch (error) {
         console.error("Gagal memulai pemeriksaan dari Ruang Pemeriksaan:", error)
@@ -183,21 +220,9 @@ export default function RekamMedisPage() {
     setFormData((currentFormData) => ({
       ...currentFormData,
       appointmentId,
-      // Otomatis isi keluhan dari data triase jika ada
-      symptoms: appt?.triage?.complaints ?? currentFormData.symptoms,
+      symptoms: appt?.triage?.complaints ?? "",
     }))
-    if (appt?.triage?.vitalSigns) {
-      setVitalSigns({
-        bloodPressure: appt.triage.vitalSigns.bloodPressure ?? "",
-        heartRate: appt.triage.vitalSigns.heartRate ?? "",
-        temperature: appt.triage.vitalSigns.temperature ?? "",
-        bloodGlucose: appt.triage.vitalSigns.bloodGlucose ?? "",
-        oxygenSaturation: appt.triage.vitalSigns.oxygenSaturation ?? "",
-        weight: appt.triage.vitalSigns.weight ?? "",
-        height: appt.triage.vitalSigns.height ?? "",
-        respiratoryRate: appt.triage.vitalSigns.respiratoryRate ?? "",
-      })
-    }
+    setVitalSigns(getTriageVitalSigns(appt))
     if (openDialog) {
       setIsDialogOpen(true)
     }
@@ -224,12 +249,19 @@ export default function RekamMedisPage() {
 
     // Cek jika ada appointmentId dari URL untuk langsung membuka form
     const appointmentIdFromUrl = searchParams.get("appointmentId");
-    if (appointmentIdFromUrl && appointments.length > 0) {
+    if (
+      appointmentIdFromUrl &&
+      appointments.length > 0 &&
+      autoOpenedAppointmentRef.current !== appointmentIdFromUrl
+    ) {
       const appointment = appointments.find(a => a.id === appointmentIdFromUrl);
       // Pastikan belum ada record untuk appointment ini
       const recordExists = records.some(r => r.appointmentId === appointmentIdFromUrl);
       if (appointment && !recordExists) {
-        handleAppointmentSelect(appointmentIdFromUrl, true); // Buka dialog secara otomatis
+        // Tandai sebelum memperbarui state agar render berikutnya tidak membuka
+        // dialog yang sama berulang kali.
+        autoOpenedAppointmentRef.current = appointmentIdFromUrl
+        void handleAppointmentSelect(appointmentIdFromUrl, true); // Buka dialog secara otomatis
         // Hapus query param agar tidak memicu lagi saat refresh
         const newUrl = window.location.pathname;
         window.history.replaceState({}, '', newUrl);
@@ -264,6 +296,7 @@ export default function RekamMedisPage() {
         !records.some((record) => record.appointmentId === appointment.id),
     )
     .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`) || a.queueNumber - b.queueNumber)
+  const activeVisitPagination = useDataPagination(activeVisitAppointments)
   const waitingTriageAppointments = activeVisitAppointments.filter(
     (appointment) => appointment.status === "Menunggu" || !appointment.triage,
   )
@@ -328,6 +361,7 @@ export default function RekamMedisPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setExamValidationMessage(null)
     const appointmentId = selectedAppointment?.id ?? editingRecord?.appointmentId
     const patientId = selectedAppointment?.patientId ?? editingRecord?.patientId
     const doctorId = selectedAppointment?.doctorId ?? editingRecord?.doctorId
@@ -344,16 +378,54 @@ export default function RekamMedisPage() {
         description: "Pasien atau dokter belum terhubung ke kunjungan. Pilih kembali pasien dari daftar pemeriksaan.",
         variant: "destructive",
       })
+      setExamValidationMessage("Data pasien atau dokter pada kunjungan belum lengkap.")
       return
     }
 
+    const diagnosis = formData.diagnosis.trim() ||
+      diagnosisCodes.map((item) => item.label).join(", ")
+    const treatment = formData.treatment.trim() ||
+      procedureCodes.map((item) => item.label).join(", ")
+    const missingFields = [
+      !formData.symptoms.trim() ? "Keluhan / Gejala" : null,
+      !diagnosis ? "Diagnosis atau Kode Diagnosis" : null,
+      !treatment ? "Tindakan / Penanganan atau Kode Tindakan" : null,
+    ].filter((field): field is string => Boolean(field))
+
+    if (missingFields.length > 0) {
+      const diagnosisIncomplete = !formData.symptoms.trim() || !diagnosis
+      setActiveExamTab(diagnosisIncomplete ? "info" : "codes")
+      const message = `Lengkapi terlebih dahulu: ${missingFields.join(", ")}.`
+      setExamValidationMessage(message)
+      toast({
+        title: "Data Pemeriksaan Belum Lengkap",
+        description: message,
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (clinicalDecision === "referral" && !referralDestination.trim()) {
+      setActiveExamTab("decision")
+      setExamValidationMessage("Isi fasilitas atau tujuan rujukan sebelum menyimpan pemeriksaan.")
+      toast({
+        title: "Tujuan Rujukan Belum Diisi",
+        description: "Isi fasilitas atau tujuan rujukan sebelum menyimpan pemeriksaan.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setIsSavingExam(true)
     try {
       const recordPayload = {
-        diagnosis: formData.diagnosis,
+        diagnosis,
         symptoms: formData.symptoms,
-        treatment: formData.treatment,
+        treatment,
         doctorId,
         doctorName,
+        diagnosisCodes: diagnosisCodes.map((item) => ({ ...item })),
+        procedureCodes: procedureCodes.map((item) => ({ ...item })),
         prescription: prescriptions,
         equipmentsUsed: selectedEquipments,
         vitalSigns: vitalSigns,
@@ -397,11 +469,17 @@ export default function RekamMedisPage() {
       }
     } catch (error) {
       console.error("Gagal menyimpan hasil pemeriksaan", error)
+      const message = error instanceof Error
+        ? error.message
+        : "Rekam medis atau status kunjungan gagal disimpan. Silakan coba kembali."
+      setExamValidationMessage(message)
       toast({
         title: "Pemeriksaan Belum Tersimpan",
-        description: "Rekam medis atau status kunjungan gagal disimpan. Silakan coba kembali.",
+        description: message,
         variant: "destructive",
       })
+    } finally {
+      setIsSavingExam(false)
     }
   }
 
@@ -424,8 +502,14 @@ export default function RekamMedisPage() {
       respiratoryRate: "",
     })
     setPrescriptions([])
+    setMedicinePickerOpen(false)
+    setDiagnosisCodes([])
+    setProcedureCodes([])
     setSelectedEquipments([])
+    setEquipmentPickerOpen(false)
     setSelectedAppointment(null)
+    setExamValidationMessage(null)
+    setActiveExamTab("info")
     setClinicalDecision("prescription")
     setReferralDestination("")
     setObservationNotes("")
@@ -480,12 +564,15 @@ export default function RekamMedisPage() {
       respiratoryRate: record.vitalSigns?.respiratoryRate ?? "",
     })
     setPrescriptions(record.prescription ? record.prescription.map((rx) => ({ ...rx })) : [])
+    setDiagnosisCodes(record.diagnosisCodes?.map((item) => ({ code: item.code, label: item.label })) ?? [])
+    setProcedureCodes(record.procedureCodes?.map((item) => ({ code: item.code, label: item.label })) ?? [])
     setSelectedEquipments(
       record.equipmentsUsed ? record.equipmentsUsed.map((eq) => ({ ...eq })) : []
     )
     setClinicalDecision(record.clinicalDecision ?? "prescription")
     setReferralDestination(record.referralDestination ?? "")
     setObservationNotes(record.observationNotes ?? "")
+    setActiveExamTab("info")
     setIsDialogOpen(true)
   }
 
@@ -623,19 +710,20 @@ export default function RekamMedisPage() {
   }
 
   const toggleEquipment = (equipment: MedicalEquipment) => {
-    const exists = selectedEquipments.some((e) => e.equipmentId === equipment.id)
-    if (exists) {
-      setSelectedEquipments(selectedEquipments.filter((e) => e.equipmentId !== equipment.id))
-    } else {
-      setSelectedEquipments([
-        ...selectedEquipments,
+    setSelectedEquipments((currentEquipments) => {
+      const exists = currentEquipments.some((entry) => entry.equipmentId === equipment.id)
+      if (exists) {
+        return currentEquipments.filter((entry) => entry.equipmentId !== equipment.id)
+      }
+      return [
+        ...currentEquipments,
         {
           equipmentId: equipment.id,
           equipmentName: equipment.name,
           usageNotes: "",
         },
-      ])
-    }
+      ]
+    })
   }
 
   const updateEquipmentNotes = (equipmentId: string, notes: string) => {
@@ -650,6 +738,12 @@ export default function RekamMedisPage() {
 
   const availableMedicines = medicines.filter((m) => m.stock > 0 && m.status !== "Habis")
   const availableEquipments = equipments.filter((e) => e.status === "Tersedia" && e.condition === "Baik")
+  const selectableMedicines = availableMedicines.filter(
+    (medicine) => !prescriptions.some((prescription) => prescription.medicineId === medicine.id),
+  )
+  const selectableEquipments = availableEquipments.filter(
+    (equipment) => !selectedEquipments.some((usage) => usage.equipmentId === equipment.id),
+  )
   const viewingRecordLabResults = viewingRecord
     ? labResults
         .filter((result) => result.patientId === viewingRecord.patientId)
@@ -691,7 +785,7 @@ export default function RekamMedisPage() {
               Pemeriksaan Dokter
             </Button>
           </DialogTrigger>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] w-[calc(100%-2rem)] max-w-6xl overflow-x-hidden overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {isEditMode ? "Perbarui Hasil Pemeriksaan" : "Mulai Pemeriksaan Dokter"}
@@ -702,7 +796,7 @@ export default function RekamMedisPage() {
                 : "Pilih pasien yang sudah menjalani pemeriksaan awal untuk melanjutkan pemeriksaan dokter"}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="w-full min-w-0 space-y-6" noValidate>
               {!isEditMode ? (
                 <div className="space-y-2">
                   <Label>Kunjungan *</Label>
@@ -710,8 +804,8 @@ export default function RekamMedisPage() {
                     value={formData.appointmentId}
                     onValueChange={(value) => handleAppointmentSelect(value)}
                   >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Pilih kunjungan" />
+                    <SelectTrigger className="w-full min-w-0 overflow-hidden">
+                      <SelectValue className="truncate" placeholder="Pilih kunjungan" />
                     </SelectTrigger>
                     <SelectContent>
                       {unrecordedAppointments.length === 0 ? (
@@ -754,12 +848,14 @@ export default function RekamMedisPage() {
               )}
 
               {(selectedAppointment || editingRecord) && (
-                <Tabs defaultValue="info" className="w-full">
-                  <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
-                    <TabsTrigger value="info">Diagnosis</TabsTrigger>
-                    <TabsTrigger value="vitals">Vital Signs</TabsTrigger>
-                    <TabsTrigger value="prescription">Resep Obat</TabsTrigger>
-                    <TabsTrigger value="equipment">Alat Medis</TabsTrigger>
+                <Tabs value={activeExamTab} onValueChange={setActiveExamTab} className="w-full min-w-0">
+                  <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="info">Diagnosis</TabsTrigger>
+                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="vitals">Vital Signs</TabsTrigger>
+                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="codes">Kode & Kondisi</TabsTrigger>
+                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="prescription">Resep Obat</TabsTrigger>
+                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="equipment">Alat Medis</TabsTrigger>
+                    <TabsTrigger className="h-auto min-h-10 min-w-0 whitespace-normal text-center leading-tight" value="decision">Keputusan</TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="info" className="space-y-4 mt-4">
@@ -819,102 +915,6 @@ export default function RekamMedisPage() {
                       />
                     </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="treatment">Tindakan / Penanganan *</Label>
-                      <Textarea
-                        id="treatment"
-                        value={formData.treatment}
-                        onChange={(e) =>
-                          setFormData({ ...formData, treatment: e.target.value })
-                        }
-                        placeholder="Tuliskan tindakan yang diberikan"
-                        required
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="notes">Catatan Tambahan</Label>
-                      <Textarea
-                        id="notes"
-                        value={formData.notes}
-                        onChange={(e) =>
-                          setFormData({ ...formData, notes: e.target.value })
-                        }
-                        placeholder="Catatan lainnya (opsional)"
-                      />
-                    </div>
-
-                    <div className="mt-4 space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="clinical-decision" className="font-medium text-primary">
-                          Keputusan Dokter
-                        </Label>
-                        <Select
-                          value={clinicalDecision}
-                          onValueChange={(value) => setClinicalDecision(value as ClinicalDecision)}
-                        >
-                          <SelectTrigger id="clinical-decision">
-                            <SelectValue placeholder="Pilih keputusan dokter" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="prescription">Pulang + Resep</SelectItem>
-                            <SelectItem value="outpatient-discharge">Pulang Tanpa Resep</SelectItem>
-                            <SelectItem value="lab-required">Perlu Laboratorium</SelectItem>
-                            <SelectItem value="radiology-required">Perlu Radiologi</SelectItem>
-                            <SelectItem value="observation">Observasi</SelectItem>
-                            <SelectItem value="referral">Rujukan</SelectItem>
-                            <SelectItem value="inpatient-required">Perlu Rawat Inap</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <p className="text-xs text-muted-foreground">
-                          {clinicalDecisionDescriptions[clinicalDecision]}
-                        </p>
-                      </div>
-
-                      {clinicalDecision === "referral" && (
-                        <div className="space-y-2">
-                          <Label htmlFor="referral-destination">Tujuan Rujukan</Label>
-                          {referralFacilities.length > 0 ? (
-                            <Select value={referralDestination} onValueChange={setReferralDestination}>
-                              <SelectTrigger id="referral-destination">
-                                <SelectValue placeholder="Pilih fasilitas rujukan" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {referralFacilities.map((facility: ReferralFacility) => (
-                                  <SelectItem key={facility.id} value={facility.name}>
-                                    {facility.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          ) : (
-                            <Input
-                              id="referral-destination"
-                              value={referralDestination}
-                              onChange={(event) => setReferralDestination(event.target.value)}
-                              placeholder="Contoh: RS rujukan / poli spesialis"
-                            />
-                          )}
-                          <p className="text-xs text-muted-foreground">
-                            Draf rujukan akan otomatis dibuat di halaman Rujukan setelah pemeriksaan diselesaikan.
-                          </p>
-                        </div>
-                      )}
-
-                      {clinicalDecision === "observation" && (
-                        <div className="space-y-2">
-                          <Label htmlFor="observation-notes">Catatan Observasi</Label>
-                          <Textarea
-                            id="observation-notes"
-                            value={observationNotes}
-                            onChange={(event) => setObservationNotes(event.target.value)}
-                            placeholder="Rencana monitoring, durasi observasi, atau instruksi lanjutan"
-                          />
-                        </div>
-                      )}
-
-                    </div>
-
                     {selectedPatientLabResults.length > 0 && (
                       <div className="rounded-2xl border border-primary/40 bg-primary/5 p-4 space-y-3">
                         <div className="flex items-center justify-between">
@@ -944,6 +944,66 @@ export default function RekamMedisPage() {
                         </p>
                       </div>
                     )}
+                  </TabsContent>
+
+                  <TabsContent value="codes" className="mt-4 space-y-4">
+                    <div className="rounded-lg border border-border/60 bg-transparent p-4">
+                      <div className="mb-4">
+                        <h4 className="font-medium">Kode Diagnosis & Kondisi Klinis</h4>
+                        <p className="text-sm text-muted-foreground">
+                          Lengkapi kode diagnosis, tindakan, dan catatan kondisi pasien.
+                        </p>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <Label>Kode Diagnosa (ICD-10)</Label>
+                          <MedicalCodePicker
+                            system="icd10"
+                            codes={medicalCodes}
+                            value={diagnosisCodes}
+                            onChange={setDiagnosisCodes}
+                            placeholder="Cari kode/nama diagnosa ICD-10..."
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="treatment">Tindakan / Penanganan *</Label>
+                          <Textarea
+                            id="treatment"
+                            value={formData.treatment}
+                            onChange={(e) =>
+                              setFormData({ ...formData, treatment: e.target.value })
+                            }
+                            placeholder="Tuliskan tindakan yang diberikan"
+                            required
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label>Kode Tindakan (ICD-9-CM)</Label>
+                          <MedicalCodePicker
+                            system="icd9cm"
+                            codes={medicalCodes}
+                            value={procedureCodes}
+                            onChange={setProcedureCodes}
+                            placeholder="Cari kode/nama tindakan ICD-9-CM..."
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="notes">Catatan Kondisi</Label>
+                          <Textarea
+                            id="notes"
+                            value={formData.notes}
+                            onChange={(e) =>
+                              setFormData({ ...formData, notes: e.target.value })
+                            }
+                            placeholder="Catatan kondisi pasien atau informasi tambahan (opsional)"
+                          />
+                        </div>
+                      </div>
+                    </div>
                   </TabsContent>
 
                   <TabsContent value="vitals" className="space-y-4 mt-4">
@@ -1039,39 +1099,71 @@ export default function RekamMedisPage() {
 
                   <TabsContent value="prescription" className="space-y-4 mt-4">
                     <div className="space-y-4">
-                      <div>
+                      <div className="w-full min-w-0">
                         <Label className="mb-2 block">Pilih Obat dari Stok</Label>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2 border rounded-lg">
-                          {availableMedicines.length === 0 ? (
-                            <p className="text-sm text-muted-foreground col-span-2 text-center py-4">
-                              Belum ada obat tersedia
-                            </p>
-                          ) : (
-                            availableMedicines.map((med) => (
-                              <div
-                                key={med.id}
-                                className={`p-2 rounded-lg border cursor-pointer transition-colors ${
-                                  prescriptions.some((p) => p.medicineId === med.id)
-                                    ? "border-primary bg-primary/5"
-                                    : "hover:bg-transparent"
-                                }`}
-                                onClick={() => addPrescription(med)}
-                              >
-                                <div className="flex justify-between items-start">
-                                  <div>
-                                    <p className="font-medium text-sm">{med.name}</p>
-                                    <p className="text-xs text-muted-foreground">
-                                      {med.form} | Stok: {med.stock} {med.unit}
-                                    </p>
-                                  </div>
-                                  <Badge variant={med.status === "Stok Rendah" ? "destructive" : "secondary"} className="text-xs">
-                                    {med.status}
-                                  </Badge>
-                                </div>
-                              </div>
-                            ))
-                          )}
-                        </div>
+                        {prescriptions.length === 0 && (
+                          <p className="mb-2 text-sm text-muted-foreground">Belum ada obat dipilih.</p>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="box-border w-full min-w-0 justify-start"
+                          aria-expanded={medicinePickerOpen}
+                          onClick={() => setMedicinePickerOpen((open) => !open)}
+                        >
+                          <Plus className="mr-2 h-4 w-4" />
+                          {medicinePickerOpen ? "Tutup Pilihan Obat" : "Tambah Obat"}
+                        </Button>
+                        {medicinePickerOpen && (
+                          <div className="mt-2 box-border w-full min-w-0 overflow-hidden rounded-lg border bg-popover shadow-sm">
+                            <Command
+                              className="w-full min-w-0"
+                              filter={(itemValue, searchTerm) =>
+                                itemValue.toLocaleLowerCase("id-ID").includes(
+                                  searchTerm.toLocaleLowerCase("id-ID"),
+                                )
+                                  ? 1
+                                  : 0
+                              }
+                            >
+                              <CommandInput
+                                className="w-full min-w-0"
+                                placeholder="Cari nama, merek, kategori, atau bentuk obat..."
+                              />
+                              <CommandList className="max-h-64 w-full">
+                                <CommandEmpty>Obat tidak ditemukan.</CommandEmpty>
+                                <CommandGroup>
+                                  {selectableMedicines.map((medicine) => (
+                                    <CommandItem
+                                      key={medicine.id}
+                                      className="w-full"
+                                      value={`${medicine.name} ${medicine.genericName ?? ""} ${medicine.brandName ?? ""} ${medicine.category} ${medicine.form}`}
+                                      onSelect={() => {
+                                        addPrescription(medicine)
+                                        setMedicinePickerOpen(false)
+                                      }}
+                                    >
+                                      <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                                        <div className="min-w-0">
+                                          <p className="truncate font-medium">{medicine.name}</p>
+                                          <p className="truncate text-xs text-muted-foreground">
+                                            {medicine.form} · Stok {medicine.stock} {medicine.unit}
+                                          </p>
+                                        </div>
+                                        <Badge
+                                          variant={medicine.status === "Stok Rendah" ? "destructive" : "secondary"}
+                                          className="shrink-0 text-xs"
+                                        >
+                                          {medicine.status}
+                                        </Badge>
+                                      </div>
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </div>
+                        )}
                       </div>
 
                       {prescriptions.length > 0 && (
@@ -1146,69 +1238,192 @@ export default function RekamMedisPage() {
                   </TabsContent>
 
                   <TabsContent value="equipment" className="space-y-4 mt-4">
-                    <div>
+                    <div className="w-full min-w-0 space-y-2">
                       <Label className="mb-2 block">Alat Medis yang Digunakan</Label>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-2 border rounded-lg">
-                        {availableEquipments.length === 0 ? (
-                          <p className="text-sm text-muted-foreground col-span-2 text-center py-4">
-                            Belum ada alat medis tersedia
-                          </p>
-                        ) : (
-                          availableEquipments.map((eq) => {
-                            const isSelected = selectedEquipments.some((e) => e.equipmentId === eq.id)
-                            return (
-                              <div
-                                key={eq.id}
-                                className={`p-3 rounded-lg border transition-colors ${
-                                  isSelected ? "border-primary bg-primary/5" : ""
-                                }`}
+                      {selectedEquipments.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">Belum ada alat dipilih.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {selectedEquipments.map((equipment) => (
+                            <div
+                              key={equipment.equipmentId}
+                              className="flex w-full min-w-0 flex-col gap-2 rounded-lg border border-border/60 p-3 sm:flex-row sm:items-center"
+                            >
+                              <span className="min-w-0 flex-1 basis-0 truncate text-sm font-medium">
+                                {equipment.equipmentName}
+                              </span>
+                              <Input
+                                className="w-full min-w-0 sm:w-72 sm:max-w-[45%]"
+                                placeholder="Catatan penggunaan (opsional)"
+                                value={equipment.usageNotes ?? ""}
+                                onChange={(event) =>
+                                  updateEquipmentNotes(equipment.equipmentId, event.target.value)
+                                }
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="shrink-0"
+                                onClick={() =>
+                                  setSelectedEquipments((current) =>
+                                    current.filter(
+                                      (entry) => entry.equipmentId !== equipment.equipmentId,
+                                    ),
+                                  )
+                                }
+                                aria-label={`Hapus ${equipment.equipmentName}`}
                               >
-                                <div className="flex items-start gap-3">
-                                  <Checkbox
-                                    checked={isSelected}
-                                    onCheckedChange={() => toggleEquipment(eq)}
-                                  />
-                                  <div className="flex-1">
-                                    <p className="font-medium text-sm">{eq.name}</p>
-                                    <p className="text-xs text-muted-foreground">
-                                      {eq.category} | {eq.brand} {eq.model}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground">
-                                      Lokasi: {eq.location}
-                                    </p>
-                                    {isSelected && (
-                                      <Input
-                                        className="mt-2"
-                                        placeholder="Catatan penggunaan..."
-                                        value={selectedEquipments.find((e) => e.equipmentId === eq.id)?.usageNotes || ""}
-                                        onChange={(e) => updateEquipmentNotes(eq.id, e.target.value)}
-                                      />
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            )
-                          })
-                        )}
-                      </div>
-                    </div>
-
-                    {selectedEquipments.length > 0 && (
-                      <div className="rounded-lg border border-border/60 bg-transparent p-3">
-                        <p className="text-sm font-medium mb-2">
-                          Alat yang dipilih: {selectedEquipments.length}
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {selectedEquipments.map((eq) => (
-                            <Badge key={eq.equipmentId} variant="secondary">
-                              {eq.equipmentName}
-                            </Badge>
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
                           ))}
                         </div>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="box-border w-full min-w-0 justify-start"
+                        aria-expanded={equipmentPickerOpen}
+                        onClick={() => setEquipmentPickerOpen((open) => !open)}
+                      >
+                        <Plus className="mr-2 h-4 w-4" />
+                        {equipmentPickerOpen ? "Tutup Pilihan Alat" : "Tambah Alat"}
+                      </Button>
+                      {equipmentPickerOpen && (
+                        <div className="box-border w-full min-w-0 overflow-hidden rounded-lg border bg-popover shadow-sm">
+                          <Command
+                            className="w-full min-w-0"
+                            filter={(itemValue, searchTerm) =>
+                              itemValue.toLocaleLowerCase("id-ID").includes(
+                                searchTerm.toLocaleLowerCase("id-ID"),
+                              )
+                                ? 1
+                                : 0
+                            }
+                          >
+                            <CommandInput
+                              className="w-full min-w-0"
+                              placeholder="Cari nama, kategori, merek, model, atau lokasi alat..."
+                            />
+                            <CommandList className="max-h-64 w-full">
+                              <CommandEmpty>Alat medis tidak ditemukan.</CommandEmpty>
+                              <CommandGroup>
+                                {selectableEquipments.map((equipment) => (
+                                  <CommandItem
+                                    key={equipment.id}
+                                    className="w-full"
+                                    value={`${equipment.name} ${equipment.category} ${equipment.brand ?? ""} ${equipment.model ?? ""} ${equipment.location ?? ""}`}
+                                    onSelect={() => {
+                                      toggleEquipment(equipment)
+                                      setEquipmentPickerOpen(false)
+                                    }}
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="truncate font-medium">{equipment.name}</p>
+                                      <p className="truncate text-xs text-muted-foreground">
+                                        {equipment.category} · {equipment.brand} {equipment.model}
+                                      </p>
+                                      <p className="truncate text-xs text-muted-foreground">
+                                        Lokasi: {equipment.location}
+                                      </p>
+                                    </div>
+                                  </CommandItem>
+                                ))}
+                              </CommandGroup>
+                            </CommandList>
+                          </Command>
+                        </div>
+                      )}
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="decision" className="mt-4 space-y-4">
+                    <div className="space-y-4 rounded-lg border border-primary/40 bg-primary/5 p-4">
+                      <div>
+                        <h4 className="font-medium text-primary">Keputusan Dokter</h4>
+                        <p className="text-sm text-muted-foreground">
+                          Tentukan tindak lanjut pasien setelah pemeriksaan selesai.
+                        </p>
                       </div>
-                    )}
+
+                      <div className="space-y-2">
+                        <Label htmlFor="clinical-decision">Keputusan</Label>
+                        <Select
+                          value={clinicalDecision}
+                          onValueChange={(value) => setClinicalDecision(value as ClinicalDecision)}
+                        >
+                          <SelectTrigger id="clinical-decision" className="w-full">
+                            <SelectValue placeholder="Pilih keputusan dokter" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="prescription">Pulang + Resep</SelectItem>
+                            <SelectItem value="outpatient-discharge">Pulang Tanpa Resep</SelectItem>
+                            <SelectItem value="lab-required">Perlu Laboratorium</SelectItem>
+                            <SelectItem value="radiology-required">Perlu Radiologi</SelectItem>
+                            <SelectItem value="observation">Observasi</SelectItem>
+                            <SelectItem value="referral">Rujukan</SelectItem>
+                            <SelectItem value="inpatient-required">Perlu Rawat Inap</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <p className="text-sm text-muted-foreground">
+                          {clinicalDecisionDescriptions[clinicalDecision]}
+                        </p>
+                      </div>
+
+                      {clinicalDecision === "referral" && (
+                        <div className="space-y-2">
+                          <Label htmlFor="referral-destination">Tujuan Rujukan</Label>
+                          {referralFacilities.length > 0 ? (
+                            <Select value={referralDestination} onValueChange={setReferralDestination}>
+                              <SelectTrigger id="referral-destination" className="w-full">
+                                <SelectValue placeholder="Pilih fasilitas rujukan" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {referralFacilities.map((facility: ReferralFacility) => (
+                                  <SelectItem key={facility.id} value={facility.name}>
+                                    {facility.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <Input
+                              id="referral-destination"
+                              value={referralDestination}
+                              onChange={(event) => setReferralDestination(event.target.value)}
+                              placeholder="Contoh: RS rujukan / poli spesialis"
+                            />
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            Draf rujukan akan otomatis dibuat setelah pemeriksaan diselesaikan.
+                          </p>
+                        </div>
+                      )}
+
+                      {clinicalDecision === "observation" && (
+                        <div className="space-y-2">
+                          <Label htmlFor="observation-notes">Catatan Observasi</Label>
+                          <Textarea
+                            id="observation-notes"
+                            value={observationNotes}
+                            onChange={(event) => setObservationNotes(event.target.value)}
+                            placeholder="Rencana monitoring, durasi observasi, atau instruksi lanjutan"
+                          />
+                        </div>
+                      )}
+                    </div>
                   </TabsContent>
                 </Tabs>
+              )}
+
+              {examValidationMessage && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+                >
+                  {examValidationMessage}
+                </div>
               )}
 
               <DialogFooter>
@@ -1217,13 +1432,9 @@ export default function RekamMedisPage() {
                 </Button>
                 <Button
                   type="submit"
-                  disabled={
-                    !(selectedAppointment || editingRecord) ||
-                    !formData.diagnosis ||
-                    !formData.symptoms ||
-                    (clinicalDecision === "referral" && !referralDestination.trim())
-                  }
+                  disabled={!(selectedAppointment || editingRecord) || isSavingExam}
                 >
+                  {isSavingExam && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Simpan Pemeriksaan
                 </Button>
               </DialogFooter>
@@ -1321,7 +1532,7 @@ export default function RekamMedisPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  activeVisitAppointments.map((appointment) => (
+                  activeVisitPagination.paginatedItems.map((appointment) => (
                     <TableRow key={appointment.id}>
                       <TableCell className="font-semibold">{appointment.queueNumber}</TableCell>
                       <TableCell>
@@ -1381,6 +1592,7 @@ export default function RekamMedisPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination page={activeVisitPagination.page} totalItems={activeVisitPagination.totalItems} totalPages={activeVisitPagination.totalPages} onPageChange={activeVisitPagination.setPage} itemLabel="pasien" />
         </CardContent>
       </Card>
 
@@ -1443,7 +1655,7 @@ export default function RekamMedisPage() {
               ))}
             </div>
             <div className="space-y-2">
-              <Label>Catatan Perawat/Bidan</Label>
+              <Label>Catatan</Label>
               <Textarea value={triageForm.notes} onChange={(event) => setTriageForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Catatan risiko atau perhatian khusus untuk dokter" />
             </div>
             <DialogFooter>
@@ -1610,12 +1822,40 @@ export default function RekamMedisPage() {
                       </div>
                     </div>
 
+                    {viewingRecord.diagnosisCodes && viewingRecord.diagnosisCodes.length > 0 && (
+                      <div>
+                        <h4 className="font-medium mb-1">Kode Diagnosa (ICD-10)</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {viewingRecord.diagnosisCodes.map((item) => (
+                            <Badge key={item.code} variant="secondary" className="gap-1 font-normal">
+                              <span className="font-mono font-medium">{item.code}</span>
+                              <span>{item.label}</span>
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     <div>
                       <h4 className="font-medium mb-1">Tindakan</h4>
                       <p className="rounded border border-border/60 bg-transparent p-3 text-sm text-muted-foreground">
                         {viewingRecord.treatment}
                       </p>
                     </div>
+
+                    {viewingRecord.procedureCodes && viewingRecord.procedureCodes.length > 0 && (
+                      <div>
+                        <h4 className="font-medium mb-1">Kode Tindakan (ICD-9-CM)</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {viewingRecord.procedureCodes.map((item) => (
+                            <Badge key={item.code} variant="secondary" className="gap-1 font-normal">
+                              <span className="font-mono font-medium">{item.code}</span>
+                              <span>{item.label}</span>
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {viewingRecordLabResults.length > 0 && (
                       <div>

@@ -13,16 +13,22 @@ import type {
     AuditLog,
     Bed,
     BillingRecord,
+    CashierClosing,
     ClinicSetting,
     Doctor,
     DoctorVisitNote,
     DocumentCategory,
     DocumentUpload,
+    Expense,
+    InformedConsent,
     InpatientAdmission,
     InsuranceBridgeMember,
+    InsuranceClaim,
+    InsuranceClaimStatus,
     InsuranceProfile,
     LabOrder,
     LabResult,
+    MedicalCode,
     MedicalEquipment,
     MedicalRecord,
     Medicine,
@@ -32,14 +38,18 @@ import type {
     PaymentRecord,
     PaymentSummary,
     PharmacyRequest,
+    ProfitLossReport,
+    PurchaseOrder,
     RadiologyOrder,
     ReceiveBatchPayload,
+    ReceivePurchaseOrderLine,
     Referral,
     ReferralFacility,
     SatisfactionSurvey,
     Service,
     StockAdjustmentPayload,
     StockMovement,
+    Supplier,
 } from "./auth-types";
 
 // Cache untuk mengurangi API calls (optional optimization)
@@ -48,9 +58,20 @@ type CacheEntry<T> = {
   timestamp: number
 }
 const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
+export const CLINIC_DATA_CHANGED_EVENT = "clinic-data-changed"
 
 class DataCache {
   private entries = new Map<string, CacheEntry<unknown>>()
+  private changeEventScheduled = false
+
+  private notifyDataChanged(): void {
+    if (typeof window === "undefined" || this.changeEventScheduled) return
+    this.changeEventScheduled = true
+    queueMicrotask(() => {
+      this.changeEventScheduled = false
+      window.dispatchEvent(new Event(CLINIC_DATA_CHANGED_EVENT))
+    })
+  }
 
   private isExpired(entry: CacheEntry<unknown> | undefined): boolean {
     if (!entry) return true
@@ -76,6 +97,7 @@ class DataCache {
     } else {
       this.entries.clear()
     }
+    this.notifyDataChanged()
   }
 }
 
@@ -722,6 +744,12 @@ export async function getLabOrders(): Promise<LabOrder[]> {
   return data
 }
 
+export async function createLabOrder(payload: Partial<LabOrder>): Promise<LabOrder> {
+  const created = await apiClient.createLabOrder(payload)
+  cache.clear("labOrders")
+  return created
+}
+
 export async function updateLabOrder(id: string, payload: Partial<LabOrder>): Promise<LabOrder> {
   const updated = await apiClient.updateLabOrder(id, payload)
   cache.clear("labOrders")
@@ -813,6 +841,10 @@ export async function getFinancialReport(): Promise<FinancialSummary> {
   return apiClient.getReportsFinancials()
 }
 
+export async function getProfitLossReport(filters?: { from?: string; to?: string }): Promise<ProfitLossReport> {
+  return apiClient.getProfitLossReport(filters)
+}
+
 // Insurance helpers
 export async function getInsuranceProfiles(): Promise<InsuranceProfile[]> {
   const cached = cache.get<InsuranceProfile[]>("insuranceProfiles")
@@ -843,6 +875,190 @@ export async function getInsuranceBridgeMembers(): Promise<InsuranceBridgeMember
 
 export async function verifyBpjsMember(participantNumber: string) {
   return apiClient.verifyBpjs(participantNumber)
+}
+
+// Klaim asuransi
+export async function getInsuranceClaims(): Promise<InsuranceClaim[]> {
+  const cached = cache.get<InsuranceClaim[]>("insuranceClaims")
+  if (cached) return cached
+  try {
+    const data = await apiClient.getInsuranceClaims()
+    cache.set("insuranceClaims", data)
+    return data
+  } catch (error) {
+    // Role tanpa akses klaim (mis. dokter/bidan) tetap bisa membuka halaman ini.
+    if (isForbiddenApiError(error)) {
+      return []
+    }
+    throw error
+  }
+}
+
+export async function createInsuranceClaim(payload: {
+  billingRecordId: string
+  provider?: InsuranceClaim["provider"]
+  policyNumber?: string
+  claimedAmount?: number
+  notes?: string
+}): Promise<InsuranceClaim> {
+  const created = await apiClient.createInsuranceClaim(payload)
+  cache.clear("insuranceClaims")
+  cache.clear("billingRecords")
+  return created
+}
+
+export async function updateInsuranceClaimStatus(
+  id: string,
+  status: Exclude<InsuranceClaimStatus, "draft">,
+  payload: { approvedAmount?: number; rejectionReason?: string } = {},
+): Promise<InsuranceClaim> {
+  const updated = await apiClient.updateInsuranceClaimStatus(id, status, payload)
+  cache.clear("insuranceClaims")
+  cache.clear("billingRecords")
+  cache.clear("payments")
+  return updated
+}
+
+export async function deleteInsuranceClaim(id: string): Promise<void> {
+  await apiClient.deleteInsuranceClaim(id)
+  cache.clear("insuranceClaims")
+  cache.clear("billingRecords")
+}
+
+// Master kode ICD-10/ICD-9-CM helpers
+export async function getMedicalCodes(): Promise<MedicalCode[]> {
+  const cached = cache.get<MedicalCode[]>("medicalCodes")
+  if (cached) return cached
+  const data = await apiClient.getMedicalCodes()
+  cache.set("medicalCodes", data)
+  return data
+}
+
+export async function saveMedicalCode(code: Partial<MedicalCode>): Promise<MedicalCode> {
+  const payload = code.id
+    ? await apiClient.updateMedicalCode(code.id, code)
+    : await apiClient.createMedicalCode(code as Omit<MedicalCode, "id" | "createdAt" | "updatedAt">)
+  cache.clear("medicalCodes")
+  return payload
+}
+
+export async function deleteMedicalCode(id: string): Promise<void> {
+  await apiClient.deleteMedicalCode(id)
+  cache.clear("medicalCodes")
+}
+
+// ── Pengadaan: Supplier & Purchase Order ─────────────────────────────────────
+export async function getSuppliers(): Promise<Supplier[]> {
+  const cached = cache.get<Supplier[]>("suppliers")
+  if (cached) return cached
+  const data = await apiClient.getSuppliers()
+  cache.set("suppliers", data)
+  return data
+}
+
+export async function saveSupplier(supplier: Partial<Supplier>): Promise<Supplier> {
+  const payload = supplier.id
+    ? await apiClient.updateSupplier(supplier.id, supplier)
+    : await apiClient.createSupplier(supplier as Omit<Supplier, "id" | "createdAt" | "updatedAt">)
+  cache.clear("suppliers")
+  return payload
+}
+
+export async function deleteSupplier(id: string): Promise<void> {
+  await apiClient.deleteSupplier(id)
+  cache.clear("suppliers")
+}
+
+export async function getPurchaseOrders(): Promise<PurchaseOrder[]> {
+  const cached = cache.get<PurchaseOrder[]>("purchaseOrders")
+  if (cached) return cached
+  const data = await apiClient.getPurchaseOrders()
+  cache.set("purchaseOrders", data)
+  return data
+}
+
+export async function savePurchaseOrder(order: Partial<PurchaseOrder>): Promise<PurchaseOrder> {
+  const payload = order.id
+    ? await apiClient.updatePurchaseOrder(order.id, order)
+    : await apiClient.createPurchaseOrder(order as Omit<PurchaseOrder, "id" | "createdAt" | "updatedAt">)
+  cache.clear("purchaseOrders")
+  return payload
+}
+
+export async function deletePurchaseOrder(id: string): Promise<void> {
+  await apiClient.deletePurchaseOrder(id)
+  cache.clear("purchaseOrders")
+}
+
+export async function receivePurchaseOrder(id: string, items: ReceivePurchaseOrderLine[]): Promise<PurchaseOrder> {
+  const payload = await apiClient.receivePurchaseOrder(id, items)
+  cache.clear("purchaseOrders")
+  cache.clear("medicines")
+  return payload
+}
+
+// ── Kas: pengeluaran & tutup kasir ───────────────────────────────────────────
+export async function getExpenses(): Promise<Expense[]> {
+  const cached = cache.get<Expense[]>("expenses")
+  if (cached) return cached
+  const data = await apiClient.getExpenses()
+  cache.set("expenses", data)
+  return data
+}
+
+export async function saveExpense(expense: Partial<Expense>): Promise<Expense> {
+  const payload = expense.id
+    ? await apiClient.updateExpense(expense.id, expense)
+    : await apiClient.createExpense(expense as Omit<Expense, "id" | "createdAt" | "updatedAt">)
+  cache.clear("expenses")
+  return payload
+}
+
+export async function deleteExpense(id: string): Promise<void> {
+  await apiClient.deleteExpense(id)
+  cache.clear("expenses")
+}
+
+export async function getCashierClosings(): Promise<CashierClosing[]> {
+  const cached = cache.get<CashierClosing[]>("cashierClosings")
+  if (cached) return cached
+  const data = await apiClient.getCashierClosings()
+  cache.set("cashierClosings", data)
+  return data
+}
+
+export async function closeCashier(payload: {
+  closingDate: string
+  cashierName: string
+  openingBalance: number
+  countedCashTotal: number
+  notes?: string
+}): Promise<CashierClosing> {
+  const result = await apiClient.closeCashier(payload)
+  cache.clear("cashierClosings")
+  return result
+}
+
+// Informed Consent helpers (persetujuan tindakan)
+export async function getInformedConsents(): Promise<InformedConsent[]> {
+  const cached = cache.get<InformedConsent[]>("informedConsents")
+  if (cached) return cached
+  const data = await apiClient.getInformedConsents()
+  cache.set("informedConsents", data)
+  return data
+}
+
+export async function saveInformedConsent(consent: Partial<InformedConsent>): Promise<InformedConsent> {
+  const payload = consent.id
+    ? await apiClient.updateInformedConsent(consent.id, consent)
+    : await apiClient.createInformedConsent(consent)
+  cache.clear("informedConsents")
+  return payload
+}
+
+export async function deleteInformedConsent(id: string): Promise<void> {
+  await apiClient.deleteInformedConsent(id)
+  cache.clear("informedConsents")
 }
 
 // Referral helpers

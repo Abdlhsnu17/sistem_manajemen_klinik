@@ -3,13 +3,17 @@ import type {
   AuditLog,
   Bed,
   BillingRecord,
+  CashierClosing,
   ClinicSetting,
   ClinicalDocument,
   Doctor,
   DoctorVisitNote,
   DocumentUpload,
+  Expense,
+  InformedConsent,
   InpatientAdmission,
   InsuranceBridgeMember,
+  InsuranceClaim,
   InsuranceProfile,
   LabOrder,
   LabResult,
@@ -19,6 +23,7 @@ import type {
   Patient,
   PaymentRecord,
   PharmacyRequest,
+  PurchaseOrder,
   PatientNotification,
   RadiologyOrder,
   Referral,
@@ -27,6 +32,8 @@ import type {
   Service,
   User,
 } from "../types"
+import { defaultMedicalCodes } from "./seed/medicalCodes"
+import { defaultSuppliers } from "./seed/suppliers"
 
 export const DEFAULT_ADMIN_USER: User = {
   id: "usr-admin-001",
@@ -63,6 +70,7 @@ const defaultBillingRecords: BillingRecord[] = []
 const defaultPharmacyRequests: PharmacyRequest[] = []
 const defaultInsuranceProfiles: InsuranceProfile[] = []
 const defaultInsuranceBridgeMembers: InsuranceBridgeMember[] = []
+const defaultInsuranceClaims: InsuranceClaim[] = []
 const defaultBeds: Bed[] = [
   { id: "bed-anggrek-01", bedNumber: "Bed-01", ward: "Anggrek", status: "available", lastCleanedAt: "2026-01-01T00:00:00.000Z", assignedPatientId: null },
   { id: "bed-anggrek-02", bedNumber: "Bed-02", ward: "Anggrek", status: "available", lastCleanedAt: "2026-01-01T00:00:00.000Z", assignedPatientId: null },
@@ -78,14 +86,19 @@ const defaultClinicSettings: ClinicSetting[] = []
 const defaultAuditLogs: AuditLog[] = []
 const defaultRadiologyOrders: RadiologyOrder[] = []
 const defaultClinicalDocuments: ClinicalDocument[] = []
+const defaultInformedConsents: InformedConsent[] = []
 const defaultReferralFacilities: ReferralFacility[] = []
 const defaultReferrals: Referral[] = []
+const defaultPurchaseOrders: PurchaseOrder[] = []
+const defaultExpenses: Expense[] = []
+const defaultCashierClosings: CashierClosing[] = []
 
 export const defaultData = {
   users: defaultUsers,
   patients: defaultPatients,
   doctors: defaultDoctors,
   services: defaultServices,
+  medicalCodes: defaultMedicalCodes,
   appointments: defaultAppointments,
   medicalRecords: defaultMedicalRecords,
   medicines: defaultMedicines,
@@ -98,6 +111,7 @@ export const defaultData = {
   pharmacyRequests: defaultPharmacyRequests,
   insuranceProfiles: defaultInsuranceProfiles,
   insuranceBridgeMembers: defaultInsuranceBridgeMembers,
+  insuranceClaims: defaultInsuranceClaims,
   beds: defaultBeds,
   inpatientAdmissions: defaultInpatientAdmissions,
   doctorVisitNotes: defaultDoctorVisitNotes,
@@ -108,8 +122,13 @@ export const defaultData = {
   auditLogs: defaultAuditLogs,
   radiologyOrders: defaultRadiologyOrders,
   clinicalDocuments: defaultClinicalDocuments,
+  informedConsents: defaultInformedConsents,
   referralFacilities: defaultReferralFacilities,
   referrals: defaultReferrals,
+  suppliers: defaultSuppliers,
+  purchaseOrders: defaultPurchaseOrders,
+  expenses: defaultExpenses,
+  cashierClosings: defaultCashierClosings,
 }
 
 export type DefaultData = typeof defaultData

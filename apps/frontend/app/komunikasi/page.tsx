@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DataPagination, useDataPagination } from "@/components/data-pagination"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -53,6 +54,8 @@ export default function KomunikasiPage() {
     rating: 5,
     comments: "",
   })
+  const notificationPagination = useDataPagination(notifications)
+  const surveyPagination = useDataPagination(surveys)
 
   const handleSchedule = async () => {
     try {
@@ -232,7 +235,7 @@ export default function KomunikasiPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {notifications.map((notification) => (
+                {notificationPagination.paginatedItems.map((notification) => (
                   <TableRow key={notification.id}>
                     <TableCell>{notification.patientName}</TableCell>
                     <TableCell>{notification.channel}</TableCell>
@@ -258,6 +261,7 @@ export default function KomunikasiPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination page={notificationPagination.page} totalItems={notificationPagination.totalItems} totalPages={notificationPagination.totalPages} onPageChange={notificationPagination.setPage} itemLabel="notifikasi" />
         </CardContent>
       </Card>
 
@@ -329,7 +333,7 @@ export default function KomunikasiPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {surveys.map((survey) => (
+                {surveyPagination.paginatedItems.map((survey) => (
                   <TableRow key={survey.id}>
                     <TableCell>{survey.patientName}</TableCell>
                     <TableCell>{survey.rating}</TableCell>
@@ -339,6 +343,7 @@ export default function KomunikasiPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination page={surveyPagination.page} totalItems={surveyPagination.totalItems} totalPages={surveyPagination.totalPages} onPageChange={surveyPagination.setPage} itemLabel="survei" />
         </CardContent>
       </Card>
         </TabsContent>

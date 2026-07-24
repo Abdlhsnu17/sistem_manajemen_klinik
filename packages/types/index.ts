@@ -130,6 +130,21 @@ export interface ProcedureCode {
   category?: "ICD-9-CM" | "internal" | "other"
 }
 
+// Master kode klasifikasi klinis terstandar.
+// system "icd10" dipakai untuk diagnosa (DiagnosisCode), "icd9cm" untuk tindakan/prosedur (ProcedureCode).
+export type MedicalCodeSystem = "icd10" | "icd9cm"
+
+export interface MedicalCode {
+  id: string
+  system: MedicalCodeSystem
+  code: string
+  name: string
+  category?: string
+  isActive: boolean
+  createdAt: string
+  updatedAt?: string
+}
+
 export interface ClinicalHistory {
   pastIllness?: string
   familyHistory?: string
@@ -220,11 +235,55 @@ export interface ClinicalDocument {
   updatedAt: string
 }
 
+export type InformedConsentType =
+  | "tindakan-medis"
+  | "tindakan-bedah"
+  | "anestesi"
+  | "rawat-inap"
+  | "transfusi-darah"
+  | "persetujuan-umum"
+export type InformedConsentGrantedBy = "pasien" | "wali"
+export type InformedConsentDecision = "setuju" | "menolak"
+export type InformedConsentStatus = "draft" | "signed"
+
+export interface InformedConsent {
+  id: string
+  patientId: string
+  patientName: string
+  medicalRecordId?: string
+  admissionId?: string
+  consentType: InformedConsentType
+  procedureName: string
+  procedureCode?: string
+  doctorId?: string
+  doctorName?: string
+  // Elemen penjelasan (PMK 290/2008): diagnosis, indikasi, tindakan, risiko, alternatif, prognosis
+  diagnosis?: string
+  indication?: string
+  risks?: string
+  alternatives?: string
+  prognosis?: string
+  // Pemberi persetujuan
+  grantedBy: InformedConsentGrantedBy
+  guardianName?: string
+  guardianRelation?: string
+  guardianNik?: string
+  witnessName?: string
+  decision: InformedConsentDecision
+  status: InformedConsentStatus
+  signedAt?: string
+  signedLocation?: string
+  notes?: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface LabOrder {
   id: string
   patientId: string
   patientName: string
   medicalRecordId: string
+  admissionId?: string
   doctorId: string
   doctorName: string
   tests: string[]
@@ -243,6 +302,7 @@ export interface RadiologyOrder {
   patientId: string
   patientName: string
   medicalRecordId: string
+  admissionId?: string
   doctorId: string
   doctorName: string
   study: string
@@ -282,12 +342,19 @@ export type PaymentMethod =
   | "asuransi-syariah"
   | "bpjs"
 
+export type PaymentSource = "patient" | "insurance"
+
 export interface PaymentRecord {
   id: string
   medicalRecordId: string
   patientId: string
   amount: number
   method: PaymentMethod
+  /** Asal dana: "patient" (bayar sendiri) atau "insurance" (pencairan klaim
+   *  asuransi). Dana asuransi tidak dihitung sebagai kas kasir. Default "patient". */
+  paymentSource?: PaymentSource
+  /** Diisi saat pembayaran berasal dari pencairan sebuah klaim asuransi. */
+  insuranceClaimId?: string
   notes?: string
   createdAt: string
   paidAt: string
@@ -307,8 +374,44 @@ export interface BillingRecord {
   discount: number
   insuranceCoverage: number
   total: number
+  /** Total pembayaran dari pasien (di luar pencairan asuransi). */
   paidAmount: number
+  /** Total dana yang sudah diterima dari pihak asuransi. */
+  insurancePaidAmount: number
   status: "draft" | "calculated" | "waiting_payment" | "partially_paid" | "paid" | "claimed_to_insurance" | "cancelled"
+  notes?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type InsuranceClaimStatus =
+  | "draft"
+  | "submitted"
+  | "verified"
+  | "approved"
+  | "paid"
+  | "rejected"
+
+export interface InsuranceClaim {
+  id: string
+  billingRecordId: string
+  medicalRecordId: string
+  patientId: string
+  patientName: string
+  provider: "bpjs" | "asuransi-swasta"
+  policyNumber?: string
+  /** Nominal yang diajukan ke asuransi (default = insuranceCoverage tagihan). */
+  claimedAmount: number
+  /** Nominal yang disetujui asuransi (diisi saat status "approved"/"paid"). */
+  approvedAmount: number
+  status: InsuranceClaimStatus
+  /** Id PaymentRecord yang dibuat saat klaim dicairkan (status "paid"). */
+  paymentId?: string
+  submittedAt?: string
+  verifiedAt?: string
+  approvedAt?: string
+  paidAt?: string
+  rejectionReason?: string
   notes?: string
   createdAt: string
   updatedAt: string
@@ -640,4 +743,145 @@ export interface PasswordResetRequest {
   expiresAt: string
   used: boolean
   createdAt: string
+}
+
+// ── Peringatan operasional (alert & otomatisasi) ─────────────────────────────
+export type AlertSeverity = "critical" | "warning"
+export type AlertCategory = "stok-menipis" | "obat-kadaluarsa" | "maintenance-alat"
+export type AlertReferenceType = "medicine" | "medical-equipment"
+
+export interface OperationalAlert {
+  id: string
+  category: AlertCategory
+  severity: AlertSeverity
+  title: string
+  detail: string
+  referenceId: string
+  referenceType: AlertReferenceType
+  dueDate?: string
+  daysRemaining?: number
+  currentValue?: number
+  thresholdValue?: number
+  unit?: string
+}
+
+export interface AlertSummary {
+  total: number
+  critical: number
+  warning: number
+  byCategory: Record<AlertCategory, number>
+}
+
+export interface OperationalAlertsResponse {
+  generatedAt: string
+  thresholds: { expiryDays: number; maintenanceDays: number }
+  summary: AlertSummary
+  alerts: OperationalAlert[]
+}
+
+// ── Pengadaan / Procurement (modul keuangan) ─────────────────────────────────
+export type SupplierStatus = "aktif" | "nonaktif"
+
+export interface Supplier {
+  id: string
+  code: string
+  name: string
+  contactPerson?: string
+  phone?: string
+  email?: string
+  address?: string
+  status: SupplierStatus
+  notes?: string
+  createdAt: string
+  updatedAt?: string
+}
+
+export type PurchaseOrderStatus = "draft" | "dipesan" | "diterima-sebagian" | "selesai" | "batal"
+
+export interface PurchaseOrderItem {
+  medicineId: string
+  medicineName: string
+  quantity: number
+  unitPrice: number
+  receivedQuantity: number
+}
+
+export interface PurchaseOrder {
+  id: string
+  poNumber: string
+  supplierId: string
+  supplierName: string
+  status: PurchaseOrderStatus
+  orderDate: string
+  expectedDate?: string
+  items: PurchaseOrderItem[]
+  totalAmount: number
+  notes?: string
+  createdAt: string
+  updatedAt?: string
+}
+
+// Payload penerimaan barang untuk satu baris PO (menghasilkan batch obat baru).
+export interface ReceivePurchaseOrderLine {
+  medicineId: string
+  receivedQuantity: number
+  batchNumber: string
+  expiryDate: string
+  buyPrice?: number
+}
+
+// ── Kas: pengeluaran & tutup kasir (modul keuangan cash-basis) ───────────────
+export type ExpenseCategory =
+  | "gaji"
+  | "sewa"
+  | "utilitas"
+  | "pembelian-obat"
+  | "operasional"
+  | "pemeliharaan"
+  | "lainnya"
+
+export type CashPaymentMethod = "tunai" | "transfer" | "qris"
+
+export interface Expense {
+  id: string
+  date: string
+  category: ExpenseCategory
+  description: string
+  amount: number
+  paymentMethod: CashPaymentMethod
+  notes?: string
+  recordedBy?: string
+  createdAt: string
+  updatedAt?: string
+}
+
+export interface CashierClosing {
+  id: string
+  closingDate: string
+  cashierName: string
+  openingBalance: number
+  systemCashTotal: number
+  cashExpenseTotal: number
+  expectedCashTotal: number
+  countedCashTotal: number
+  difference: number
+  notes?: string
+  createdAt: string
+}
+
+export interface CashierDailySummary {
+  date: string
+  systemCashTotal: number
+  cashExpenseTotal: number
+  nonCashTotal: number
+  transactionCount: number
+}
+
+export interface ProfitLossReport {
+  from?: string
+  to?: string
+  totalRevenue: number
+  totalExpenses: number
+  netProfit: number
+  expensesByCategory: { category: ExpenseCategory; total: number }[]
 }

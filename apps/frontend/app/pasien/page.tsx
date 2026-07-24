@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,7 +34,7 @@ import { useEffect, useState } from "react";
 
 export default function PasienPage() {
   const router = useRouter()
-  const { data: patients, loading, error, refetch } = useClinicData<Patient>("patients")
+  const { data: patients = [], loading, error, refetch } = useClinicData<Patient>("patients")
   const { data: appointments = [], loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useClinicData<Appointment>("appointments")
   const { data: records = [], loading: recordsLoading, error: recordsError, refetch: refetchRecords } = useClinicData<MedicalRecord>("medical-records")
   const { data: labResults = [], loading: labResultsLoading, error: labResultsError, refetch: refetchLabResults } = useClinicData<LabResult>("lab-results")
@@ -77,9 +78,6 @@ export default function PasienPage() {
     await Promise.all([refetch(), refetchAppointments(), refetchRecords(), refetchLabResults(), refetchPayments(), refetchAdmissions()])
   }
 
-  if (isLoading) return <DataLoading />
-  if (combinedError) return <DataError error={combinedError} onRetry={refetchAll} />
-
   const filteredPatients = patients.filter(
     (p) =>
       p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -87,6 +85,10 @@ export default function PasienPage() {
       p.nik.includes(searchTerm) ||
       p.phone.includes(searchTerm)
   )
+  const patientPagination = useDataPagination(filteredPatients)
+
+  if (isLoading) return <DataLoading />
+  if (combinedError) return <DataError error={combinedError} onRetry={refetchAll} />
 
   const getAppointmentServiceLabel = (appointment: Appointment) =>
     appointment.serviceNames?.length ? appointment.serviceNames.join(", ") : appointment.serviceName || "Layanan klinik"
@@ -203,7 +205,10 @@ export default function PasienPage() {
               <Input
                 placeholder="Cari pasien..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value)
+                  patientPagination.resetPage()
+                }}
                 className="pl-9"
               />
             </div>
@@ -232,7 +237,7 @@ export default function PasienPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredPatients.map((patient) => (
+                  patientPagination.paginatedItems.map((patient) => (
                     <TableRow key={patient.id}>
                       <TableCell className="font-mono text-sm">
                         {patient.noRM}
@@ -273,6 +278,13 @@ export default function PasienPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination
+            page={patientPagination.page}
+            totalItems={patientPagination.totalItems}
+            totalPages={patientPagination.totalPages}
+            onPageChange={patientPagination.setPage}
+            itemLabel="pasien"
+          />
         </CardContent>
           </Card>
         </TabsContent>

@@ -21,16 +21,24 @@ Ruang lingkup pengembangan SIMKLAB meliputi:
 
 - Pengelolaan data pasien
 - Pengelolaan data dokter dan layanan klinik
-- Pengelolaan jadwal dan antrian kunjungan
+- Pengelolaan jadwal dan antrian kunjungan (termasuk triase)
 - Pengelolaan hasil pemeriksaan (rekam medis) pasien
 - Pengelolaan hasil laboratorium
-- Pengelolaan obat dan permintaan farmasi
+- Pengelolaan pemeriksaan radiologi (ronsen)
+- Pengelolaan obat, batch, kartu stok, dan permintaan farmasi
 - Pengelolaan alat medis
+- Pengelolaan pengadaan (pemasok & purchase order)
+- Standardisasi kode diagnosa/tindakan (ICD-10/ICD-9-CM)
+- Persetujuan tindakan medis (informed consent)
 - Pengelolaan rawat inap dan tempat tidur
-- Pengelolaan pembayaran layanan
-- Pengelolaan asuransi/penjamin pasien
+- Pengelolaan pembayaran, tagihan, dan kas (pengeluaran + tutup kasir)
+- Pengelolaan asuransi/penjamin pasien dan klaim
+- Pengelolaan rujukan masuk/keluar dan direktori fasilitas rujukan
 - Pengelolaan komunikasi pasien dan survei kepuasan
+- Pusat peringatan (stok menipis, obat kedaluwarsa, dsb.)
 - Pengelolaan unggahan dokumen
+- Laporan operasional & klinis (termasuk laba-rugi)
+- Jejak audit perubahan data
 - Manajemen pengguna dan hak akses
 
 Sistem ini berfungsi sebagai aplikasi operasional klinik berbasis web yang memusatkan data layanan dalam satu sistem agar proses administrasi dan pelayanan lebih konsisten.
@@ -106,8 +114,8 @@ apps/backend/
 - `data/`: Berisi file JSON untuk data awal dan fallback jika akses database tidak tersedia.
 - `middlewares/`: Berisi handler error dan fungsi middleware backend.
 - `models/`: Mengelola inisialisasi datastore, default collection, dan sinkronisasi data.
-- `routes/`: Mendefinisikan endpoint seperti auth, laporan, asuransi, rawat inap, komunikasi, dan dokumen.
-- `services/`: Berisi logika bisnis untuk modul pasien, dokter, farmasi, laporan, dokumen, asuransi, dan lain-lain.
+- `routes/`: Mendefinisikan endpoint seperti auth, pengguna, laporan, asuransi, kasir, rawat inap, pengadaan, persetujuan tindakan, rujukan, peringatan, komunikasi, dokumen, dan backup. Sumber daya master lain didaftarkan generik lewat `registerCollectionRoutes`.
+- `services/`: Berisi logika bisnis untuk modul pasien, dokter, farmasi, pengadaan, laporan, dokumen, asuransi, klaim, kasir, rujukan, peringatan, dan lain-lain.
 - `types/`: Definisi struktur data utama seperti `Patient`, `Doctor`, `MedicalRecord`, `Medicine`, `PaymentRecord`, dan lainnya.
 - `index.ts`: File utama untuk bootstrap server Express.
 
@@ -160,18 +168,25 @@ Berdasarkan route backend dan halaman frontend yang ada, modul utama aplikasi in
 - Manajemen pasien
 - Manajemen dokter
 - Manajemen layanan klinik
-- Jadwal dan antrian pasien
-- Rekam medis
+- Jadwal dan antrian pasien (dengan triase)
+- Pemeriksaan dokter dan rekam medis
 - Hasil laboratorium
-- Manajemen obat
+- Radiologi (ronsen)
+- Manajemen obat, kartu stok, dan depo farmasi
 - Manajemen alat medis
 - Farmasi dan permintaan resep
+- Pengadaan (pemasok & purchase order)
+- Kode diagnosa/tindakan (ICD)
+- Persetujuan tindakan (informed consent)
 - Rawat inap, bed, dan visit dokter
-- Pembayaran
-- Penjamin/asuransi
+- Pembayaran, tagihan, dan kas (pengeluaran + tutup kasir)
+- Penjamin/asuransi dan klaim
+- Rujukan masuk/keluar dan direktori fasilitas
 - Komunikasi pasien dan survei kepuasan
+- Pusat peringatan
 - Unggahan dan manajemen dokumen
-- Laporan klinis
+- Laporan klinis dan keuangan (laba-rugi)
+- Jejak audit / riwayat aktivitas
 - Manajemen pengguna
 - Pengaturan klinik
 
@@ -180,6 +195,7 @@ Berdasarkan route backend dan halaman frontend yang ada, modul utama aplikasi in
 Backend mengekspos API utama melalui prefix `/api`, di antaranya:
 
 - `/api/auth`
+- `/api/users`
 - `/api/patients`
 - `/api/doctors`
 - `/api/services`
@@ -189,16 +205,27 @@ Backend mengekspos API utama melalui prefix `/api`, di antaranya:
 - `/api/medical-equipments`
 - `/api/lab-orders`
 - `/api/lab-results`
+- `/api/radiology-orders`
 - `/api/pharmacy-requests`
+- `/api/purchase-orders`
+- `/api/suppliers`
+- `/api/medical-codes`
+- `/api/informed-consents`
 - `/api/payments`
 - `/api/billing-records`
+- `/api/insurance-claims`
+- `/api/cashier`
+- `/api/alerts`
 - `/api/reports`
 - `/api/insurance`
 - `/api/hospital`
+- `/api/referrals`
+- `/api/workflows`
 - `/api/communications`
 - `/api/documents`
+- `/api/backup`
 
-Health check tersedia di endpoint `/health`.
+Endpoint sumber daya master lain (mis. `beds`, `expenses`, `cashier-closings`, `referral-facilities`) diekspos secara generik melalui `registerCollectionRoutes`. Health check tersedia di endpoint `/api/health` (dan `/health`), dokumentasi API di `/api/docs` (Swagger).
 
 ## Hak Akses Pengguna
 
@@ -320,20 +347,22 @@ npm run dev
 
 Jika ingin menjalankan MySQL lokal sementara beserta phpMyAdmin, gunakan file `docker/compose.yml`.
 
-1. Jalankan service database (dan opsional phpMyAdmin) dari root project:
+1. Jalankan stack development dari root project (memakai kredensial lokal di
+   `docker/dev.env`):
 
    ```bash
-   docker compose -f docker/compose.yml up -d mysql
-   # phpMyAdmin (opsional): docker compose -f docker/compose.yml --profile tools up -d phpmyadmin
+   npm run docker:dev
    ```
 
-2. MySQL akan tersedia di host di port `3307` (dipetakan ke port `3306` di dalam container, lihat `MYSQL_HOST_PORT` di `docker/compose.yml`). phpMyAdmin (jika dijalankan) ada di `http://localhost:8082`, login `root` tanpa password.
+2. MySQL tersedia hanya di loopback host pada port `3307` (dipetakan ke port
+   `3306` container). Konfigurasi production dan petunjuk deployment VPS ada di
+   `docker/README.md`.
 
 3. Salin `apps/backend/.env.example` menjadi `apps/backend/.env`, lalu sesuaikan port database ke port host Docker:
 
    ```env
-   DB_USER=root
-   DB_PASSWORD=
+   DB_USER=klinik
+   DB_PASSWORD=local_app_password
    DB_HOST=127.0.0.1
    DB_PORT=3307
    DB_NAME=sistem_klinik
@@ -385,21 +414,30 @@ Halaman utama yang tersedia pada folder `apps/frontend/app` meliputi:
 - `lupa-password`
 - `pasien`
 - `dokter`
-- `layanan`
+- `layanan-klinis`
 - `antrian`
-- `rekam-medis`
+- `pemeriksaan`
 - `laboratorium`
-- `obat`
+- `radiologi`
 - `alat-medis`
 - `farmasi`
+- `depo-farmasi`
+- `kartu-stok`
+- `pengadaan`
+- `kode-diagnosa`
+- `persetujuan-tindakan`
 - `rawat-inap`
 - `pembayaran`
-- `laporan`
+- `kas`
 - `asuransi`
+- `rujukan`
 - `komunikasi`
+- `peringatan`
+- `laporan`
+- `unggahan`
+- `audit-log`
 - `pengguna`
 - `pengaturan`
-- `unggahan`
 
 ## Kesimpulan
 

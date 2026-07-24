@@ -8,32 +8,42 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useUser } from "@/contexts/user-context";
 import { useToast } from "@/hooks/use-toast";
 import { resolveMediaUrl } from "@/lib/api-base";
 import type { ClinicSetting } from "@/lib/auth-types";
-import { changeUserPassword, hasAdminAccess, logout, updateUserAvatar } from "@/lib/auth-utils";
+import { changeUserPassword, hasAdminAccess, logout, updateUser, updateUserAvatar } from "@/lib/auth-utils";
 import {
     createClinicSetting,
     getClinicSettings,
     updateClinicSetting
 } from "@/lib/clinic-utils";
+import { apiClient } from "@/lib/api-client";
+import { buildApiBaseUrl } from "@/lib/api-base";
+import { downloadWithAuth } from "@/lib/download-with-auth";
+import { cn } from "@/lib/utils";
 import {
     AlertTriangle,
     Building2,
+    DatabaseBackup,
+    Download,
     Eye,
     EyeOff,
+    Info,
     KeyRound,
     Loader2,
     Palette,
     RefreshCcw,
     Save,
+    Upload,
     User as UserIcon
 } from "lucide-react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+
+const API_BASE = buildApiBaseUrl(process.env.NEXT_PUBLIC_API_URL)
 
 type ClinicSettingsPayload = Omit<ClinicSetting, "id" | "createdAt" | "updatedAt">
 
@@ -62,7 +72,6 @@ const THEME_OPTIONS: { label: string; value: ThemeMode }[] = [
 ]
 
 export default function PengaturanPage() {
-  const router = useRouter()
   const [settings, setSettings] = useState<ClinicSettingsPayload>(DEFAULT_SETTINGS)
   const [settingsId, setSettingsId] = useState<string | null>(null)
   const [settingsError, setSettingsError] = useState<string | null>(null)
@@ -85,7 +94,62 @@ export default function PengaturanPage() {
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+
+  // State backup & restore
+  const [isExportingBackup, setIsExportingBackup] = useState(false);
+  const [isRestoringBackup, setIsRestoringBackup] = useState(false);
+  const [isRunningDump, setIsRunningDump] = useState(false);
+  const restoreInputRef = useRef<HTMLInputElement>(null);
+
+  const handleExportBackup = async () => {
+    setIsExportingBackup(true);
+    try {
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      await downloadWithAuth(`${API_BASE}/backup/export`, `simklab-backup-${stamp}.json`);
+      toast({ title: "Snapshot backup diunduh" });
+    } catch (error) {
+      toast({ title: "Gagal mengekspor backup", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    } finally {
+      setIsExportingBackup(false);
+    }
+  };
+
+  const handleRestoreBackup = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!window.confirm("Memulihkan backup akan MENIMPA seluruh data saat ini. Lanjutkan?")) return;
+    setIsRestoringBackup(true);
+    try {
+      const snapshot = JSON.parse(await file.text());
+      const result = await apiClient.importBackup(snapshot);
+      const total = Object.values(result.restored ?? {}).reduce((sum, n) => sum + n, 0);
+      toast({ title: "Pemulihan selesai", description: `${total} baris dipulihkan.` });
+    } catch (error) {
+      toast({ title: "Gagal memulihkan backup", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    } finally {
+      setIsRestoringBackup(false);
+    }
+  };
+
+  const handleRunDump = async () => {
+    setIsRunningDump(true);
+    try {
+      const result = await apiClient.runBackup();
+      toast({ title: "Backup database dibuat", description: result.file });
+    } catch (error) {
+      toast({ title: "Gagal menjalankan backup DB", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    } finally {
+      setIsRunningDump(false);
+    }
+  };
+
+  useEffect(() => {
+    setProfileName(currentUser?.name ?? "")
+  }, [currentUser?.name])
 
   useEffect(() => {
     if (!hasAdminAccess(currentUser)) return;
@@ -184,17 +248,11 @@ export default function PengaturanPage() {
       const formData = new FormData();
       formData.append('avatar', avatarFile);
 
-      const updatedUser = await updateUserAvatar(formData);
-
-      // Perbarui data pengguna di localStorage dan state dengan data terbaru dari server.
-      // Ini memastikan bahwa cache di sisi klien sinkron dengan sumber kebenaran (backend),
-      // dan tidak lagi menggabungkan dengan data lama yang mungkin sudah usang.
-      localStorage.setItem('clinic_current_user', JSON.stringify(updatedUser));
+      await updateUserAvatar(formData);
 
       toast({ title: "Foto Profil Diperbarui", description: "Foto profil Anda berhasil diubah." });
       setAvatarFile(null);
       setAvatarPreview(null);
-      // Panggil refetchUser untuk memperbarui state global tanpa me-refresh halaman.
       refetchUser();
     } catch (error) {
       console.error("Gagal mengubah foto profil:", error);
@@ -203,6 +261,28 @@ export default function PengaturanPage() {
       setIsUploadingAvatar(false);
     }
   };
+
+  const handleProfileSave = async () => {
+    const name = profileName.trim()
+    if (!currentUser || !name || name === currentUser.name) return
+
+    setIsSavingProfile(true)
+    try {
+      await updateUser(currentUser.id, { name })
+      setProfileName(name)
+      refetchUser()
+      toast({ title: "Nama Diperbarui", description: "Nama profil Anda berhasil disimpan." })
+    } catch (error) {
+      console.error("Gagal mengubah nama profil:", error)
+      toast({
+        title: "Gagal Mengubah Nama",
+        description: "Nama profil belum dapat disimpan. Coba lagi beberapa saat.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSavingProfile(false)
+    }
+  }
 
   const handleChangePassword = async () => {
     setPasswordError(null);
@@ -236,7 +316,7 @@ export default function PengaturanPage() {
   if (!currentUser) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-4xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-foreground">Pengaturan</h1>
         <p className="text-muted-foreground text-sm">
@@ -250,7 +330,36 @@ export default function PengaturanPage() {
         </Alert>
       )}
 
-      <div className="grid gap-6">
+      <Tabs defaultValue="akun" className="gap-4">
+        <TabsList
+          className={cn(
+            "neumorphic-surface grid h-auto w-full grid-cols-2 gap-2 rounded-2xl bg-card p-2",
+            hasAdminAccess(currentUser) ? "sm:grid-cols-4" : "sm:grid-cols-2"
+          )}
+        >
+          <TabsTrigger value="akun" className="h-10 w-full px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            <UserIcon className="h-4 w-4" />
+            Akun
+          </TabsTrigger>
+          {hasAdminAccess(currentUser) && (
+            <TabsTrigger value="klinik" className="h-10 w-full px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Building2 className="h-4 w-4" />
+              Profil Klinik
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="tampilan" className="h-10 w-full px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            <Palette className="h-4 w-4" />
+            Tampilan
+          </TabsTrigger>
+          {hasAdminAccess(currentUser) && (
+            <TabsTrigger value="sistem" className="h-10 w-full px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Info className="h-4 w-4" />
+              Sistem
+            </TabsTrigger>
+          )}
+        </TabsList>
+
+        <TabsContent value="akun" className="grid gap-4 lg:grid-cols-2">
         {/* User Profile */}
         <Card>
           <CardHeader>
@@ -291,16 +400,30 @@ export default function PengaturanPage() {
                 )}
               </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label>Nama</Label>
-                <p className="text-sm font-medium p-2 border rounded-md bg-muted/50">{currentUser.name}</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="profile-name">Nama</Label>
+                <Input
+                  id="profile-name"
+                  value={profileName}
+                  onChange={(event) => setProfileName(event.target.value)}
+                  maxLength={100}
+                  disabled={isSavingProfile}
+                />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <Label>Email</Label>
                 <p className="text-sm font-medium p-2 border rounded-md bg-muted/50">{currentUser.email}</p>
               </div>
             </div>
+            <Button
+              size="sm"
+              onClick={handleProfileSave}
+              disabled={isSavingProfile || !profileName.trim() || profileName.trim() === currentUser.name}
+            >
+              <Save className="mr-2 h-4 w-4" />
+              {isSavingProfile ? "Menyimpan..." : "Simpan Nama"}
+            </Button>
           </CardContent>
         </Card>
 
@@ -325,7 +448,7 @@ export default function PengaturanPage() {
                 {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </Button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid gap-4">
               <div className="space-y-2 relative">
                 <Label htmlFor="newPassword">Password Baru</Label>
                 <Input id="newPassword" type={showNewPassword ? "text" : "password"} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
@@ -344,11 +467,11 @@ export default function PengaturanPage() {
             </Button>
           </CardContent>
         </Card>
+        </TabsContent>
 
         {hasAdminAccess(currentUser) && (
-          <>
-            {/* Clinic Profile */}
-        <Card>
+          <TabsContent value="klinik">
+            <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Building2 className="w-4 h-4" />
@@ -364,7 +487,7 @@ export default function PengaturanPage() {
               </div>
             ) : (
             <>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="name">Nama Klinik</Label>
                 <Input
@@ -401,21 +524,25 @@ export default function PengaturanPage() {
                 />
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="address">Alamat</Label>
-              <Textarea
-                id="address"
-                value={settings.address}
-                onChange={(e) => setSettings({ ...settings, address: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="description">Deskripsi</Label>
-              <Textarea
-                id="description"
-                value={settings.description}
-                onChange={(e) => setSettings({ ...settings, description: e.target.value })}
-              />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="address">Alamat</Label>
+                <Textarea
+                  id="address"
+                  value={settings.address}
+                  onChange={(e) => setSettings({ ...settings, address: e.target.value })}
+                  className="min-h-24"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="description">Deskripsi</Label>
+                <Textarea
+                  id="description"
+                  value={settings.description}
+                  onChange={(e) => setSettings({ ...settings, description: e.target.value })}
+                  className="min-h-24"
+                />
+              </div>
             </div>
             <div className="flex gap-2 pt-4">
               <Button onClick={handleSave} disabled={isLoading || isSavingSettings}>
@@ -434,12 +561,13 @@ export default function PengaturanPage() {
             </>
             )}
           </CardContent>
-        </Card>
-          </>
+            </Card>
+          </TabsContent>
         )}
 
         {/* Theme */}
-        <Card>
+        <TabsContent value="tampilan">
+          <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Palette className="w-4 h-4" />
@@ -474,32 +602,82 @@ export default function PengaturanPage() {
               berlaku secara eksplisit untuk aplikasi.
             </p>
           </CardContent>
-        </Card>
+          </Card>
+        </TabsContent>
 
         {hasAdminAccess(currentUser) && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Informasi Sistem</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                <div>
-                  <p className="text-muted-foreground">Versi Aplikasi</p>
-                  <p className="font-medium">1.0.0</p>
+          <TabsContent value="sistem" className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Info className="h-4 w-4" />
+                  Informasi Sistem
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="divide-y text-sm">
+                  <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
+                    <p className="text-muted-foreground">Versi Aplikasi</p>
+                    <p className="font-medium">1.0.0</p>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-3">
+                    <p className="text-muted-foreground">Framework</p>
+                    <p className="font-medium">Next.js 14</p>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
+                    <p className="text-muted-foreground">UI Library</p>
+                    <p className="font-medium">shadcn/ui</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-muted-foreground">Framework</p>
-                  <p className="font-medium">Next.js 14</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">UI Library</p>
-                  <p className="font-medium">shadcn/ui</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <DatabaseBackup className="h-4 w-4" />
+                  Backup &amp; Pemulihan Data
+                </CardTitle>
+                <CardDescription>
+                  Ekspor snapshot data ke file JSON, pulihkan dari file, atau jalankan backup database (mysqldump) di server.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <input
+                  ref={restoreInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={handleRestoreBackup}
+                />
+                <Button variant="outline" className="w-full justify-start" onClick={handleExportBackup} disabled={isExportingBackup}>
+                  {isExportingBackup ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                  Ekspor Snapshot JSON
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => restoreInputRef.current?.click()}
+                  disabled={isRestoringBackup}
+                >
+                  {isRestoringBackup ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                  Pulihkan dari Snapshot JSON
+                </Button>
+                <Button variant="outline" className="w-full justify-start" onClick={handleRunDump} disabled={isRunningDump}>
+                  {isRunningDump ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <DatabaseBackup className="mr-2 h-4 w-4" />}
+                  Jalankan Backup Database (mysqldump)
+                </Button>
+                <Alert>
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription>
+                    Pemulihan akan menimpa seluruh data yang ada. Pastikan Anda mengekspor snapshot terlebih dahulu.
+                  </AlertDescription>
+                </Alert>
+              </CardContent>
+            </Card>
+          </TabsContent>
         )}
-      </div>
+      </Tabs>
 
       <AlertDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
         <AlertDialogContent>

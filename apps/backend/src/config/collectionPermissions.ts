@@ -20,6 +20,9 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
   patients: { read: ["admin", "dokter", "bidan", "perawat", "teknis", "umum"], write: ["admin", "umum", "dokter", "bidan", "perawat"] },
   doctors: { read: ALL_ROLES, write: ["admin"] },
   services: { read: ALL_ROLES, write: ["admin"] },
+  // Master kode ICD-10/ICD-9-CM: dibaca seluruh staf klinis untuk lookup saat
+  // pemeriksaan, dikelola (tulis) oleh admin sebagai tata kelola data acuan.
+  medicalCodes: { read: ALL_ROLES, write: ["admin"] },
   appointments: {
     read: ["admin", "umum", "dokter", "bidan", "perawat"],
     write: ["admin", "umum", "dokter", "bidan", "perawat"],
@@ -51,6 +54,10 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
     read: ["admin", "dokter", "bidan", "perawat", "umum"],
     write: ["admin", "dokter", "bidan", "umum"],
   },
+  informedConsents: {
+    read: ["admin", "dokter", "bidan", "perawat", "umum"],
+    write: ["admin", "dokter", "bidan", "perawat", "umum"],
+  },
   referralFacilities: { read: ALL_ROLES, write: ["admin", "umum"] },
   // referrals menggunakan custom router (routes/referrals.ts) karena punya state machine status,
   // bukan generic collection route -> entri ini tak dipakai tapi wajib ada agar Record tetap exhaustive.
@@ -64,6 +71,9 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
   pharmacyRequests: { read: ["admin", "teknis", "dokter", "bidan", "perawat", "umum"], write: ["admin", "teknis"] },
   insuranceProfiles: { read: ["admin", "umum", "dokter", "bidan"], write: ["admin", "umum"] },
   insuranceBridgeMembers: { read: ["admin", "umum"], write: ["admin"] },
+  // insuranceClaims memakai custom router (routes/insurance.ts) karena punya state machine
+  // status klaim -> entri ini tak dipakai route generic tapi wajib ada agar Record exhaustive.
+  insuranceClaims: { read: ["admin", "umum"], write: ["admin", "umum"] },
   beds: { read: ["admin", "perawat", "dokter", "bidan"], write: ["admin", "perawat"] },
   inpatientAdmissions: {
     read: ["admin", "perawat", "dokter", "bidan"],
@@ -74,4 +84,10 @@ export const collectionPermissions: Record<CollectionName, CollectionPermission>
   satisfactionSurveys: { read: ["admin", "umum"], write: ["admin", "umum"] },
   clinicSettings: { read: ALL_ROLES, write: ["admin"] },
   auditLogs: { read: ["admin"], write: ["admin"] },
+  // Pengadaan farmasi dikelola admin & tenaga teknis (apoteker).
+  suppliers: { read: ["admin", "teknis"], write: ["admin", "teknis"] },
+  purchaseOrders: { read: ["admin", "teknis"], write: ["admin", "teknis"] },
+  // Kas dikelola admin & kasir (role umum).
+  expenses: { read: ["admin", "umum"], write: ["admin", "umum"] },
+  cashierClosings: { read: ["admin", "umum"], write: ["admin", "umum"] },
 }

@@ -10,7 +10,8 @@ import { LabResultService } from "../services/labResultService";
 import { MedicalEquipmentService } from "../services/medicalEquipmentService";
 import { NotificationService } from "../services/notificationService";
 import { PharmacyService } from "../services/pharmacyService";
-import type { LabResult, MedicalRecord, PaymentRecord, PharmacyRequest } from "../types";
+import { RadiologyOrderService } from "../services/radiologyOrderService";
+import type { LabResult, MedicalRecord, PaymentRecord, PharmacyRequest, RadiologyOrder } from "../types";
 import { sanitizeUser } from "../utils";
 import { sendSuccess } from "../utils/apiResponse";
 import { createHttpError } from "../utils/httpError";
@@ -90,12 +91,16 @@ export class CollectionController {
       if (collection === "medicalRecords") {
         await PharmacyService.createFromMedicalRecord(item as MedicalRecord)
         await LabOrderService.syncFromMedicalRecord(item as MedicalRecord)
+        await RadiologyOrderService.syncFromMedicalRecord(item as MedicalRecord)
         await BillingService.syncFromMedicalRecord(item as MedicalRecord)
         await MedicalEquipmentService.syncFromMedicalRecord(item as MedicalRecord)
       }
       if (collection === "labResults") {
         await LabResultService.syncFromResult(item as LabResult)
         await NotificationService.scheduleLabResult(item as LabResult)
+      }
+      if (collection === "radiologyOrders") {
+        await RadiologyOrderService.syncReportToRecord(item as RadiologyOrder)
       }
       if (collection === "appointments") {
         await NotificationService.scheduleAppointmentReminder(item as import("../types").Appointment)
@@ -200,6 +205,7 @@ export class CollectionController {
       if (collection === "medicalRecords") {
         await PharmacyService.syncFromMedicalRecord(updated as MedicalRecord)
         await LabOrderService.syncFromMedicalRecord(updated as MedicalRecord)
+        await RadiologyOrderService.syncFromMedicalRecord(updated as MedicalRecord)
         await BillingService.syncFromMedicalRecord(updated as MedicalRecord)
         await MedicalEquipmentService.syncFromMedicalRecord(updated as MedicalRecord, before as MedicalRecord)
       }
@@ -210,6 +216,9 @@ export class CollectionController {
         if (previousOrderId && previousOrderId !== currentOrderId) {
           await LabResultService.syncFromOrderId(previousOrderId)
         }
+      }
+      if (collection === "radiologyOrders") {
+        await RadiologyOrderService.syncReportToRecord(updated as RadiologyOrder)
       }
 
       await AuditService.record({

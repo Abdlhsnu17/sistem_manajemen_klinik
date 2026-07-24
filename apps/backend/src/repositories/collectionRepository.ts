@@ -1,5 +1,5 @@
 import type { CollectionName, DefaultData } from "../models/defaultData";
-import { readCollection, writeCollection } from "../models/store";
+import { deleteOne, insertOne, readCollection, updateOne } from "../models/store";
 
 type ItemOf<K extends CollectionName> = DefaultData[K][number];
 
@@ -14,28 +14,16 @@ export class CollectionRepository {
   }
 
   static async insert<K extends CollectionName>(collection: K, item: ItemOf<K>): Promise<ItemOf<K>> {
-    const data = await this.findAll(collection);
-    await writeCollection(collection, [...data, item] as DefaultData[K]);
+    await insertOne(collection, item);
     return item;
   }
 
   static async update<K extends CollectionName>(collection: K, id: string, item: ItemOf<K>): Promise<ItemOf<K> | null> {
-    const data = await this.findAll(collection);
-    const index = data.findIndex((record) => record.id === id);
-    if (index === -1) return null;
-
-    const next = [...data];
-    next[index] = item;
-    await writeCollection(collection, next as DefaultData[K]);
+    await updateOne(collection, id, item);
     return item;
   }
 
   static async delete<K extends CollectionName>(collection: K, id: string): Promise<boolean> {
-    const data = await this.findAll(collection);
-    const next = data.filter((record) => record.id !== id);
-    if (next.length === data.length) return false;
-
-    await writeCollection(collection, next as DefaultData[K]);
-    return true;
+    return deleteOne(collection, id);
   }
 }

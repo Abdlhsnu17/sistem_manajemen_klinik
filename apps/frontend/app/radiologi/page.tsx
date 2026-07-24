@@ -4,6 +4,7 @@ import { PatientCombobox } from "@/components/patient-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -143,6 +144,8 @@ export default function RadiologiPage() {
         .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
     [orders]
   );
+  const activeOrderPagination = useDataPagination(activeOrders);
+  const finishedOrderPagination = useDataPagination(finishedOrders);
 
   // Order baru selalu menempel ke satu kunjungan, jadi memilih pasien lain
   // membuat rekam medis yang sebelumnya dipilih tidak lagi relevan.
@@ -544,11 +547,12 @@ export default function RadiologiPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      activeOrders.map((order) => renderOrderRow(order, { withActions: true }))
+                      activeOrderPagination.paginatedItems.map((order) => renderOrderRow(order, { withActions: true }))
                     )}
                   </TableBody>
                 </Table>
               </div>
+              <DataPagination page={activeOrderPagination.page} totalItems={activeOrderPagination.totalItems} totalPages={activeOrderPagination.totalPages} onPageChange={activeOrderPagination.setPage} itemLabel="order" />
             </CardContent>
           </Card>
         </TabsContent>
@@ -582,11 +586,12 @@ export default function RadiologiPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      finishedOrders.map((order) => renderOrderRow(order, { withActions: false }))
+                      finishedOrderPagination.paginatedItems.map((order) => renderOrderRow(order, { withActions: false }))
                     )}
                   </TableBody>
                 </Table>
               </div>
+              <DataPagination page={finishedOrderPagination.page} totalItems={finishedOrderPagination.totalItems} totalPages={finishedOrderPagination.totalPages} onPageChange={finishedOrderPagination.setPage} itemLabel="riwayat" />
             </CardContent>
           </Card>
         </TabsContent>

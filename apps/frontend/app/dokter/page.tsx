@@ -5,6 +5,7 @@ import React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import {
     Dialog,
     DialogContent,
@@ -203,6 +204,7 @@ export default function DokterPage() {
       d.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       d.specialization.toLowerCase().includes(searchTerm.toLowerCase())
   )
+  const doctorPagination = useDataPagination(filteredDoctors)
 
   if (loading) return <DataLoading />
   if (error) return <DataError error={error} onRetry={refetchDoctors} />
@@ -477,7 +479,10 @@ export default function DokterPage() {
               <Input
                 placeholder="Cari dokter..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value)
+                  doctorPagination.resetPage()
+                }}
                 className="pl-9"
               />
             </div>
@@ -509,7 +514,7 @@ export default function DokterPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredDoctors.map((doctor) => (
+                  doctorPagination.paginatedItems.map((doctor) => (
                     <TableRow key={doctor.id}>
                       <TableCell className="font-medium">{doctor.name}</TableCell>
                       <TableCell>
@@ -578,6 +583,13 @@ export default function DokterPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination
+            page={doctorPagination.page}
+            totalItems={doctorPagination.totalItems}
+            totalPages={doctorPagination.totalPages}
+            onPageChange={doctorPagination.setPage}
+            itemLabel="dokter"
+          />
         </CardContent>
       </Card>
     </div>

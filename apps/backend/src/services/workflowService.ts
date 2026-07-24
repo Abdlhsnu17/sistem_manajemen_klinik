@@ -8,6 +8,7 @@ import { LabOrderService } from "./labOrderService";
 import { MedicalEquipmentService } from "./medicalEquipmentService";
 import { NotificationService } from "./notificationService";
 import { PharmacyService } from "./pharmacyService";
+import { RadiologyOrderService } from "./radiologyOrderService";
 import { ReferralService } from "./referralService";
 
 type AppointmentStatus = Appointment["status"]
@@ -158,6 +159,7 @@ export class WorkflowService {
     await Promise.all([
       PharmacyService.syncFromMedicalRecord(medicalRecord),
       LabOrderService.syncFromMedicalRecord(medicalRecord),
+      RadiologyOrderService.syncFromMedicalRecord(medicalRecord),
       BillingService.syncFromMedicalRecord(medicalRecord),
       MedicalEquipmentService.syncFromMedicalRecord(medicalRecord, existingRecord),
       ReferralService.createFromMedicalRecord(

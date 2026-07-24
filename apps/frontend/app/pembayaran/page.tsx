@@ -4,6 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -104,6 +105,8 @@ export default function PembayaranPage() {
       );
     });
   }, [billingMap, historySearchTerm, patientMap, paymentRecords]);
+  const outstandingPagination = useDataPagination(filteredOutstanding);
+  const paymentPagination = useDataPagination(filteredPayments);
 
   const stats = useMemo(() => {
     const today = new Date().toISOString().split('T')[0];
@@ -214,7 +217,7 @@ export default function PembayaranPage() {
         <TabsContent value="outstanding" className="space-y-4">
           <Card>
             <CardHeader>
-              <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cari pasien atau No. RM..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9" /></div>
+              <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cari pasien atau No. RM..." value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); outstandingPagination.resetPage(); }} className="pl-9" /></div>
             </CardHeader>
             <CardContent>
               <Table>
@@ -223,7 +226,7 @@ export default function PembayaranPage() {
                   {filteredOutstanding.length === 0 ? (
                     <TableRow><TableCell colSpan={7} className="text-center py-8">Tidak ada tagihan terbuka.</TableCell></TableRow>
                   ) : (
-                    filteredOutstanding.map(billing => (
+                    outstandingPagination.paginatedItems.map(billing => (
                       <TableRow key={billing.id}>
                         <TableCell><div><p className="font-medium">{billing.patientName}</p><p className="text-xs text-muted-foreground">No. RM: {patientMap.get(billing.patientId)?.noRM}</p></div></TableCell>
                         <TableCell><Badge variant="outline">{BILLING_STATUS_LABELS[billing.status]}</Badge></TableCell>
@@ -242,6 +245,7 @@ export default function PembayaranPage() {
                   )}
                 </TableBody>
               </Table>
+              <DataPagination page={outstandingPagination.page} totalItems={outstandingPagination.totalItems} totalPages={outstandingPagination.totalPages} onPageChange={outstandingPagination.setPage} itemLabel="tagihan" />
             </CardContent>
           </Card>
         </TabsContent>
@@ -249,7 +253,7 @@ export default function PembayaranPage() {
         <TabsContent value="history">
           <Card>
             <CardHeader>
-              <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cari pasien, No. RM, rekam medis, atau metode..." value={historySearchTerm} onChange={(e) => setHistorySearchTerm(e.target.value)} className="pl-9" /></div>
+              <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cari pasien, No. RM, rekam medis, atau metode..." value={historySearchTerm} onChange={(e) => { setHistorySearchTerm(e.target.value); paymentPagination.resetPage(); }} className="pl-9" /></div>
             </CardHeader>
             <CardContent>
               <Table>
@@ -258,7 +262,7 @@ export default function PembayaranPage() {
                   {filteredPayments.length === 0 ? (
                     <TableRow><TableCell colSpan={6} className="text-center py-8">Belum ada riwayat transaksi.</TableCell></TableRow>
                   ) : (
-                    filteredPayments.map(record => (
+                    paymentPagination.paginatedItems.map(record => (
                       <TableRow key={record.id}>
                         <TableCell>
                           <div className="font-medium">{patientMap.get(record.patientId)?.name ?? billingMap.get(record.medicalRecordId)?.patientName ?? "Pasien Dihapus"}</div>
@@ -279,6 +283,7 @@ export default function PembayaranPage() {
                   )}
                 </TableBody>
               </Table>
+              <DataPagination page={paymentPagination.page} totalItems={paymentPagination.totalItems} totalPages={paymentPagination.totalPages} onPageChange={paymentPagination.setPage} itemLabel="transaksi" />
             </CardContent>
           </Card>
         </TabsContent>

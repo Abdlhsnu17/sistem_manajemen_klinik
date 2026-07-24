@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -99,13 +100,14 @@ export default function AuditLogPage() {
       })
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [auditLogs, collectionFilter, actionFilter, searchQuery]);
+  const auditPagination = useDataPagination(displayedLogs);
 
   const changedFields = useMemo(
     () => (selectedLog ? diffFields(selectedLog.before, selectedLog.after) : []),
     [selectedLog]
   );
 
-  if (loading) return <DataLoading message="Memuat jejak audit..." />;
+  if (loading) return <DataLoading message="Memuat riwayat aktivitas..." />;
   if (error) return <DataError error={error} onRetry={refetch} />;
 
   return (
@@ -114,7 +116,7 @@ export default function AuditLogPage() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
             <History className="h-6 w-6 text-primary" />
-            Jejak Audit
+            Riwayat Aktivitas
           </h1>
           <p className="text-muted-foreground">
             Riwayat setiap perubahan data yang tercatat sistem, lengkap dengan pelaku dan nilai sebelum/sesudah.
@@ -144,7 +146,10 @@ export default function AuditLogPage() {
                 <Input
                   id="audit-search"
                   value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value);
+                    auditPagination.resetPage();
+                  }}
                   placeholder="Nama pengguna, ID data, atau alasan..."
                   className="pl-9"
                 />
@@ -152,7 +157,10 @@ export default function AuditLogPage() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="audit-collection">Modul Data</Label>
-              <Select value={collectionFilter} onValueChange={setCollectionFilter}>
+              <Select value={collectionFilter} onValueChange={(value) => {
+                setCollectionFilter(value);
+                auditPagination.resetPage();
+              }}>
                 <SelectTrigger id="audit-collection">
                   <SelectValue placeholder="Semua modul" />
                 </SelectTrigger>
@@ -168,7 +176,10 @@ export default function AuditLogPage() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="audit-action">Jenis Aksi</Label>
-              <Select value={actionFilter} onValueChange={setActionFilter}>
+              <Select value={actionFilter} onValueChange={(value) => {
+                setActionFilter(value);
+                auditPagination.resetPage();
+              }}>
                 <SelectTrigger id="audit-action">
                   <SelectValue placeholder="Semua aksi" />
                 </SelectTrigger>
@@ -207,7 +218,7 @@ export default function AuditLogPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  displayedLogs.map((log) => (
+                  auditPagination.paginatedItems.map((log) => (
                     <TableRow key={log.id}>
                       <TableCell className="whitespace-nowrap">{formatTimestamp(log.createdAt)}</TableCell>
                       <TableCell>
@@ -238,6 +249,7 @@ export default function AuditLogPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination page={auditPagination.page} totalItems={auditPagination.totalItems} totalPages={auditPagination.totalPages} onPageChange={auditPagination.setPage} itemLabel="aktivitas" />
         </CardContent>
       </Card>
 

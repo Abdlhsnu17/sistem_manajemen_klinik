@@ -24,13 +24,44 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false)
 
   useEffect(() => {
+    // Mulai siapkan halaman tujuan saat pengguna masih mengisi form. Pada mode
+    // development, prefetch Next.js dinonaktifkan sehingga request HEAD dipakai
+    // untuk memicu kompilasi dashboard lebih awal.
+    router.prefetch("/dashboard")
+
+    let warmupTimer: ReturnType<typeof setTimeout> | undefined
+    let warmupController: AbortController | undefined
+    if (process.env.NODE_ENV === "development") {
+      warmupController = new AbortController()
+      warmupTimer = setTimeout(() => {
+        void fetch("/dashboard", {
+          method: "HEAD",
+          cache: "no-store",
+          signal: warmupController?.signal,
+        }).catch(() => {
+          // Warm-up hanya optimasi; kegagalannya tidak boleh mengganggu login.
+        })
+      }, 100)
+    }
+
     const rememberedUser = localStorage.getItem("remembered_user");
     if (rememberedUser) {
-      const { username } = JSON.parse(rememberedUser);
-      setUsername(username);
-      setRemember(true);
+      try {
+        const { username: rememberedUsername } = JSON.parse(rememberedUser);
+        if (typeof rememberedUsername === "string") {
+          setUsername(rememberedUsername);
+          setRemember(true);
+        }
+      } catch {
+        localStorage.removeItem("remembered_user")
+      }
     }
-  }, []);
+
+    return () => {
+      if (warmupTimer) clearTimeout(warmupTimer)
+      warmupController?.abort()
+    }
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -45,7 +76,7 @@ export default function LoginPage() {
         localStorage.removeItem("remembered_user");
       }
       await login(username, password)
-      router.push("/dashboard")
+      router.replace("/dashboard")
     } catch (error) {
       setError(error instanceof Error ? error.message : "Username atau password salah")
       setIsLoading(false)

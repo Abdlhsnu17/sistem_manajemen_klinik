@@ -11,9 +11,11 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
-import { Download } from "lucide-react"
-import { getFinancialReport, getMorbidityReport, getReferralReport, getVisitReport } from "@/lib/clinic-utils"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Activity, ChartBar, Download, Stethoscope, Wallet } from "lucide-react"
+import { getFinancialReport, getMorbidityReport, getProfitLossReport, getReferralReport, getVisitReport } from "@/lib/clinic-utils"
 import type { FinancialSummary, MorbidityEntry, ReferralStats, VisitCounts } from "@/lib/api-client"
+import type { ProfitLossReport } from "@/lib/auth-types"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { buildApiBaseUrl } from "@/lib/api-base"
 import { downloadWithAuth } from "@/lib/download-with-auth"
@@ -35,7 +37,7 @@ function formatCurrency(amount: number) {
   return `Rp ${amount.toLocaleString("id-ID")}`
 }
 
-function DownloadPdfButton({ href, filename, label }: { href: string; filename: string; label: string }) {
+function DownloadButton({ href, filename, label }: { href: string; filename: string; label: string }) {
   const { toast } = useToast()
   return (
     <Button
@@ -44,7 +46,7 @@ function DownloadPdfButton({ href, filename, label }: { href: string; filename: 
       onClick={() =>
         downloadWithAuth(href, filename).catch((error) =>
           toast({
-            title: "Gagal mengunduh PDF",
+            title: "Gagal mengunduh berkas",
             description: error instanceof Error ? error.message : undefined,
             variant: "destructive",
           })
@@ -57,26 +59,39 @@ function DownloadPdfButton({ href, filename, label }: { href: string; filename: 
   )
 }
 
+// Tombol unduh PDF + CSV untuk sebuah laporan. `base` tanpa akhiran /pdf atau /csv.
+function ReportDownloads({ base, name }: { base: string; name: string }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <DownloadButton href={`${base}/pdf`} filename={`${name}.pdf`} label="PDF" />
+      <DownloadButton href={`${base}/csv`} filename={`${name}.csv`} label="CSV" />
+    </div>
+  )
+}
+
 export default function LaporanPage() {
   const [morbidity, setMorbidity] = useState<MorbidityEntry[]>([])
   const [visitCounts, setVisitCounts] = useState<VisitCounts | null>(null)
   const [financial, setFinancial] = useState<FinancialSummary | null>(null)
   const [referralStats, setReferralStats] = useState<ReferralStats | null>(null)
+  const [profitLoss, setProfitLoss] = useState<ProfitLossReport | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [morbidityData, visits, finance, referrals] = await Promise.all([
+        const [morbidityData, visits, finance, referrals, pl] = await Promise.all([
           getMorbidityReport(),
           getVisitReport(),
           getFinancialReport(),
           getReferralReport(),
+          getProfitLossReport(),
         ])
         setMorbidity(morbidityData)
         setVisitCounts(visits)
         setFinancial(finance)
         setReferralStats(referrals)
+        setProfitLoss(pl)
         setLoadError(null)
       } catch (error) {
         console.error("Gagal memuat laporan", error)
@@ -89,12 +104,53 @@ export default function LaporanPage() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">Laporan & Analitik</h1>
+        <p className="text-sm text-muted-foreground">
+          Pantau ringkasan, laporan klinis, kinerja, dan pendapatan klinik.
+        </p>
+      </div>
+
       {loadError && (
         <Alert variant="destructive">
           <AlertTitle>Gagal memuat laporan</AlertTitle>
           <AlertDescription>{loadError}</AlertDescription>
         </Alert>
       )}
+
+      <Tabs defaultValue="ringkasan" className="gap-4">
+        <TabsList className="neumorphic-surface grid h-auto w-full grid-cols-2 gap-2 rounded-2xl bg-card p-2 sm:grid-cols-4">
+          <TabsTrigger
+            value="ringkasan"
+            className="h-11 w-full rounded-xl px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          >
+            <ChartBar className="h-4 w-4" />
+            Ringkasan
+          </TabsTrigger>
+          <TabsTrigger
+            value="klinis"
+            className="h-11 w-full rounded-xl px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          >
+            <Stethoscope className="h-4 w-4" />
+            Klinis
+          </TabsTrigger>
+          <TabsTrigger
+            value="kinerja"
+            className="h-11 w-full rounded-xl px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          >
+            <Activity className="h-4 w-4" />
+            Kinerja
+          </TabsTrigger>
+          <TabsTrigger
+            value="pendapatan"
+            className="h-11 w-full rounded-xl px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          >
+            <Wallet className="h-4 w-4" />
+            Pendapatan
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="ringkasan" className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
           <CardHeader>
@@ -130,14 +186,50 @@ export default function LaporanPage() {
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
+            <CardTitle>Laba Rugi (Cash-Basis)</CardTitle>
+            <CardDescription>Pendapatan pembayaran dikurangi pengeluaran operasional</CardDescription>
+          </div>
+          <ReportDownloads base={`${API_BASE}/reports/laba-rugi`} name="laporan-laba-rugi" />
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-lg border p-4">
+              <p className="text-sm text-muted-foreground">Total Pendapatan</p>
+              <p className="text-2xl font-bold text-emerald-600">{formatCurrency(profitLoss?.totalRevenue ?? 0)}</p>
+            </div>
+            <div className="rounded-lg border p-4">
+              <p className="text-sm text-muted-foreground">Total Pengeluaran</p>
+              <p className="text-2xl font-bold text-destructive">{formatCurrency(profitLoss?.totalExpenses ?? 0)}</p>
+            </div>
+            <div className="rounded-lg border p-4">
+              <p className="text-sm text-muted-foreground">Laba Bersih</p>
+              <p className={`text-2xl font-bold ${(profitLoss?.netProfit ?? 0) >= 0 ? "text-foreground" : "text-destructive"}`}>{formatCurrency(profitLoss?.netProfit ?? 0)}</p>
+            </div>
+          </div>
+          {profitLoss && profitLoss.expensesByCategory.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-2 text-sm font-medium text-muted-foreground">Rincian Pengeluaran</p>
+              <div className="flex flex-wrap gap-2">
+                {profitLoss.expensesByCategory.map((entry) => (
+                  <span key={entry.category} className="rounded-full border px-3 py-1 text-sm">
+                    {entry.category}: <strong>{formatCurrency(entry.total)}</strong>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+        </TabsContent>
+
+        <TabsContent value="klinis" className="space-y-4">
+      <Card>
+        <CardHeader className="flex flex-row items-start justify-between gap-4">
+          <div>
             <CardTitle>Top Morbiditas</CardTitle>
             <CardDescription>10 penyakit terbanyak berdasarkan rekam medis</CardDescription>
           </div>
-          <DownloadPdfButton
-            href={`${API_BASE}/reports/morbiditas/pdf`}
-            filename="laporan-morbiditas.pdf"
-            label="Unduh PDF"
-          />
+          <ReportDownloads base={`${API_BASE}/reports/morbiditas`} name="laporan-morbiditas" />
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -175,11 +267,7 @@ export default function LaporanPage() {
             <CardTitle>Laporan Rujukan</CardTitle>
             <CardDescription>Jumlah dan jenis rujukan masuk/keluar</CardDescription>
           </div>
-          <DownloadPdfButton
-            href={`${API_BASE}/reports/rujukan/pdf`}
-            filename="laporan-rujukan.pdf"
-            label="Unduh PDF"
-          />
+          <ReportDownloads base={`${API_BASE}/reports/rujukan`} name="laporan-rujukan" />
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -236,7 +324,9 @@ export default function LaporanPage() {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
 
+        <TabsContent value="kinerja">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-4">
@@ -244,11 +334,7 @@ export default function LaporanPage() {
               <CardTitle>Rekap Kunjungan</CardTitle>
               <CardDescription>Tren 6 bulan terakhir</CardDescription>
             </div>
-            <DownloadPdfButton
-              href={`${API_BASE}/reports/kunjungan/pdf`}
-              filename="laporan-kunjungan.pdf"
-              label="Unduh PDF"
-            />
+            <ReportDownloads base={`${API_BASE}/reports/kunjungan`} name="laporan-kunjungan" />
           </CardHeader>
           <CardContent>
             <ul className="space-y-2">
@@ -271,11 +357,7 @@ export default function LaporanPage() {
               <CardTitle>Performa Dokter</CardTitle>
               <CardDescription>Perhitungan pendapatan</CardDescription>
             </div>
-            <DownloadPdfButton
-              href={`${API_BASE}/reports/keuangan/pdf`}
-              filename="laporan-keuangan.pdf"
-              label="Unduh PDF"
-            />
+            <ReportDownloads base={`${API_BASE}/reports/keuangan`} name="laporan-keuangan" />
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
@@ -309,7 +391,9 @@ export default function LaporanPage() {
           </CardContent>
         </Card>
       </div>
+        </TabsContent>
 
+        <TabsContent value="pendapatan">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>
           <CardHeader>
@@ -385,6 +469,8 @@ export default function LaporanPage() {
           </CardContent>
         </Card>
       </div>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

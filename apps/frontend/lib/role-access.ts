@@ -1,7 +1,7 @@
 import type { User } from "@/lib/auth-types";
 import { moduleSections, type UserRole } from "@/lib/module-registry";
 
-export const ROLE_ACCESS_STORAGE_KEY = "clinic_role_access_settings";
+export const ROLE_ACCESS_STORAGE_KEY = "clinic_role_access_settings_v2";
 export const ROLE_ACCESS_CHANGED_EVENT = "clinic-role-access-changed";
 
 export type RoleAccessSettings = Partial<Record<UserRole, string[]>>;
@@ -54,9 +54,7 @@ const READABLE_COLLECTION_ROLES: Record<string, UserRole[]> = {
 
 function canRoleUseModule(role: UserRole, href: string) {
   const module = moduleByHref.get(href);
-  if (!module) return false;
-  if (href === "/pengguna") return role === "admin";
-  return module.roles.includes(role);
+  return Boolean(module && role);
 }
 
 export function getAllAccessModules() {
@@ -76,11 +74,7 @@ export function getDefaultRoleAccessSettings(): Record<UserRole, string[]> {
   const defaults = {} as Record<UserRole, string[]>;
 
   MANAGED_ROLE_ORDER.forEach((role) => {
-    defaults[role] = moduleSections.flatMap((section) =>
-      section.items
-        .filter((item) => item.roles.includes(role) && canRoleUseModule(role, item.href))
-        .map((item) => item.href)
-    );
+    defaults[role] = allModuleHrefs.filter((href) => canRoleUseModule(role, href));
   });
 
   return defaults;
@@ -91,6 +85,8 @@ function normalizeRoleAccessSettings(settings: RoleAccessSettings): Record<UserR
 
   return Object.fromEntries(
     (Object.keys(defaults) as UserRole[]).map((role) => {
+      if (role === "admin") return [role, defaults[role]];
+
       const configuredHrefs = settings[role];
       if (!configuredHrefs) return [role, defaults[role]];
 

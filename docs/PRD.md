@@ -4,9 +4,9 @@
 | | |
 |---|---|
 | **Dokumen** | PRD SIMKLAB |
-| **Versi** | 1.0 |
-| **Tanggal** | 19 Juli 2026 |
-| **Status** | Draft |
+| **Versi** | 1.1 |
+| **Tanggal** | 24 Juli 2026 |
+| **Status** | Fase 1–3 terimplementasi |
 
 ---
 
@@ -14,7 +14,7 @@
 
 Klinik rawat inap tipe A adalah klinik dengan izin rawat inap yang memiliki kapasitas tempat tidur, tenaga medis, dan fasilitas penunjang lebih lengkap dibanding klinik pratama/utama tanpa rawat inap, sebagaimana diatur dalam ketentuan perizinan fasilitas pelayanan kesehatan (Permenkes tentang klinik). Klinik tipe ini wajib mampu menangani rawat jalan, rawat inap terbatas, laboratorium sederhana, farmasi, serta **sistem rujukan** (baik menerima rujukan dari fasilitas kesehatan tingkat pertama maupun merujuk pasien ke rumah sakit rujukan bila kasus di luar kompetensi klinik).
 
-SIMKLAB (Sistem Informasi Manajemen Klinik Abdi) saat ini sudah mengimplementasikan modul inti operasional klinik (pendaftaran, rekam medis, laboratorium, farmasi, rawat inap, pembayaran, asuransi). Dokumen ini mendefinisikan kebutuhan produk agar SIMKLAB dapat digunakan secara utuh oleh **klinik rujukan tipe A**, termasuk penambahan modul rujukan (referral) yang belum tersedia di sistem saat ini.
+SIMKLAB (Sistem Informasi Manajemen Klinik Abdi) saat ini sudah mengimplementasikan modul inti operasional klinik (pendaftaran, rekam medis, laboratorium, radiologi, farmasi, pengadaan, rawat inap, pembayaran, kas, asuransi). Dokumen ini mendefinisikan kebutuhan produk agar SIMKLAB dapat digunakan secara utuh oleh **klinik rujukan tipe A**. Modul rujukan (referral) yang sebelumnya menjadi kebutuhan baru **kini telah terimplementasi** (Fase 1–3), bersama modul penunjang tipe A lainnya (radiologi, pengadaan, standardisasi kode ICD, persetujuan tindakan, kas & tutup kasir, pusat peringatan).
 
 ## 2. Tujuan Produk
 
@@ -61,11 +61,17 @@ SIMKLAB (Sistem Informasi Manajemen Klinik Abdi) saat ini sudah mengimplementasi
 - Manajemen pengguna & hak akses
 - Pengaturan klinik
 
-### 4.2 Modul Baru yang Diperlukan untuk Klinik Tipe A
-- **Manajemen Rujukan (Referral)** — rujukan masuk dan rujukan keluar
-- **Direktori Fasilitas Rujukan** — data rumah sakit/FKTP tujuan atau asal rujukan
-- **Pelacakan Status Rujukan** — status terkirim, diterima, ditindaklanjuti, ditolak
-- **Surat Rujukan Digital** — pembuatan, cetak, dan riwayat surat rujukan
+### 4.2 Modul Klinik Tipe A (Terimplementasi Fase 1–3)
+- **Manajemen Rujukan (Referral)** — rujukan masuk dan rujukan keluar ✅
+- **Direktori Fasilitas Rujukan** — data rumah sakit/FKTP tujuan atau asal rujukan ✅
+- **Pelacakan Status Rujukan** — status draft, terkirim, diterima, ditindaklanjuti, ditolak, selesai ✅
+- **Surat Rujukan Digital** — pembuatan, cetak, dan riwayat surat rujukan ✅
+- **Radiologi (Ronsen)** — order pemeriksaan, hasil (findings/impression), dan review dokter ✅
+- **Pengadaan** — pemasok dan purchase order dengan penerimaan barang ✅
+- **Standardisasi Kode Diagnosa/Tindakan** — master ICD-10/ICD-9-CM ✅
+- **Persetujuan Tindakan (Informed Consent)** — pencatatan, tanda tangan, dan cetak PDF ✅
+- **Kas & Keuangan** — pencatatan pengeluaran, tutup kasir, dan laporan laba-rugi ✅
+- **Pusat Peringatan** — stok menipis, obat kedaluwarsa, dan peringatan operasional lain ✅
 
 ### 4.3 Di Luar Cakupan (Out of Scope)
 - Integrasi langsung real-time dengan SATUSEHAT/BPJS (fase berikutnya, disiapkan sebagai ekstensi API)
@@ -154,9 +160,9 @@ Modul rujukan mengikuti pola arsitektur yang sama: route baru `/api/referrals` d
 
 ## 11. Rencana Rilis (High-Level)
 
-| Fase | Cakupan |
-|---|---|
-| Fase 1 | Direktori fasilitas rujukan + pencatatan rujukan keluar manual |
-| Fase 2 | Rujukan masuk, pelacakan status, notifikasi internal |
-| Fase 3 | Cetak surat rujukan PDF, laporan rujukan |
-| Fase 4 (opsional) | Integrasi API SATUSEHAT/BPJS untuk rujukan elektronik |
+| Fase | Cakupan | Status |
+|---|---|---|
+| Fase 1 | Direktori fasilitas rujukan + pencatatan rujukan keluar manual | ✅ Selesai |
+| Fase 2 | Rujukan masuk, pelacakan status, notifikasi internal | ✅ Selesai |
+| Fase 3 | Cetak surat rujukan PDF, laporan rujukan + modul penunjang tipe A (radiologi, pengadaan, ICD, informed consent, kas, peringatan) | ✅ Selesai |
+| Fase 4 (opsional) | Integrasi API SATUSEHAT/BPJS untuk rujukan elektronik | ⏳ Belum |

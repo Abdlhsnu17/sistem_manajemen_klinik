@@ -1,33 +1,54 @@
-# Infrastructure
+# Docker deployment
 
-Docker infrastructure lives in this directory. Use `docker/compose.yml` from the repository root.
+Konfigurasi utama di `docker/compose.yml` dibuat untuk production/VPS. Hanya
+frontend yang dipublikasikan ke host dan, secara default, hanya pada
+`127.0.0.1:3001`. MySQL, Redis, dan backend hanya dapat diakses melalui network
+internal Compose. Pasang Nginx/Caddy di depan port frontend untuk HTTPS.
 
-Production layout:
+## Deploy pertama kali di VPS
 
-- `docker/compose.yml` for the full stack
-- `docker/backend.Dockerfile` for the API image
-- `docker/frontend.Dockerfile` for the web image
-- `docker/Dockerfile` as the default backend image for Railway
-- `docker/compose.override.yml` for local development overrides
-- Docker phpMyAdmin is available on `http://localhost:8082` by default.
-
-Run the production-like stack from the repository root:
+Prasyarat: Docker Engine dengan plugin Compose, Git, domain yang mengarah ke
+VPS, dan reverse proxy.
 
 ```bash
-docker compose -f docker/compose.yml up --build
+git clone <repository-url> sistem_manajemen_klinik
+cd sistem_manajemen_klinik
+cp docker/.env.vps.example .env
 ```
 
-Run with the development overrides:
+Edit `.env`, ganti seluruh nilai `CHANGE_ME`, serta isi domain publik. Buat
+secret acak, misalnya dengan `openssl rand -hex 32`. Lalu validasi dan jalankan:
 
 ```bash
-docker compose -f docker/compose.yml -f docker/compose.override.yml up --build
+docker compose --env-file .env -f docker/compose.yml config --quiet
+docker compose --env-file .env -f docker/compose.yml up -d --build --wait
+docker compose --env-file .env -f docker/compose.yml ps
 ```
 
-The MySQL service only persists `mysql_data`. Schema creation and default-user
-bootstrap run from the backend startup path so the Docker database stays aligned
-with the active TypeScript SQL adapter.
+Reverse proxy diarahkan ke `http://127.0.0.1:3001`. Path `/api`, `/uploads`, dan
+`/socket.io` diteruskan oleh server Next.js ke backend internal, sehingga port
+4004 tidak perlu dibuka pada firewall VPS.
 
-The backend container and phpMyAdmin both use the same MySQL container through
-the Compose service name `mysql`. The MySQL container is also exposed to the
-host on port `3307` by default, so external database tools can connect to
-`127.0.0.1:3307` and see the same data used by Docker backend.
+Data MySQL, Redis, dan unggahan backend disimpan dalam named volumes. Perintah
+`docker compose down` tidak menghapus data; jangan gunakan opsi `-v` kecuali
+memang ingin menghapus seluruh data persisten.
+
+phpMyAdmin tidak aktif secara default. Untuk akses sementara yang aman melalui
+SSH tunnel:
+
+```bash
+docker compose --env-file .env -f docker/compose.yml --profile tools up -d phpmyadmin
+ssh -L 8082:127.0.0.1:8082 user@vps
+```
+
+Lalu buka `http://127.0.0.1:8082`. Hentikan lagi setelah selesai dengan
+`docker compose --env-file .env -f docker/compose.yml --profile tools stop phpmyadmin`.
+
+## Development lokal
+
+```bash
+npm run docker:dev
+```
+
+Perintah ini memakai `docker/dev.env` dan override development. Nilai di file
+tersebut hanya untuk komputer lokal dan tidak boleh dipakai di VPS.

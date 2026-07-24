@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import {
     Dialog,
     DialogContent,
@@ -117,6 +118,7 @@ export default function AlatMedisPage() {
       }),
     [equipments, searchTerm, categoryFilter, statusFilter],
   )
+  const equipmentPagination = useDataPagination(filteredEquipments)
 
   const stats = {
     total: equipments.length,
@@ -329,11 +331,17 @@ export default function AlatMedisPage() {
               <Input
                 placeholder="Cari alat medis..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value)
+                  equipmentPagination.resetPage()
+                }}
                 className="pl-9"
               />
             </div>
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <Select value={categoryFilter} onValueChange={(value) => {
+              setCategoryFilter(value)
+              equipmentPagination.resetPage()
+            }}>
               <SelectTrigger className="w-full md:w-45">
                 <SelectValue placeholder="Kategori" />
               </SelectTrigger>
@@ -347,7 +355,10 @@ export default function AlatMedisPage() {
                 <SelectItem value="Lainnya">Lainnya</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <Select value={statusFilter} onValueChange={(value) => {
+              setStatusFilter(value)
+              equipmentPagination.resetPage()
+            }}>
               <SelectTrigger className="w-full md:w-37.5">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
@@ -394,7 +405,7 @@ export default function AlatMedisPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredEquipments.map((equipment) => (
+                  equipmentPagination.paginatedItems.map((equipment) => (
                     <TableRow key={equipment.id}>
                       <TableCell className="font-medium">{equipment.code}</TableCell>
                       <TableCell>
@@ -439,6 +450,13 @@ export default function AlatMedisPage() {
               </TableBody>
             </Table>
           </div>
+          <DataPagination
+            page={equipmentPagination.page}
+            totalItems={equipmentPagination.totalItems}
+            totalPages={equipmentPagination.totalPages}
+            onPageChange={equipmentPagination.setPage}
+            itemLabel="alat"
+          />
         </CardContent>
       </Card>
 

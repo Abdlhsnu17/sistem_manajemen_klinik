@@ -17,11 +17,16 @@ import { authRouter } from "./routes/auth";
 import { registerCollectionRoutes } from "./routes/collections";
 import { documentsRouter } from "./routes/documents";
 import { hospitalRouter } from "./routes/hospital";
+import { informedConsentsRouter } from "./routes/informedConsents";
 import { insuranceRouter } from "./routes/insurance";
 import medicineRouter from "./routes/medicine.routes";
 import { patientsRouter } from "./routes/patients";
 import { referralsRouter } from "./routes/referrals";
 import { reportsRouter } from "./routes/reports";
+import { alertsRouter } from "./routes/alerts";
+import { backupRouter } from "./routes/backup";
+import { procurementRouter } from "./routes/procurement";
+import { cashierRouter } from "./routes/cashier";
 import usersRouter from "./routes/users";
 import { workflowRouter } from "./routes/workflows";
 import { NotificationService } from "./services/notificationService";
@@ -78,13 +83,22 @@ export function createApp() {
   // mendaftarkan "/medicines/:id" yang kalau lebih dulu akan menangkap semua
   // sub-path "/medicines/*" (termasuk "/stock-movements") sebelum sempat dicocokkan.
   apiRouter.use("/medicines", medicineRouter)
+  // Mount sebelum registerCollectionRoutes: rute penerimaan ("/purchase-orders/:id/receive")
+  // harus cocok lebih dulu sebelum collection generik menangani "/purchase-orders/:id".
+  apiRouter.use("/purchase-orders", procurementRouter)
+  // Mount sebelum registerCollectionRoutes: endpoint PDF ("/informed-consents/:id/pdf")
+  // harus cocok lebih dulu sebelum collection generik menangani "/informed-consents/:id".
+  apiRouter.use("/informed-consents", informedConsentsRouter)
   registerCollectionRoutes(apiRouter)
   apiRouter.use("/reports", reportsRouter)
+  apiRouter.use("/alerts", alertsRouter)
+  apiRouter.use("/cashier", cashierRouter)
   apiRouter.use("/insurance", insuranceRouter)
   apiRouter.use("/hospital", hospitalRouter)
   apiRouter.use("/documents", documentsRouter)
   apiRouter.use("/workflows", workflowRouter)
   apiRouter.use("/referrals", referralsRouter)
+  apiRouter.use("/backup", backupRouter)
 
   app.use("/api", apiRouter)
   app.get("/health", (_req, res) => sendSuccess(res, { status: "ok", timestamp: new Date().toISOString() }))

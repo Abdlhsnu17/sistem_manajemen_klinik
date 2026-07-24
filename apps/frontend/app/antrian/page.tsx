@@ -5,6 +5,7 @@ import React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, useDataPagination } from "@/components/data-pagination";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
     Dialog,
@@ -162,6 +163,28 @@ const createEmptyQuickPatientForm = (): QuickPatientForm => ({
 
 const normalizeText = (value: string) => value.trim().toLowerCase()
 const normalizeDigits = (value: string) => value.replace(/\D/g, "")
+
+const buildNumberOptions = (start: number, end: number, step: number, unit: string, decimals = 0) => {
+  const options: string[] = []
+  for (let value = start; value <= end + 1e-9; value += step) {
+    options.push(`${value.toFixed(decimals)}${unit}`)
+  }
+  return options
+}
+
+const bloodPressureOptions = [
+  "90/60 mmHg", "100/60 mmHg", "100/70 mmHg", "110/70 mmHg", "110/80 mmHg",
+  "120/70 mmHg", "120/80 mmHg", "130/80 mmHg", "130/85 mmHg", "140/80 mmHg",
+  "140/90 mmHg", "150/90 mmHg", "150/95 mmHg", "160/90 mmHg", "160/100 mmHg",
+  "170/100 mmHg", "180/100 mmHg", "180/110 mmHg",
+]
+const heartRateOptions = buildNumberOptions(40, 180, 1, " bpm")
+const temperatureOptions = buildNumberOptions(35, 42, 0.1, " C", 1)
+const bloodGlucoseOptions = buildNumberOptions(60, 300, 5, " mg/dL")
+const oxygenSaturationOptions = buildNumberOptions(80, 100, 1, "%")
+const weightOptions = buildNumberOptions(3, 150, 1, " kg")
+const heightOptions = buildNumberOptions(30, 210, 1, " cm")
+const respiratoryRateOptions = buildNumberOptions(8, 40, 1, "/menit")
 
 export default function AntrianPage() {
   const searchParams = useSearchParams();
@@ -1023,28 +1046,28 @@ export default function AntrianPage() {
       <Dialog open={Boolean(triageAppointment)} onOpenChange={(open) => {
         if (!open) closeTriageDialog()
       }}>
-        <DialogContent className="w-full max-w-3xl">
-          <DialogHeader>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl gap-3 overflow-x-hidden overflow-y-auto p-5 sm:p-6">
+          <DialogHeader className="pr-8">
             <DialogTitle>Pemeriksaan Awal</DialogTitle>
             <DialogDescription>
               Catat kondisi awal, lalu tentukan dokter dan layanan tujuan pasien.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleTriageSubmit} className="space-y-5">
+          <form onSubmit={handleTriageSubmit} className="space-y-4">
             {triageAppointment && (
               <div className="rounded-lg border border-border/60 p-3 text-sm">
                 <p className="font-medium">{triageAppointment.patientName}</p>
                 <p className="text-muted-foreground">No. antrean {triageAppointment.queueNumber}</p>
               </div>
             )}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label>Dokter Tujuan *</Label>
                 <Select
                   value={triageForm.doctorId}
                   onValueChange={handleTriageDoctorSelect}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="h-10 w-full">
                     <SelectValue placeholder="Pilih dokter" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1060,11 +1083,11 @@ export default function AntrianPage() {
               </div>
               <div className="space-y-2">
                 <Label>Layanan *</Label>
-                <Popover>
+                <Popover modal>
                   <PopoverTrigger asChild>
                     <button
                       type="button"
-                      className="flex w-full items-center justify-between gap-3 rounded-[1rem] border border-border/60 bg-surface/80 px-4 py-3 text-left text-sm font-semibold text-foreground"
+                      className="flex h-10 w-full items-center justify-between gap-3 rounded-md border border-input bg-transparent px-3 text-left text-sm font-medium text-foreground shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
                       <span className="truncate">
                         {triageForm.serviceIds.length > 0
@@ -1109,48 +1132,90 @@ export default function AntrianPage() {
             <div className="space-y-2">
               <Label>Keluhan Awal</Label>
               <Textarea
+                className="min-h-20 resize-y"
                 value={triageForm.complaints}
                 onChange={(event) => setTriageForm({ ...triageForm, complaints: event.target.value })}
                 placeholder="Keluhan yang disampaikan pasien sebelum pemeriksaan"
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+              <div className="min-w-0 space-y-2">
                 <Label>Tekanan Darah</Label>
-                <Input value={triageForm.bloodPressure} onChange={(event) => setTriageForm({ ...triageForm, bloodPressure: event.target.value })} placeholder="120/80 mmHg" />
+                <Select value={triageForm.bloodPressure} onValueChange={(value) => setTriageForm({ ...triageForm, bloodPressure: value })}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Pilih tekanan darah" /></SelectTrigger>
+                  <SelectContent>
+                    {bloodPressureOptions.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label>Detak Jantung</Label>
-                <Input value={triageForm.heartRate} onChange={(event) => setTriageForm({ ...triageForm, heartRate: event.target.value })} placeholder="72 bpm" />
+                <Select value={triageForm.heartRate} onValueChange={(value) => setTriageForm({ ...triageForm, heartRate: value })}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Pilih detak jantung" /></SelectTrigger>
+                  <SelectContent>
+                    {heartRateOptions.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label>Suhu Tubuh</Label>
-                <Input value={triageForm.temperature} onChange={(event) => setTriageForm({ ...triageForm, temperature: event.target.value })} placeholder="36.5 C" />
+                <Select value={triageForm.temperature} onValueChange={(value) => setTriageForm({ ...triageForm, temperature: value })}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Pilih suhu tubuh" /></SelectTrigger>
+                  <SelectContent>
+                    {temperatureOptions.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label>Gula Darah</Label>
-                <Input value={triageForm.bloodGlucose} onChange={(event) => setTriageForm({ ...triageForm, bloodGlucose: event.target.value })} placeholder="110 mg/dL" />
+                <Select value={triageForm.bloodGlucose} onValueChange={(value) => setTriageForm({ ...triageForm, bloodGlucose: value })}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Pilih gula darah" /></SelectTrigger>
+                  <SelectContent>
+                    {bloodGlucoseOptions.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label>Saturasi Oksigen</Label>
-                <Input value={triageForm.oxygenSaturation} onChange={(event) => setTriageForm({ ...triageForm, oxygenSaturation: event.target.value })} placeholder="98%" />
+                <Select value={triageForm.oxygenSaturation} onValueChange={(value) => setTriageForm({ ...triageForm, oxygenSaturation: value })}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Pilih saturasi oksigen" /></SelectTrigger>
+                  <SelectContent>
+                    {oxygenSaturationOptions.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label>Berat Badan</Label>
-                <Input value={triageForm.weight} onChange={(event) => setTriageForm({ ...triageForm, weight: event.target.value })} placeholder="70 kg" />
+                <Select value={triageForm.weight} onValueChange={(value) => setTriageForm({ ...triageForm, weight: value })}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Pilih berat badan" /></SelectTrigger>
+                  <SelectContent>
+                    {weightOptions.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label>Tinggi Badan</Label>
-                <Input value={triageForm.height} onChange={(event) => setTriageForm({ ...triageForm, height: event.target.value })} placeholder="170 cm" />
+                <Select value={triageForm.height} onValueChange={(value) => setTriageForm({ ...triageForm, height: value })}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Pilih tinggi badan" /></SelectTrigger>
+                  <SelectContent>
+                    {heightOptions.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label>Laju Pernapasan</Label>
-                <Input value={triageForm.respiratoryRate} onChange={(event) => setTriageForm({ ...triageForm, respiratoryRate: event.target.value })} placeholder="16/menit" />
+                <Select value={triageForm.respiratoryRate} onValueChange={(value) => setTriageForm({ ...triageForm, respiratoryRate: value })}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Pilih laju pernapasan" /></SelectTrigger>
+                  <SelectContent>
+                    {respiratoryRateOptions.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Catatan Perawat/Bidan</Label>
+              <Label>Catatan</Label>
               <Textarea
+                className="min-h-20 resize-y"
                 value={triageForm.notes}
                 onChange={(event) => setTriageForm({ ...triageForm, notes: event.target.value })}
                 placeholder="Catatan observasi awal, alergi yang disampaikan, atau instruksi prioritas"
@@ -1213,8 +1278,11 @@ function QueueTable({
   onContinueExamination: (appointmentId: string) => void
   onDelete: (id: string) => void
 }) {
+  const queuePagination = useDataPagination(appointments)
+
   return (
-    <div className="rounded-md border overflow-x-auto">
+    <div className="space-y-3">
+      <div className="rounded-md border overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
@@ -1236,7 +1304,7 @@ function QueueTable({
               </TableCell>
             </TableRow>
           ) : (
-            appointments.map((appt) => (
+            queuePagination.paginatedItems.map((appt) => (
               <TableRow key={appt.id}>
                 <TableCell>
                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">
@@ -1348,6 +1416,8 @@ function QueueTable({
           )}
         </TableBody>
       </Table>
+      </div>
+      <DataPagination page={queuePagination.page} totalItems={queuePagination.totalItems} totalPages={queuePagination.totalPages} onPageChange={queuePagination.setPage} itemLabel="antrean" />
     </div>
   )
 }

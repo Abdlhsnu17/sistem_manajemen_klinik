@@ -31,15 +31,20 @@ import type {
     AuditLog,
     Bed,
     BillingRecord,
+    CashierClosing,
     Doctor,
     DoctorVisitNote,
     DocumentCategory,
     DocumentUpload,
+    Expense,
+    InformedConsent,
     InpatientAdmission,
     InsuranceBridgeMember,
+    InsuranceClaim,
     InsuranceProfile,
     LabOrder,
     LabResult,
+    MedicalCode,
     MedicalEquipment,
     MedicalRecord,
     Medicine,
@@ -48,11 +53,13 @@ import type {
     PaymentRecord,
     PaymentSummary,
     PharmacyRequest,
+    PurchaseOrder,
     RadiologyOrder,
     Referral,
     ReferralFacility,
     SatisfactionSurvey,
     Service,
+    Supplier,
     User,
 } from "@/lib/auth-types";
 import { fetchUsers } from "@/lib/auth-utils";
@@ -62,12 +69,17 @@ import {
     getAuditLogs,
     getBeds,
     getBillingRecords,
+    getCashierClosings,
     getDoctors,
     getDocuments,
+    getExpenses,
+    getInformedConsents,
     getInsuranceBridgeMembers,
+    getInsuranceClaims,
     getInsuranceProfiles,
     getLabOrders,
     getLabResults,
+    getMedicalCodes,
     getMedicalEquipments,
     getMedicalRecords,
     getMedicines,
@@ -76,10 +88,12 @@ import {
     getPaymentSummaries,
     getPharmacyRequests,
     getRadiologyOrders,
+    getPurchaseOrders,
     getReferralFacilities,
     getReferrals,
     getSatisfactionSurveys,
     getServices,
+    getSuppliers,
     getTodayAppointments,
     getVisitNotes,
 } from "@/lib/clinic-utils";
@@ -89,6 +103,7 @@ type CollectionType =
   | "users"
   | "doctors"
   | "services"
+  | "medical-codes"
   | "appointments"
   | "appointments/today"
   | "medical-records"
@@ -97,6 +112,7 @@ type CollectionType =
   | "lab-orders"
   | "lab-results"
   | "radiology-orders"
+  | "informed-consents"
   | "payments"
   | "billing-records"
   | "payment-summaries"
@@ -105,6 +121,7 @@ type CollectionType =
   | "pharmacy-requests"
   | "insurance-profiles"
   | "insurance-bridge-members"
+  | "insurance-claims"
   | "beds"
   | "inpatient-admissions"
   | "doctor-visit-notes"
@@ -113,6 +130,10 @@ type CollectionType =
   | "audit-logs"
   | "referrals"
   | "referral-facilities"
+  | "suppliers"
+  | "purchase-orders"
+  | "expenses"
+  | "cashier-closings"
 
 type DataType =
   | Patient
@@ -122,10 +143,12 @@ type DataType =
   | Appointment
   | MedicalRecord
   | Medicine
+  | MedicalCode
   | MedicalEquipment
   | LabOrder
   | LabResult
   | RadiologyOrder
+  | InformedConsent
   | PaymentRecord
   | BillingRecord
   | PaymentSummary
@@ -133,6 +156,7 @@ type DataType =
   | PharmacyRequest
   | InsuranceProfile
   | InsuranceBridgeMember
+  | InsuranceClaim
   | Bed
   | InpatientAdmission
   | DoctorVisitNote
@@ -141,6 +165,10 @@ type DataType =
   | AuditLog
   | Referral
   | ReferralFacility
+  | Supplier
+  | PurchaseOrder
+  | Expense
+  | CashierClosing
 
 interface UseClinicDataResult<T> {
   data: T[]
@@ -181,6 +209,7 @@ export function useClinicData<T extends DataType>(
       users: fetchUsers as any,
       doctors: getDoctors as () => Promise<T[]>,
       services: getServices as () => Promise<T[]>,
+      "medical-codes": getMedicalCodes as () => Promise<T[]>,
       appointments: getAppointments as () => Promise<T[]>,
       "appointments/today": getTodayAppointments as () => Promise<T[]>,
       "medical-records": getMedicalRecords as () => Promise<T[]>,
@@ -189,6 +218,7 @@ export function useClinicData<T extends DataType>(
       "lab-orders": getLabOrders as () => Promise<T[]>,
       "lab-results": getLabResults as () => Promise<T[]>,
       "radiology-orders": getRadiologyOrders as () => Promise<T[]>,
+      "informed-consents": getInformedConsents as () => Promise<T[]>,
       payments: getPayments as () => Promise<T[]>,
       "billing-records": getBillingRecords as () => Promise<T[]>,
       "payment-summaries": getPaymentSummaries as () => Promise<T[]>,
@@ -196,6 +226,7 @@ export function useClinicData<T extends DataType>(
       "pharmacy-requests": getPharmacyRequests as () => Promise<T[]>,
       "insurance-profiles": getInsuranceProfiles as () => Promise<T[]>,
       "insurance-bridge-members": getInsuranceBridgeMembers as () => Promise<T[]>,
+      "insurance-claims": getInsuranceClaims as () => Promise<T[]>,
       beds: getBeds as () => Promise<T[]>,
       "inpatient-admissions": getAdmissions as () => Promise<T[]>,
       "doctor-visit-notes": getVisitNotes as () => Promise<T[]>,
@@ -204,6 +235,10 @@ export function useClinicData<T extends DataType>(
       "audit-logs": getAuditLogs as () => Promise<T[]>,
       referrals: getReferrals as () => Promise<T[]>,
       "referral-facilities": getReferralFacilities as () => Promise<T[]>,
+      suppliers: getSuppliers as () => Promise<T[]>,
+      "purchase-orders": getPurchaseOrders as () => Promise<T[]>,
+      expenses: getExpenses as () => Promise<T[]>,
+      "cashier-closings": getCashierClosings as () => Promise<T[]>,
     }
 
     const fetcher = fetchers[collection as Exclude<CollectionType, `documents?category=${DocumentCategory}`>]
