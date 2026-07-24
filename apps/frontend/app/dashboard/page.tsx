@@ -25,21 +25,15 @@ import {
     Activity,
     ArrowRight,
     BedDouble,
-    Bell,
     CalendarDays,
     ClipboardList,
-    CreditCard,
     Download,
     FlaskConical,
     PackageCheck,
-    QrCode,
     ReceiptText,
-    Shield,
-    ShieldCheck,
     Stethoscope,
     TrendingUp,
     Users,
-    Wallet
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -217,13 +211,6 @@ function generateCSV(rows: ReportRow[]) {
   return [header.map(sanitizeForCsv).join(","), ...body].join("\n")
 }
 
-function getModuleIconColorClass(toneClassName: string) {
-  return toneClassName
-    .split(" ")
-    .filter((className) => className.startsWith("text-"))
-    .join(" ")
-}
-
 function escapeHtml(value: string) {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -293,55 +280,6 @@ function isSameLocalDate(dateValue?: string) {
   )
 }
 
-const paymentOptions = [
-  {
-    title: "Tunai",
-    description: "Pembayaran langsung di loket klinik.",
-    href: "https://id.wikipedia.org/wiki/Tunai",
-    icon: Wallet,
-  },
-  {
-    title: "Debit Bank",
-    description: "Gunakan kartu debit Bank Mandiri atau BCA.",
-    href: "https://www.bankmandiri.co.id",
-    icon: CreditCard,
-  },
-  {
-    title: "QRIS",
-    description: "Scan QRIS (BI) untuk transaksi cepat.",
-    href: "https://www.bi.go.id/en/ruang-media/siaran-pers/Pages/BI-Quick-Response-Code-Indonesia-Standard--QRIS-.aspx",
-    icon: QrCode,
-  },
-  {
-    title: "Asuransi Kesehatan",
-    description: "Terima polis dari mitra asuransi jiwa/kesehatan.",
-    href: "https://www.ojk.go.id/id/kanal/perasuransian/Pages/Asuransi-Kesehatan.aspx",
-    icon: ShieldCheck,
-  },
-  {
-    title: "BPJS Kesehatan",
-    description: "Tranfser klaim melalui portal resmi BPJS.",
-    href: "https://www.bpjs-kesehatan.go.id",
-    icon: Shield,
-  },
-]
-
-const dashboardQuickAccessByRole: Partial<Record<User["role"], string[]>> = {
-  admin: [
-    "/antrian",
-    "/pasien",
-    "/pemeriksaan",
-    "/pembayaran",
-    "/pengguna",
-    "/laporan",
-  ],
-  dokter: ["/antrian", "/pemeriksaan", "/laboratorium", "/pasien"],
-  perawat: ["/antrian", "/rawat-inap", "/pemeriksaan", "/laboratorium", "/pasien"],
-  bidan: ["/antrian", "/pemeriksaan", "/laboratorium", "/pasien"],
-  teknis: ["/farmasi", "/depo-farmasi", "/laboratorium", "/pembayaran"],
-  umum: ["/antrian", "/pembayaran", "/asuransi", "/komunikasi", "/laporan", "/pasien"],
-}
-
 export default function DashboardPage() {
   const router = useRouter()
   const [currentUser, setCurrentUser] = useState<Omit<User, "password"> | null>(null)
@@ -365,25 +303,14 @@ export default function DashboardPage() {
     () => getAllowedModuleSections(userRole, getAllowedModuleHrefs(userRole, roleAccessSettings)),
     [roleAccessSettings, userRole],
   )
-  const quickAccessModules = useMemo(() => {
-    const allowedModules = allowedModuleSections
-      .flatMap((section) => section.items)
-      .filter((item) => item.href !== "/dashboard")
-
-    const allowedByHref = new Map(allowedModules.map((item) => [item.href, item]))
-    const preferredHrefs = currentUser?.role
-      ? dashboardQuickAccessByRole[currentUser.role] ?? []
-      : []
-    const selectedModules = preferredHrefs
-      .map((href) => allowedByHref.get(href))
-      .filter((item): item is (typeof allowedModules)[number] => Boolean(item))
-
-    if (selectedModules.length > 0) {
-      return selectedModules
-    }
-
-    return allowedModules.slice(0, 6)
-  }, [allowedModuleSections, currentUser?.role])
+  const allowedModuleCount = useMemo(
+    () => allowedModuleSections.reduce((total, section) => total + section.items.length, 0),
+    [allowedModuleSections],
+  )
+  const allowedModuleHrefSet = useMemo(
+    () => new Set(allowedModuleSections.flatMap((section) => section.items.map((item) => item.href))),
+    [allowedModuleSections],
+  )
 
   const { stats, weeklyData, queueData, operationalStages } = useMemo(() => {
     const thisMonth = new Date()
@@ -398,7 +325,7 @@ export default function DashboardPage() {
     ).length
     const completed = todayAppointmentsList.filter((a) => a.status === "Selesai").length
     const todayPayments = paymentsList.filter((payment) => isSameLocalDate(payment.paidAt || payment.createdAt))
-    const todayRevenue = todayPayments.reduce((total, payment) => total + payment.amount, 0)
+    const todayRevenue = todayPayments.reduce((total, payment) => total + Number(payment.amount || 0), 0)
     const activeAdmissions = admissionsList.filter((admission) => admission.status === "ongoing").length
     const waitingAdmissions = admissionsList.filter((admission) => admission.status === "pending").length
     const occupiedBeds = bedsList.filter((bed) => bed.status === "occupied").length
@@ -638,167 +565,151 @@ export default function DashboardPage() {
   if (isLoading) return <DataLoading />
   if (combinedError) return <DataError error={combinedError} onRetry={handleRetry} />
 
+  const visibleOperationalStages = operationalStages.filter((stage) => allowedModuleHrefSet.has(stage.href))
+  const statCards = [
+    {
+      title: "Pasien Hari Ini",
+      value: stats.todayAppointments.toLocaleString("id-ID"),
+      detail: `${stats.totalPatients.toLocaleString("id-ID")} total pasien`,
+      icon: Users,
+      tone: "bg-primary/10 text-primary",
+    },
+    {
+      title: "Pendapatan Hari Ini",
+      value: `Rp ${stats.todayRevenue.toLocaleString("id-ID")}`,
+      detail: `${stats.todayPayments} transaksi`,
+      icon: ReceiptText,
+      tone: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+    },
+    {
+      title: "Antrian Aktif",
+      value: stats.waitingQueue.toLocaleString("id-ID"),
+      detail: `${stats.inProgress} sedang diperiksa`,
+      icon: CalendarDays,
+      tone: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    },
+    {
+      title: "Rawat Inap",
+      value: stats.activeAdmissions.toLocaleString("id-ID"),
+      detail: `${stats.availableBeds} tempat tidur tersedia`,
+      icon: BedDouble,
+      tone: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+    },
+    {
+      title: "Laboratorium",
+      value: stats.todayLabResults.toLocaleString("id-ID"),
+      detail: `${stats.pendingLabResults} perlu hasil`,
+      icon: FlaskConical,
+      tone: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+    },
+    {
+      title: "Farmasi",
+      value: stats.activePharmacyRequests.toLocaleString("id-ID"),
+      detail: `${stats.completedPharmacyRequests} resep selesai`,
+      icon: PackageCheck,
+      tone: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
+    },
+  ]
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        {avatarUrl ? (
-          <Image
-            src={avatarUrl}
-            alt={`Foto profil ${currentUser.name}`}
-            width={56}
-            height={56}
-            className="h-14 w-14 shrink-0 rounded-full border object-cover"
-          />
-        ) : (
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary text-xl font-bold text-primary-foreground">
-            {currentUser.name
-              .split(" ")
-              .map((n) => n[0])
-              .slice(0, 2)
-              .join("")
-              .toUpperCase()}
+    <div className="mx-auto w-full max-w-[1600px] space-y-5 pb-6">
+      <section className="relative overflow-hidden rounded-2xl border border-border/60 bg-card px-5 py-5 shadow-sm sm:px-6">
+        <div className="absolute inset-y-0 right-0 hidden w-1/3 bg-gradient-to-l from-primary/10 to-transparent lg:block" />
+        <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 items-center gap-4">
+            {avatarUrl ? (
+              <Image
+                src={avatarUrl}
+                alt={`Foto profil ${currentUser.name}`}
+                width={56}
+                height={56}
+                className="h-14 w-14 shrink-0 rounded-2xl border border-border/60 object-cover shadow-sm"
+              />
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground shadow-sm">
+                {currentUser.name
+                  .split(" ")
+                  .map((n) => n[0])
+                  .slice(0, 2)
+                  .join("")
+                  .toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+                Dashboard Operasional
+              </p>
+              <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                Selamat Datang, {currentUser.name}
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Pantau aktivitas klinik dan akses seluruh modul dari satu halaman.
+              </p>
+            </div>
           </div>
-        )}
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">
-            Selamat Datang, {currentUser.name}
-          </h1>
-          <p className="text-sm text-muted-foreground"></p>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Badge variant="secondary" className="rounded-full px-3 py-1 capitalize">
+              {currentUser.role}
+            </Badge>
+            <Badge variant="outline" className="rounded-full px-3 py-1">
+              {allowedModuleCount} modul tersedia
+            </Badge>
+          </div>
         </div>
+      </section>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {statCards.map((stat) => {
+          const Icon = stat.icon
+          return (
+            <Card key={stat.title} className="min-w-0 gap-2 rounded-2xl px-3.5 py-3.5 shadow-sm">
+              <div className="flex items-start justify-between gap-3">
+                <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {stat.title}
+                </p>
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${stat.tone}`}>
+                  <Icon className="h-4 w-4" />
+                </span>
+              </div>
+              <div>
+                <p className="truncate text-lg font-bold tracking-tight text-foreground">{stat.value}</p>
+                <p className="mt-1 truncate text-xs text-muted-foreground">{stat.detail}</p>
+              </div>
+            </Card>
+          )
+        })}
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Pasien Hari Ini
-            </CardTitle>
-            <Users className="w-4 h-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-foreground">{stats.todayAppointments}</div>
-            <p className="text-xs text-muted-foreground">
-              Total terdaftar: {stats.totalPatients}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Pendapatan
-            </CardTitle>
-            <ReceiptText className="w-4 h-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-foreground">
-              Rp {stats.todayRevenue.toLocaleString("id-ID")}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {stats.todayPayments} transaksi hari ini
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Antrian Aktif
-            </CardTitle>
-            <CalendarDays className="w-4 h-4 text-chart-4" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-foreground">
-              {stats.todayAppointments}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {stats.waitingQueue} dalam antrian
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Rawat Inap
-            </CardTitle>
-            <BedDouble className="w-4 h-4 text-chart-2" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-foreground">{stats.activeAdmissions}</div>
-            <p className="text-xs text-muted-foreground">
-              {stats.waitingAdmissions} waiting admission, {stats.availableBeds} bed tersedia
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Laboratorium
-            </CardTitle>
-            <FlaskConical className="w-4 h-4 text-chart-3" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-foreground">{stats.todayLabResults}</div>
-            <p className="text-xs text-muted-foreground">
-              {stats.pendingLabResults} permintaan perlu hasil
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Farmasi
-            </CardTitle>
-            <PackageCheck className="w-4 h-4 text-chart-2" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-foreground">{stats.activePharmacyRequests}</div>
-            <p className="text-xs text-muted-foreground">
-              {stats.completedPharmacyRequests} resep selesai
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Alur Operasional Klinik</CardTitle>
-          <CardDescription>
-            Pasien bergerak dari registrasi, antrian, pemeriksaan, penunjang/resep/rawat inap, pembayaran, hingga pulang.
-          </CardDescription>
+      <Card className="gap-3 rounded-2xl px-5 py-4 shadow-sm sm:px-6">
+        <CardHeader className="flex-row items-center justify-between gap-4 pb-3">
+          <div>
+            <CardTitle className="text-base">Alur Operasional Klinik</CardTitle>
+            <CardDescription className="mt-1">Status pelayanan pasien hari ini.</CardDescription>
+          </div>
+          <Badge variant="outline" className="hidden shrink-0 rounded-full sm:inline-flex">
+            {visibleOperationalStages.length} tahapan
+          </Badge>
         </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {operationalStages.map((stage) => {
+        <CardContent className="px-0">
+          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
+            {visibleOperationalStages.map((stage) => {
               const Icon = stage.icon
               return (
                 <Link
                   key={stage.title}
                   href={stage.href}
-                  className="group rounded-lg border border-border/60 p-4 transition hover:border-primary/40 hover:bg-muted/30"
+                  className="group min-w-0 rounded-xl border border-border/60 bg-background/40 p-3 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center">
-                        <Icon className={`h-5 w-5 ${stage.toneClassName}`} />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold text-foreground">{stage.title}</span>
-                        <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                          {stage.description}
-                        </span>
-                      </span>
-                    </div>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted/70">
+                      <Icon className={`h-4 w-4 ${stage.toneClassName}`} />
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
                   </div>
-                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/60 pt-3">
-                    <span className="text-2xl font-bold text-foreground">{stage.value}</span>
-                    <Badge variant="secondary" className="text-xs">{stage.detail}</Badge>
+                  <p className="mt-2 truncate text-xs font-semibold text-foreground">{stage.title}</p>
+                  <div className="mt-2 border-t border-border/60 pt-2">
+                    <span className="block text-lg font-bold text-foreground">{stage.value}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{stage.detail}</span>
                   </div>
                 </Link>
               )
@@ -807,154 +718,88 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
-      {/* Module Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Akses Cepat Modul</CardTitle>
-          <CardDescription>
-            Pilihan modul utama sesuai peran. Menu lain tetap tersedia melalui sidebar.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {quickAccessModules.map((item) => {
-              const Icon = item.icon
-              const iconColorClassName = getModuleIconColorClass(item.toneClassName)
-              return (
-                <Button
-                  key={item.href}
-                  asChild
-                  variant="outline"
-                  className="group h-full min-h-24 justify-between gap-3 whitespace-normal bg-transparent p-4 text-left"
-                >
-                  <Link href={item.href}>
-                    <span className="flex min-w-0 items-start gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center">
-                        <Icon className={`h-5 w-5 ${iconColorClassName}`} />
-                      </span>
-                      <span className="min-w-0 space-y-1">
-                        <span className="block text-sm font-semibold text-foreground">
-                          {item.shortTitle ?? item.title}
-                        </span>
-                        <span className="block text-xs leading-5 text-muted-foreground">
-                          {item.description}
-                        </span>
-                      </span>
-                    </span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
-                  </Link>
-                </Button>
-              )
-            })}
+      <section aria-labelledby="module-heading" className="space-y-3">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+          <div>
+            <h2 id="module-heading" className="text-lg font-bold tracking-tight text-foreground">
+              Pusat Modul Klinik
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">Pilih fitur berdasarkan kelompok kerja.</p>
           </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Metode Pembayaran Diterima</CardTitle>
-          <CardDescription>
-            Informasi metode pembayaran yang didukung oleh klinik.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Klinik mendukung berbagai metode pembayaran untuk kemudahan Anda, mulai dari tunai, debit, QRIS, hingga asuransi.
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {paymentOptions.map((option) => {
-              const Icon = option.icon
-              return (
-                <div
-                  key={option.title}
-                  className="group block rounded-xl border border-border p-4"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-transparent text-muted-foreground">
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-foreground">{option.title}</p>
-                      <p className="text-xs text-muted-foreground">{option.description}</p>
-                    </div>
-                  </div>
+          <Badge variant="secondary" className="w-fit rounded-full px-3 py-1">
+            {allowedModuleSections.length} kelompok · {allowedModuleCount} modul
+          </Badge>
+        </div>
+        <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {allowedModuleSections.map((section) => (
+            <Card key={section.id} className="h-full gap-2 rounded-2xl px-3.5 py-3.5 shadow-sm">
+              <CardHeader className="pb-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <CardTitle className="text-sm">{section.label}</CardTitle>
+                  <Badge variant="outline" className="rounded-full text-[11px]">
+                    {section.items.length}
+                  </Badge>
                 </div>
-              )
-            })}
-          </div>
-        </CardContent>
-      </Card>
+              </CardHeader>
+              <CardContent className="space-y-1 px-0">
+                {section.items.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="group flex items-center gap-2.5 rounded-lg border border-transparent px-2 py-2 transition hover:border-border/70 hover:bg-muted/50"
+                    >
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${item.toneClassName}`}>
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                        {item.shortTitle ?? item.title}
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition group-hover:translate-x-0.5 group-hover:text-primary" />
+                    </Link>
+                  )
+                })}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Download className="w-4 h-4" />
-            Laporan Klinik
-          </CardTitle>
-          <CardDescription>
-            Unduh overview sistem lengkap dalam format Excel atau CSV.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Termasuk statistik pasien, dokter, antrian, kunjungan mingguan, dan contoh pasien terbaru.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              className="gap-2"
-              onClick={() => handleDownload("xlsx")}
-            >
-              <Download className="h-4 w-4" />
-              Unduh Excel
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-2"
-              onClick={() => handleDownload("csv")}
-            >
-              <ClipboardList className="h-4 w-4" />
-              Unduh CSV
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <Card className="rounded-2xl shadow-sm">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              <TrendingUp className="w-4 h-4" />
+              <TrendingUp className="w-4 h-4 text-primary" />
               Kunjungan Minggu Ini
             </CardTitle>
+            <CardDescription>Perbandingan jumlah kunjungan pasien dalam tujuh hari.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-0">
             <ResponsiveContainer width="100%" height={250}>
               <BarChart data={weeklyData}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" vertical={false} />
                 <XAxis dataKey="name" className="text-xs" />
-                <YAxis className="text-xs" />
+                <YAxis className="text-xs" allowDecimals={false} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: "hsl(var(--card))",
                     border: "1px solid hsl(var(--border))",
-                    borderRadius: "8px",
+                    borderRadius: "12px",
                   }}
                 />
-                <Bar dataKey="kunjungan" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="kunjungan" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-2xl shadow-sm">
           <CardHeader>
             <CardTitle className="text-base">Status Antrian Hari Ini</CardTitle>
+            <CardDescription>Distribusi pasien pada setiap status layanan.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-0">
             {stats.todayAppointments > 0 ? (
               <div className="flex items-center justify-center">
                 <ResponsiveContainer width="100%" height={200}>
@@ -976,24 +821,21 @@ export default function DashboardPage() {
                       contentStyle={{
                         backgroundColor: "hsl(var(--card))",
                         border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px",
+                        borderRadius: "12px",
                       }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
             ) : (
-              <div className="flex items-center justify-center h-50 text-muted-foreground">
+              <div className="flex h-[200px] items-center justify-center text-sm text-muted-foreground">
                 Belum ada kunjungan hari ini
               </div>
             )}
-            <div className="flex justify-center gap-4 mt-4">
+            <div className="flex flex-wrap justify-center gap-4">
               {queueData.map((item) => (
                 <div key={item.name} className="flex items-center gap-2">
-                  <div
-                    className="w-3 h-3 rounded-full"
-                    style={{ backgroundColor: item.color }}
-                  />
+                  <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                   <span className="text-xs text-muted-foreground">
                     {item.name}: {item.value}
                   </span>
@@ -1004,50 +846,51 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Recent Activity */}
-      <Card>
+      <Card className="gap-3 rounded-2xl py-4 shadow-sm">
         <CardHeader>
           <CardTitle className="text-base">Ringkasan Hari Ini</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
-              <span className="text-sm text-foreground">Dokter Aktif</span>
-              <Badge variant="secondary">{stats.activeDoctors}</Badge>
-            </div>
-            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
-              <span className="text-sm text-foreground">Bed Terpakai</span>
-              <Badge>{stats.occupiedBeds}</Badge>
-            </div>
-            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
-              <span className="text-sm text-foreground">Pasien Baru Bulan Ini</span>
-              <Badge>{stats.newPatientsThisMonth}</Badge>
-            </div>
-            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
-              <span className="flex items-center gap-2 text-sm text-foreground">
-                <Bell className="h-4 w-4 text-muted-foreground" />
-                Notifikasi Pending
-              </span>
-              <Badge variant="secondary">{stats.pendingNotifications}</Badge>
-            </div>
-            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
-              <span className="text-sm text-foreground">Antrian Menunggu</span>
-              <Badge className="bg-chart-4 text-foreground">{stats.waitingQueue}</Badge>
-            </div>
-            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
-              <span className="text-sm text-foreground">Sedang Diperiksa</span>
-              <Badge className="bg-chart-1 text-foreground">{stats.inProgress}</Badge>
-            </div>
-            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
-              <span className="text-sm text-foreground">Selesai Hari Ini</span>
-              <Badge className="bg-chart-2 text-foreground">{stats.completed}</Badge>
-            </div>
-            <div className="flex justify-between items-center rounded-lg border border-border/60 bg-transparent p-3">
-              <span className="text-sm text-foreground">Total Pasien Terdaftar</span>
-              <Badge>{stats.totalPatients}</Badge>
-            </div>
+        <CardContent className="px-0">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
+            {[
+              ["Dokter Aktif", stats.activeDoctors],
+              ["Tempat Tidur Terpakai", stats.occupiedBeds],
+              ["Pasien Baru Bulan Ini", stats.newPatientsThisMonth],
+              ["Notifikasi Tertunda", stats.pendingNotifications],
+              ["Antrian Menunggu", stats.waitingQueue],
+              ["Sedang Diperiksa", stats.inProgress],
+              ["Selesai Hari Ini", stats.completed],
+              ["Total Pasien Terdaftar", stats.totalPatients],
+            ].map(([label, value]) => (
+              <div key={label} className="min-w-0 rounded-xl border border-border/60 bg-background/40 px-3 py-2.5">
+                <span className="block truncate text-[11px] text-muted-foreground">{label}</span>
+                <span className="mt-1 block text-base font-bold text-foreground">{value}</span>
+              </div>
+            ))}
           </div>
         </CardContent>
+      </Card>
+
+      <Card className="flex-row items-center justify-between gap-4 rounded-2xl px-5 py-4 shadow-sm">
+          <CardHeader className="flex-1 border-0 pb-0">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Download className="h-4 w-4 text-primary" />
+              Laporan Klinik
+            </CardTitle>
+            <CardDescription>Unduh ringkasan operasional dalam Excel atau CSV.</CardDescription>
+          </CardHeader>
+          <CardContent className="px-0">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" size="sm" className="gap-2" onClick={() => handleDownload("xlsx")}>
+                <Download className="h-4 w-4" />
+                Unduh Excel
+              </Button>
+              <Button variant="outline" size="sm" className="gap-2" onClick={() => handleDownload("csv")}>
+                <ClipboardList className="h-4 w-4" />
+                Unduh CSV
+              </Button>
+            </div>
+          </CardContent>
       </Card>
     </div>
   )

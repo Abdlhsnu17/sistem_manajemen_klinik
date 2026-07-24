@@ -4,6 +4,28 @@ import { DEFAULT_ADMIN_USER, DEFAULT_SUPER_ADMIN_USER, defaultData } from "./def
 
 type Row = Record<string, any>
 
+// Baik pool maupun koneksi transaksi mengekspos `.query`, sehingga fungsi
+// penulisan bisa berbagi implementasi tanpa peduli sedang di dalam transaksi.
+type Queryable = Pick<typeof db, "query">
+
+// Menjalankan `fn` dalam satu koneksi + transaksi khusus. Perubahan multi-tabel
+// menjadi atomik (commit/rollback) dan pengaturan sesi seperti FOREIGN_KEY_CHECKS
+// terisolasi ke koneksi ini, tidak bocor ke request lain di pool.
+async function withTransaction<T>(fn: (conn: Queryable) => Promise<T>): Promise<T> {
+  const conn = await db.getConnection()
+  try {
+    await conn.beginTransaction()
+    const result = await fn(conn)
+    await conn.commit()
+    return result
+  } catch (error) {
+    await conn.rollback()
+    throw error
+  } finally {
+    conn.release()
+  }
+}
+
 const REQUIRED_DEFAULT_USERS = [DEFAULT_SUPER_ADMIN_USER, DEFAULT_ADMIN_USER]
 
 const tableMap: Record<CollectionName, string> = {
@@ -974,16 +996,16 @@ function pickColumns(collection: CollectionName, item: Row) {
   return picked
 }
 
-async function insertRow(collection: CollectionName, item: Row) {
+async function insertRow(executor: Queryable, collection: CollectionName, item: Row) {
   const table = tableMap[collection]
   const data = pickColumns(collection, item)
-  await db.query(`INSERT INTO \`${table}\` SET ?`, [data])
+  await executor.query(`INSERT INTO \`${table}\` SET ?`, [data])
 }
 
-async function insertDetails(collection: CollectionName, item: Row) {
+async function insertDetails(executor: Queryable, collection: CollectionName, item: Row) {
   if (collection === "doctors") {
     for (const schedule of item.schedules ?? []) {
-      await db.query("INSERT INTO doctor_schedules (id, doctorId, day, startTime, endTime) VALUES (UUID(), ?, ?, ?, ?)", [
+      await executor.query("INSERT INTO doctor_schedules (id, doctorId, day, startTime, endTime) VALUES (UUID(), ?, ?, ?, ?)", [
         item.id,
         schedule.day,
         schedule.startTime,
@@ -995,10 +1017,10 @@ async function insertDetails(collection: CollectionName, item: Row) {
   if (collection === "appointments") {
     const serviceIds = item.serviceIds?.length ? item.serviceIds : item.serviceId ? [item.serviceId] : []
     for (const serviceId of serviceIds) {
-      await db.query("INSERT IGNORE INTO appointment_services (appointmentId, serviceId) VALUES (?, ?)", [item.id, serviceId])
+      await executor.query("INSERT IGNORE INTO appointment_services (appointmentId, serviceId) VALUES (?, ?)", [item.id, serviceId])
     }
     if (item.triage) {
-      await db.query(
+      await executor.query(
         `INSERT INTO appointment_triage (
           appointmentId, bloodPressure, heartRate, temperature, bloodGlucose,
           oxygenSaturation, weight, height, respiratoryRate, complaints, notes,
@@ -1025,19 +1047,19 @@ async function insertDetails(collection: CollectionName, item: Row) {
 
   if (collection === "medicalRecords") {
     for (const prescription of item.prescription ?? []) {
-      await db.query(
+      await executor.query(
         "INSERT INTO prescriptions (id, medicalRecordId, medicineId, medicineName, dosage, frequency, duration, quantity, notes) VALUES (UUID(), ?, ?, ?, ?, ?, ?, ?, ?)",
         [item.id, prescription.medicineId, prescription.medicineName, prescription.dosage, prescription.frequency, prescription.duration, prescription.quantity, prescription.notes ?? null],
       )
     }
     for (const equipment of item.equipmentsUsed ?? []) {
-      await db.query(
+      await executor.query(
         "INSERT INTO medical_record_equipments (id, medicalRecordId, equipmentId, equipmentName, usageNotes) VALUES (UUID(), ?, ?, ?, ?)",
         [item.id, equipment.equipmentId, equipment.equipmentName, equipment.usageNotes ?? null],
       )
     }
     if (item.vitalSigns) {
-      await db.query(
+      await executor.query(
         "INSERT INTO vital_signs (medicalRecordId, bloodPressure, heartRate, temperature, bloodGlucose, oxygenSaturation, weight, height, respiratoryRate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [item.id, item.vitalSigns.bloodPressure ?? null, item.vitalSigns.heartRate ?? null, item.vitalSigns.temperature ?? null, item.vitalSigns.bloodGlucose ?? null, item.vitalSigns.oxygenSaturation ?? null, item.vitalSigns.weight ?? null, item.vitalSigns.height ?? null, item.vitalSigns.respiratoryRate ?? null],
       )
@@ -1046,13 +1068,13 @@ async function insertDetails(collection: CollectionName, item: Row) {
 
   if (collection === "labOrders") {
     for (const testName of item.tests ?? []) {
-      await db.query("INSERT INTO lab_order_tests (id, labOrderId, testName) VALUES (UUID(), ?, ?)", [item.id, testName])
+      await executor.query("INSERT INTO lab_order_tests (id, labOrderId, testName) VALUES (UUID(), ?, ?)", [item.id, testName])
     }
   }
 
   if (collection === "pharmacyRequests") {
     for (const prescription of item.items ?? item.prescription ?? []) {
-      await db.query(
+      await executor.query(
         "INSERT INTO pharmacy_request_items (id, pharmacyRequestId, medicineId, medicineName, dosage, frequency, duration, quantity, notes) VALUES (UUID(), ?, ?, ?, ?, ?, ?, ?, ?)",
         [item.id, prescription.medicineId, prescription.medicineName, prescription.dosage, prescription.frequency, prescription.duration, prescription.quantity, prescription.notes ?? null],
       )
@@ -1060,7 +1082,7 @@ async function insertDetails(collection: CollectionName, item: Row) {
   }
 }
 
-async function deleteDetails(collection: CollectionName, id?: string) {
+async function deleteDetails(executor: Queryable, collection: CollectionName, id?: string) {
   const detailNames = detailTables[collection] ?? []
   for (const table of detailNames) {
     const fk =
@@ -1070,7 +1092,7 @@ async function deleteDetails(collection: CollectionName, id?: string) {
       table === "lab_order_tests" ? "labOrderId" :
       table === "pharmacy_request_items" ? "pharmacyRequestId" :
       "medicalRecordId"
-    await db.query(id ? `DELETE FROM \`${table}\` WHERE \`${fk}\` = ?` : `DELETE FROM \`${table}\``, id ? [id] : [])
+    await executor.query(id ? `DELETE FROM \`${table}\` WHERE \`${fk}\` = ?` : `DELETE FROM \`${table}\``, id ? [id] : [])
   }
 }
 
@@ -1185,17 +1207,57 @@ export async function readCollection<K extends CollectionName>(collection: K): P
   return hydrated as DefaultData[K]
 }
 
+// Ganti seluruh isi koleksi sekaligus. Dipakai hanya untuk seeding dan
+// restore backup — BUKAN untuk mutasi satu record (lihat insertOne/updateOne/
+// deleteOne). Dijalankan dalam satu transaksi agar tidak meninggalkan tabel
+// dalam keadaan setengah terisi bila terjadi kegagalan di tengah proses.
 export async function writeCollection<K extends CollectionName>(collection: K, data: DefaultData[K]): Promise<void> {
   const table = tableMap[collection]
-  await db.query("SET FOREIGN_KEY_CHECKS = 0")
-  try {
-    await deleteDetails(collection)
-    await db.query(`DELETE FROM \`${table}\``)
-    for (const item of data as Row[]) {
-      await insertRow(collection, item)
-      await insertDetails(collection, item)
+  await withTransaction(async (conn) => {
+    await conn.query("SET FOREIGN_KEY_CHECKS = 0")
+    try {
+      await deleteDetails(conn, collection)
+      await conn.query(`DELETE FROM \`${table}\``)
+      for (const item of data as Row[]) {
+        await insertRow(conn, collection, item)
+        await insertDetails(conn, collection, item)
+      }
+    } finally {
+      await conn.query("SET FOREIGN_KEY_CHECKS = 1")
     }
-  } finally {
-    await db.query("SET FOREIGN_KEY_CHECKS = 1")
-  }
+  })
+}
+
+// Mutasi satu record — menggantikan pola lama "baca semua, tulis ulang semua".
+// Setiap operasi atomik dan hanya menyentuh baris yang bersangkutan sehingga
+// biayanya O(1), bukan O(n), dan aman terhadap request yang berjalan bersamaan.
+export async function insertOne<K extends CollectionName>(collection: K, item: DefaultData[K][number]): Promise<void> {
+  await withTransaction(async (conn) => {
+    await insertRow(conn, collection, item as Row)
+    await insertDetails(conn, collection, item as Row)
+  })
+}
+
+export async function updateOne<K extends CollectionName>(collection: K, id: string, item: DefaultData[K][number]): Promise<void> {
+  await withTransaction(async (conn) => {
+    const data = pickColumns(collection, item as Row)
+    delete data.id
+    if (Object.keys(data).length > 0) {
+      await conn.query(`UPDATE \`${tableMap[collection]}\` SET ? WHERE id = ?`, [data, id])
+    }
+    // Tabel detail tidak punya identitas mandiri, jadi disinkronkan dengan cara
+    // menghapus lalu menulis ulang milik record ini saja.
+    if ((detailTables[collection] ?? []).length > 0) {
+      await deleteDetails(conn, collection, id)
+      await insertDetails(conn, collection, item as Row)
+    }
+  })
+}
+
+export async function deleteOne<K extends CollectionName>(collection: K, id: string): Promise<boolean> {
+  return withTransaction(async (conn) => {
+    await deleteDetails(conn, collection, id)
+    const [result] = await conn.query(`DELETE FROM \`${tableMap[collection]}\` WHERE id = ?`, [id])
+    return (result as { affectedRows?: number }).affectedRows ? true : false
+  })
 }
