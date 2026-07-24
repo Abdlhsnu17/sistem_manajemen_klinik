@@ -32,7 +32,6 @@ import {
     User as UserIcon
 } from "lucide-react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, type ChangeEvent } from "react";
 
 type ClinicSettingsPayload = Omit<ClinicSetting, "id" | "createdAt" | "updatedAt">
@@ -62,7 +61,6 @@ const THEME_OPTIONS: { label: string; value: ThemeMode }[] = [
 ]
 
 export default function PengaturanPage() {
-  const router = useRouter()
   const [settings, setSettings] = useState<ClinicSettingsPayload>(DEFAULT_SETTINGS)
   const [settingsId, setSettingsId] = useState<string | null>(null)
   const [settingsError, setSettingsError] = useState<string | null>(null)
@@ -236,7 +234,7 @@ export default function PengaturanPage() {
   if (!currentUser) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-4xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-foreground">Pengaturan</h1>
         <p className="text-muted-foreground text-sm">
@@ -291,7 +289,7 @@ export default function PengaturanPage() {
                 )}
               </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid gap-4">
               <div className="space-y-1">
                 <Label>Nama</Label>
                 <p className="text-sm font-medium p-2 border rounded-md bg-muted/50">{currentUser.name}</p>
@@ -325,7 +323,7 @@ export default function PengaturanPage() {
                 {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </Button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid gap-4">
               <div className="space-y-2 relative">
                 <Label htmlFor="newPassword">Password Baru</Label>
                 <Input id="newPassword" type={showNewPassword ? "text" : "password"} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
@@ -364,7 +362,7 @@ export default function PengaturanPage() {
               </div>
             ) : (
             <>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid gap-4">
               <div className="space-y-2">
                 <Label htmlFor="name">Nama Klinik</Label>
                 <Input
@@ -482,16 +480,16 @@ export default function PengaturanPage() {
               <CardTitle className="text-base">Informasi Sistem</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                <div>
+              <div className="divide-y text-sm">
+                <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
                   <p className="text-muted-foreground">Versi Aplikasi</p>
                   <p className="font-medium">1.0.0</p>
                 </div>
-                <div>
+                <div className="flex items-center justify-between gap-4 py-3">
                   <p className="text-muted-foreground">Framework</p>
                   <p className="font-medium">Next.js 14</p>
                 </div>
-                <div>
+                <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
                   <p className="text-muted-foreground">UI Library</p>
                   <p className="font-medium">shadcn/ui</p>
                 </div>

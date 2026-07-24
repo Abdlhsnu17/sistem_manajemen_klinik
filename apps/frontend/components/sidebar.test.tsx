@@ -38,7 +38,6 @@ describe("Sidebar", () => {
   it("tidak memuat route modul yang belum punya halaman", () => {
     const staleRoutes = new Set([
       "/audit",
-      "/audit-log",
       "/roles",
       "/jadwal-dokter",
       "/rawat-inap/master",

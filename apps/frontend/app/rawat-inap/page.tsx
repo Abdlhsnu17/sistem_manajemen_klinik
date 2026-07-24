@@ -307,7 +307,7 @@ export default function RawatInapPage() {
     }
   }
 
-  const handleEditAdmission = (admission: InpatientAdmission) => {
+  const handleEditAdmission = (_admission: InpatientAdmission) => {
     // This function is now handled by the reducer, but we can keep it for other edit types if needed
     // For now, let's assume it's for a different kind of edit or can be removed.
   }
@@ -451,7 +451,7 @@ export default function RawatInapPage() {
           plan: parsed.plan ?? '',
         })
       }
-    } catch (e) {
+    } catch {
       // Fallback for non-JSON notes
       setSoapForm({ ...initialSoapForm, subjective: note.note })
     }
@@ -596,7 +596,7 @@ export default function RawatInapPage() {
           {soap.plan && <p><strong>P:</strong> {soap.plan}</p>}
         </div>
       )
-    } catch (e) {
+    } catch {
       // Fallback for old, non-JSON notes
       return <p className="text-xs max-w-md">{note}</p>
     }
