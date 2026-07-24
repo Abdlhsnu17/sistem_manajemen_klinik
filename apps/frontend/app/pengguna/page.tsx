@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { RoleAccessManager } from "@/components/role-access-manager";
 import {
     Dialog,
     DialogContent,
@@ -32,6 +33,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataError, DataLoading, useClinicData } from "@/hooks/use-clinic-data";
 import { useToast } from "@/hooks/use-toast";
@@ -53,6 +55,7 @@ import {
     Plus,
     Search,
     Shield,
+    ShieldCheck,
     Stethoscope,
     Trash2,
     Users,
@@ -272,7 +275,25 @@ export default function PenggunaPage() {
 
   return (
     <TooltipProvider>
-    <div className="space-y-6">
+    <Tabs defaultValue="data-pengguna" className="space-y-5">
+      <TabsList className="neumorphic-surface h-auto w-full justify-start gap-2 rounded-[1.25rem] bg-card p-3">
+        <TabsTrigger
+          value="data-pengguna"
+          className="h-12 flex-none rounded-2xl px-5 text-base data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+        >
+          <Users className="h-5 w-5" />
+          Data Pengguna
+        </TabsTrigger>
+        <TabsTrigger
+          value="hak-akses-role"
+          className="h-12 flex-none rounded-2xl px-5 text-base data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+        >
+          <ShieldCheck className="h-5 w-5" />
+          Hak Akses Role
+        </TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="data-pengguna" className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
@@ -523,7 +544,12 @@ export default function PenggunaPage() {
           </div>
         </CardContent>
       </Card>
-    </div>
+      </TabsContent>
+
+      <TabsContent value="hak-akses-role">
+        <RoleAccessManager />
+      </TabsContent>
+    </Tabs>
     </TooltipProvider>
   )
 }

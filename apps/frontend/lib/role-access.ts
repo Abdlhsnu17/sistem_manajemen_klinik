@@ -94,9 +94,10 @@ function normalizeRoleAccessSettings(settings: RoleAccessSettings): Record<UserR
       const configuredHrefs = settings[role];
       if (!configuredHrefs) return [role, defaults[role]];
 
+      const requiredHrefs = role === "admin" ? ["/pengguna"] : [];
       return [
         role,
-        Array.from(new Set(configuredHrefs)).filter(
+        Array.from(new Set([...configuredHrefs, ...requiredHrefs])).filter(
           (href) => validModuleHrefs.has(href) && canRoleUseModule(role, href)
         ),
       ];
