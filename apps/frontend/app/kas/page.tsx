@@ -156,7 +156,7 @@ export default function KasPage() {
       </div>
 
       <Tabs defaultValue="pengeluaran">
-        <TabsList>
+        <TabsList className="w-full">
           <TabsTrigger value="pengeluaran">Pengeluaran</TabsTrigger>
           <TabsTrigger value="tutup-kas">Tutup Kasir</TabsTrigger>
         </TabsList>

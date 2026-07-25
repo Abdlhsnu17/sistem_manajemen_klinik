@@ -381,7 +381,6 @@ export default function PenggunaPage() {
                     setFormData({ ...formData, password: e.target.value })
                   }
                   required={!editingUser}
-                  minLength={6}
                 />
               </div>
 

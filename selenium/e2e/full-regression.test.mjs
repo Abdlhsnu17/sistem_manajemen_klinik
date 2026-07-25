@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { By, until } from "selenium-webdriver";
+import { By, Key, until } from "selenium-webdriver";
 import {
     baseUrl,
     createDriver,
@@ -287,9 +287,38 @@ async function openEvidencePath(pathname) {
       const readyState = await driver.executeScript("return document.readyState");
       return readyState === "interactive" || readyState === "complete";
     }, timeout);
+
+    // readyState "complete" hanya menandakan dokumen HTML selesai dimuat, bukan
+    // bahwa fetch data sisi klien (useClinicData) sudah selesai. Tanpa menunggu,
+    // screenshot bukti menangkap komponen <DataLoading> (spinner + "Memuat
+    // data...") di atas area konten yang masih kosong/putih. Tunggu hingga
+    // indikator loading hilang agar screenshot menampilkan konten fitur nyata.
+    await waitForContentSettled();
     await pauseStep();
   } catch {
     // Abaikan kegagalan navigasi agar verifikasi utama tetap berjalan.
+  }
+}
+
+// Menunggu (best-effort) hingga tidak ada lagi spinner loading yang terlihat
+// pada halaman. <DataLoading> merender ikon Loader2 ber-kelas `animate-spin`,
+// jadi hilangnya seluruh elemen `.animate-spin` yang terlihat menandakan konten
+// utama sudah dirender. Memakai timeout sendiri yang lebih pendek dan menelan
+// kegagalan karena ini hanya memperbaiki kualitas bukti, bukan verifikasi inti.
+async function waitForContentSettled() {
+  const settleTimeout = Math.min(timeout, 12_000);
+  try {
+    await driver.wait(async () => {
+      return driver.executeScript(() => {
+        const spinners = Array.from(document.querySelectorAll(".animate-spin"));
+        return !spinners.some((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        });
+      });
+    }, settleTimeout);
+  } catch {
+    // Halaman tertentu mungkin memang menahan spinner; jangan gagalkan bukti.
   }
 }
 
@@ -612,6 +641,16 @@ scenario(6, "Selesaikan pemeriksaan dan catat resep obat", "/pemeriksaan", async
 
 scenario(7, "Proses pembayaran tagihan pasien di kasir", "/pembayaran", async () => {
   await openPath(driver, "/pembayaran");
+  // Tabel "Tagihan Terbuka" dipaginasi, jadi baris pasien uji bisa berada di
+  // halaman selanjutnya bila ada banyak tagihan terbuka lain. Saring lebih dulu
+  // lewat kotak pencarian agar baris target pasti berada di DOM sebelum diklik.
+  const outstandingSearch = await driver.wait(
+    until.elementLocated(By.css('input[placeholder="Cari pasien atau No. RM..."]')),
+    timeout,
+  );
+  await outstandingSearch.clear();
+  await outstandingSearch.sendKeys(newPatient.name);
+  await pauseStep();
   await findRowButton(newPatient.name, "Bayar");
   await driver.wait(until.elementLocated(By.xpath('//*[normalize-space(.)="Proses Pembayaran"]')), timeout);
   await clickButton("Konfirmasi Pembayaran");
@@ -700,16 +739,19 @@ scenario(9, "Rekomendasi rawat inap disetujui dan pasien diadmisi", "/rawat-inap
 
   await openPath(driver, "/rawat-inap");
   // Tab default halaman ini adalah "Manajemen Bed"; tabel "Pasien Menunggu
-  // Penerimaan" ada di tab "Admisi & Assessment" dan baru terlihat/aktif
-  // setelah tab tersebut diklik.
-  await clickTab("Admisi & Assessment");
+  // Penerimaan" beserta tombol "Proses Penerimaan" ada di tab "Menunggu
+  // Penerimaan" dan baru terlihat/aktif setelah tab tersebut diklik.
+  await clickTab("Menunggu Penerimaan");
   await findRowButton(inpatientPatient.name, "Proses Penerimaan");
   // Dropdown "Pilih Bed" adalah combobox kedua di dalam form admisi (yang
   // pertama adalah "Dokter Penanggung Jawab"). Ditarget lewat posisi, bukan
   // teks placeholder, karena placeholder Radix Select tidak selalu terbaca
-  // sebagai teks biasa oleh WebDriver.
+  // sebagai teks biasa oleh WebDriver. Tanda kurung diperlukan agar indeks [2]
+  // dihitung terhadap seluruh hasil, bukan per elemen induk (kedua combobox
+  // berada di dalam div terpisah sehingga masing-masing adalah combobox pertama
+  // pada induknya).
   await clickVisibleByXpath(
-    '//*[@id="admission-form"]//button[@role="combobox"][2]',
+    '(//*[@id="admission-form"]//button[@role="combobox"])[2]',
     "Dropdown Pilih Bed",
   );
   await clickVisibleByXpath(
@@ -853,7 +895,14 @@ scenario(13, "Validasi password minimal 6 karakter saat tambah pengguna", "/peng
 
   await clickDialogButton("Tambah Pengguna");
   await expectVisibleText("Password baru minimal harus 6 karakter.");
-  await clickDialogButton("Batal");
+  // Dialog tambah pengguna tidak punya tombol "Batal"; tutup lewat tombol Escape
+  // agar tidak mengganggu skenario berikutnya.
+  await driver.switchTo().activeElement().sendKeys(Key.ESCAPE);
+  await driver.wait(
+    async () => !(await driver.findElements(By.xpath('//*[normalize-space(.)="Tambah Pengguna Baru"]'))).length,
+    timeout,
+    "Dialog tambah pengguna tidak tertutup setelah Escape",
+  );
 
   return "Password kurang dari 6 karakter ditolak sebelum request dikirim ke server.";
 });

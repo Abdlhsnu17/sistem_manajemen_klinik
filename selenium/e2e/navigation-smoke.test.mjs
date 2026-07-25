@@ -19,7 +19,7 @@ const routes = [
   {
     name: "Dashboard",
     pathname: "/dashboard",
-    expectedTexts: ["Pantau aktivitas klinik", "Pasien Hari Ini", "Pusat Modul Klinik"],
+    expectedTexts: ["Dashboard Operasional", "Selamat Datang", "Menu Utama"],
   },
   {
     name: "Pendaftaran",
@@ -93,7 +93,9 @@ const routes = [
   {
     name: "Laporan",
     pathname: "/laporan",
-    expectedTexts: ["Pasien Hari Ini", "Pendapatan Tahun Ini", "Top Morbiditas"],
+    // "Top Morbiditas" berpindah ke tab "Klinis"; tab default "Ringkasan"
+    // menampilkan kartu Pasien Hari Ini, Pasien Bulanan, dan Pendapatan Tahun Ini.
+    expectedTexts: ["Pasien Hari Ini", "Pasien Bulanan", "Pendapatan Tahun Ini"],
   },
   {
     name: "Alat Medis",
@@ -110,7 +112,7 @@ const routes = [
     name: "Unggahan",
     pathname: "/unggahan",
     heading: "Unggahan Dokumen",
-    expectedTexts: ["Pilih kategori"],
+    expectedTexts: ["Unggah Dokumen Baru", "Judul Dokumen"],
   },
   {
     name: "Pengguna",
@@ -122,7 +124,9 @@ const routes = [
     name: "Pengaturan",
     pathname: "/pengaturan",
     heading: "Pengaturan",
-    expectedTexts: ["Konfigurasi sistem dan tema aplikasi", "Profil Pengguna", "Informasi Sistem"],
+    // "Informasi Sistem" berada di tab "Sistem"; tab default "Akun" menampilkan
+    // kartu Profil Pengguna dan Keamanan Akun.
+    expectedTexts: ["Konfigurasi sistem dan tema aplikasi", "Profil Pengguna", "Keamanan Akun"],
   },
 ].sort((left, right) => left.name.localeCompare(right.name, "id"));
 

@@ -285,7 +285,7 @@ export default function RujukanPage() {
       </div>
 
       <Tabs defaultValue="rujukan">
-        <TabsList>
+        <TabsList className="w-full">
           <TabsTrigger value="rujukan">Rujukan</TabsTrigger>
           <TabsTrigger value="fasilitas">Direktori Fasilitas</TabsTrigger>
         </TabsList>

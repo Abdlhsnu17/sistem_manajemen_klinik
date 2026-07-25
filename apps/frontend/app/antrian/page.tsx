@@ -972,7 +972,7 @@ export default function AntrianPage() {
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="all">
-            <TabsList className="mb-4">
+            <TabsList className="mb-4 w-full">
               <TabsTrigger value="all">
                 Semua ({filteredAppointments.length})
               </TabsTrigger>

@@ -3,6 +3,7 @@
 import Header from "@/components/header";
 import Sidebar from "@/components/sidebar";
 import { ThemeModeProvider } from "@/components/theme-mode-provider";
+import { Toaster } from "@/components/ui/toaster";
 import { UserProvider } from "@/contexts/user-context";
 import { AUTH_SESSION_CHANGED_EVENT, getCurrentUser } from "@/lib/auth-utils";
 import {
@@ -132,6 +133,7 @@ export default function ClientLayout({
         ) : (
           children
         )}
+        <Toaster />
       </UserProvider>
     </ThemeModeProvider>
   )

@@ -274,7 +274,7 @@ export default function PengadaanPage() {
       </div>
 
       <Tabs defaultValue="po">
-        <TabsList>
+        <TabsList className="w-full">
           <TabsTrigger value="po">Purchase Order ({purchaseOrders.length})</TabsTrigger>
           <TabsTrigger value="supplier">Supplier ({suppliers.length})</TabsTrigger>
         </TabsList>

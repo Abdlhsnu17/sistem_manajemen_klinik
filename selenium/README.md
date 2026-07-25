@@ -5,7 +5,7 @@ Suite ini menguji alur bisnis inti dan memastikan halaman utama Sistem Informasi
 ## Cakupan
 
 - `navigation-smoke.test.mjs`: login, lalu membuka seluruh 19 halaman modul klinik (pendaftaran, rekam medis, layanan klinis, pemeriksaan, rawat inap, laboratorium, rujukan, dokter, farmasi, depo farmasi, pembayaran, asuransi, laporan, alat medis, komunikasi, unggahan, pengguna, pengaturan) melalui klik sidebar, memvalidasi URL, judul, dan label fitur utama tiap halaman, lalu logout.
-- `full-regression.test.mjs`: **belum ditulis ulang.** Isi file ini masih skenario aplikasi manajemen aset "SIPENA" dari sebelum aplikasi direfactor menjadi sistem klinik ini, sehingga rute dan selector-nya tidak berlaku lagi. Setiap test di file ini otomatis ditandai `SKIP` (lihat komentar di bagian atas file) agar tidak melaporkan kegagalan palsu. Gunakan strukturnya hanya sebagai referensi saat menulis ulang skenario regresi untuk alur bisnis klinik (pendaftaran → pemeriksaan → rawat inap/farmasi/laboratorium → pembayaran, dst.).
+- `full-regression.test.mjs`: 16 skenario regresi alur bisnis klinik nyata: autentikasi (login valid, password salah, field kosong), pendaftaran pasien → penetapan dokter/layanan → pemeriksaan & resep → pembayaran kasir → penyerahan resep farmasi, alur rawat inap (rekomendasi admisi + penerimaan bed), order & hasil laboratorium, registrasi akun, manajemen pengguna berbasis role (tambah dokter, validasi password, pembatasan role umum, hapus pengguna), dan logout. Rute serta kontrak teks mengikuti struktur modul saat ini (`lib/module-registry.ts`).
 
 ## Persiapan
 
@@ -36,10 +36,16 @@ npm run test:selenium:headed
 memvalidasi URL, judul, serta label fitur/kolom utama pada setiap halaman.
 Urutan kunjungan menu dan pemeriksaan kontrol fitur menggunakan abjad Indonesia
 agar hasil headed dan log screenshot mudah diikuti.
-`test:selenium:core` saat ini hanya menjalankan `full-regression.test.mjs`, yang
-seluruh skenarionya berstatus `SKIP` (lihat bagian Cakupan) sampai ditulis ulang
-untuk alur bisnis klinik saat ini. Alias
+`test:selenium:core` menjalankan `full-regression.test.mjs` (16 skenario regresi
+alur bisnis, lihat bagian Cakupan). Alias
 `npm run selenium:smoke:headed` juga tersedia untuk kompatibilitas.
+
+> Catatan: backend membatasi laju request (`authLimiter` 100/15 menit dan
+> `apiLimiter` 3000/15 menit pada mode non-produksi, lihat
+> `apps/backend/src/index.ts`). Menjalankan suite berkali-kali secara beruntun
+> dapat menghabiskan kuota dan memicu kegagalan `429` yang berantai. Beri jeda
+> hingga jendela 15 menit tersebut mereset, atau restart backend, sebelum
+> menjalankan ulang.
 
 Variabel opsional:
 
