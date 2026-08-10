@@ -6,8 +6,9 @@ import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import path from "path";
 import swaggerUi from "swagger-ui-express";
-import { DEFAULT_PORT, FRONTEND_ORIGINS, FRONTEND_URL, NODE_ENV, buildBackendUrl } from "./config/appConfig";
-import { error as logError, info, success } from "./config/logger";
+import { appConfig as sharedAppConfig } from "@sistem-klinik/config";
+import { DEFAULT_PORT, FRONTEND_ORIGINS, NODE_ENV, SMTP_CONFIG, buildBackendUrl } from "./config/appConfig";
+import { error as logError } from "./config/logger";
 import { createSwaggerSpec } from "./config/swagger";
 import { requireAuth, sanitizeRequestParams } from "./middlewares/auth";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler";
@@ -32,6 +33,9 @@ import { workflowRouter } from "./routes/workflows";
 import { NotificationService } from "./services/notificationService";
 import { setupRealtimeServer } from "./services/realtimeService";
 import { sendSuccess } from "./utils/apiResponse";
+
+const APP_NAME = "SIPENA API"
+const APP_VERSION = process.env.APP_VERSION || "2.5.0"
 
 // Limit produksi tetap ketat. Di luar production (dev/test) dilonggarkan agar
 // SPA yang memuat banyak koleksi sekaligus per halaman (plus polling berkala)
@@ -109,11 +113,37 @@ export function createApp() {
   return app
 }
 
+function formatDatabaseLabel() {
+  const { database } = sharedAppConfig
+  if (database.socket) return `${database.user}@${database.socket}/${database.name}`
+  return `${database.user}@${database.host}:${database.port}/${database.name}`
+}
+
+function formatEmailLabel() {
+  if (!SMTP_CONFIG.host || !SMTP_CONFIG.from) return "tidak dikonfigurasi"
+  return `${SMTP_CONFIG.from} @ ${SMTP_CONFIG.host}:${SMTP_CONFIG.port}`
+}
+
+function printStartupBanner(port: number, elapsedMs: number) {
+  const baseUrl = buildBackendUrl(port)
+  const lines = [
+    `  ◆  ${APP_NAME} v${APP_VERSION}  ·  ${NODE_ENV}`,
+    `  ──────────────────────────────────────────────`,
+    `  🚀  server    ${baseUrl}`,
+    `  🗄️   database  ${formatDatabaseLabel()}`,
+    `  ✉️   email     ${formatEmailLabel()}`,
+    `  💚  health    ${baseUrl}/health`,
+    `  📁  uploads   uploads`,
+    "",
+    `  siap dalam ${elapsedMs} ms  ·  tekan Ctrl+C untuk berhenti`,
+  ]
+
+  console.log(lines.join("\n"))
+}
+
 async function bootstrap() {
-  success("Memulai backend")
+  const startedAt = Date.now()
   await initDataStore()
-  success("Database connected successfully")
-  success("Default data collections ready")
 
   const app = createApp()
 
@@ -122,11 +152,7 @@ async function bootstrap() {
   const swaggerSpec = createSwaggerSpec(port)
   app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec))
 
-  info(`🚀 Server running on port ${port}`)
-  info(`🎯 Environment: ${NODE_ENV}`)
-  info(`🧭 Frontend URL: ${FRONTEND_URL}`)
-  info(`🌐 API URL: ${buildBackendUrl(port)}`)
-  info(`📚 API docs: ${buildBackendUrl(port)}/api/docs`)
+  printStartupBanner(port, Date.now() - startedAt)
 }
 
 async function listenOnPort(app: ReturnType<typeof express>, port: number): Promise<number> {

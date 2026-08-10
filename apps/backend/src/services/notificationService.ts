@@ -6,7 +6,7 @@ import {
   SMS_GATEWAY,
   WHATSAPP_GATEWAY,
 } from "../config/appConfig"
-import { error as logError, info, warn } from "../config/logger"
+import { error as logError, warn } from "../config/logger"
 import type { Appointment, LabResult, Patient, PatientNotification } from "../types"
 import { now } from "../utils"
 import { createHttpError } from "../utils/httpError"
@@ -185,7 +185,6 @@ export class NotificationService {
     void this.processDueNotifications()
     scheduler = setInterval(() => void this.processDueNotifications(), NOTIFICATION_POLL_INTERVAL_MS)
     scheduler.unref()
-    info("Notification scheduler started", { intervalMs: NOTIFICATION_POLL_INTERVAL_MS })
   }
 
   static async scheduleAppointmentReminder(appointment: Appointment) {

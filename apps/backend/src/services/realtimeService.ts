@@ -1,7 +1,6 @@
 import type { Server as HttpServer } from "http"
 import { Server as SocketServer } from "socket.io"
 import { AUTH_COOKIE_NAME, FRONTEND_ORIGINS } from "../config/appConfig"
-import { info } from "../config/logger"
 import { parseCookie, verifyAuthToken, type AuthTokenPayload } from "../middlewares/auth"
 
 export type QueueChange = {
@@ -52,7 +51,6 @@ export function setupRealtimeServer(server: HttpServer) {
   io.on("connection", (socket) => {
     socket.join("queue")
   })
-  info("Realtime queue server started")
 }
 
 export function publishQueueChange(change: QueueChange) {
