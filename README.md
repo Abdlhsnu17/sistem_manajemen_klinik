@@ -65,14 +65,15 @@ Pendekatan ini memudahkan pengembangan, pemeliharaan, serta pengujian sistem sec
 ├── apps/
 │   ├── backend/          # REST API Express + TypeScript
 │   └── frontend/         # Aplikasi web Next.js
+├── database/             # Schema referensi dan migrasi SQL
 ├── docker/               # Dockerfile dan Compose terpusat
 ├── docs/                 # Dokumentasi produk dan teknis
 ├── packages/
 │   ├── config/           # Konfigurasi bersama
-│   ├── database/         # Client dan artefak database
+│   ├── database/         # Client MySQL bersama
 │   ├── types/            # Tipe TypeScript bersama
 │   └── utils/            # Utilitas bersama
-├── reports/              # Hasil laporan yang dibuat secara lokal
+├── docs/reports/         # Hasil laporan yang dibuat secara lokal
 ├── scripts/              # Script otomasi repository
 ├── .dockerignore
 ├── .env.example
@@ -150,7 +151,7 @@ apps/frontend/
 
 > **Skema database dibuat otomatis oleh backend saat start** (lihat `apps/backend/src/models/store.ts`, fungsi `initDataStore`) — backend menjalankan `CREATE TABLE IF NOT EXISTS` untuk seluruh tabel setiap kali dijalankan, jadi **tidak perlu** import SQL manual pada instalasi baru.
 >
-> Folder `packages/database/schema/schema.sql` berisi dump struktur (tanpa data) yang di-generate dari hasil bootstrap `store.ts` — disediakan sebagai referensi/dokumentasi struktur tabel terkini, bukan wajib diimport. Regenerasi setelah mengubah struktur tabel di `store.ts`: `mysqldump --no-data --skip-comments sistem_klinik > packages/database/schema/schema.sql`.
+> Folder `database/schema.sql` berisi dump struktur (tanpa data) yang di-generate dari hasil bootstrap `store.ts` — disediakan sebagai referensi/dokumentasi struktur tabel terkini, bukan wajib diimport. Regenerasi setelah mengubah struktur tabel di `store.ts`: `mysqldump --no-data --skip-comments sistem_klinik > database/schema.sql`.
 
 ### 4. File Konfigurasi Root
 
@@ -368,7 +369,7 @@ Jika ingin menjalankan MySQL lokal sementara beserta phpMyAdmin, gunakan file `d
    DB_NAME=sistem_klinik
    ```
 
-4. **Tidak perlu import schema manual pada database kosong.** Cukup jalankan backend (`npm run dev:backend`) — `initDataStore()` akan otomatis membuat seluruh tabel yang dibutuhkan. `packages/database/schema/schema.sql` hanya dump referensi, bukan skrip inisialisasi wajib.
+4. **Tidak perlu import schema manual pada database kosong.** Cukup jalankan backend (`npm run dev:backend`) — `initDataStore()` akan otomatis membuat seluruh tabel yang dibutuhkan. `database/schema.sql` hanya dump referensi, bukan skrip inisialisasi wajib.
 
 ## Script Root yang Tersedia
 
