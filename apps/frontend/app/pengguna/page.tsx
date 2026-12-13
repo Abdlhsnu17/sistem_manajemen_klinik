@@ -89,7 +89,7 @@ export default function PenggunaPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<User | null>(null)
   const [formData, setFormData] = useState({
-    username: "",
+    nip: "",
     name: "",
     email: "",
     password: "",
@@ -129,7 +129,7 @@ export default function PenggunaPage() {
 
     setIsSubmitting(true)
     const payload = {
-      username: formData.username,
+      nip: formData.nip,
       name: formData.name,
       email: formData.email,
       role: formData.role,
@@ -159,7 +159,7 @@ export default function PenggunaPage() {
 
   const resetForm = () => {
     setFormData({
-      username: "",
+      nip: "",
       name: "",
       email: "",
       password: "",
@@ -173,7 +173,7 @@ export default function PenggunaPage() {
   const handleEdit = (user: User) => {
     setEditingUser(user)
     setFormData({
-      username: user.username,
+      nip: user.nip,
       name: user.name,
       email: user.email,
       password: "",
@@ -220,7 +220,7 @@ export default function PenggunaPage() {
   const filteredUsers = users.filter(
     (u) =>
       u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      u.nip.toLowerCase().includes(searchTerm.toLowerCase()) ||
       u.email.toLowerCase().includes(searchTerm.toLowerCase())
   )
   const userPagination = useDataPagination(filteredUsers)
@@ -326,21 +326,21 @@ export default function PenggunaPage() {
             )}
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="username">Username *</Label>
+                <Label htmlFor="nip">NIP *</Label>
                 <Tooltip>
                   <TooltipTrigger className="w-full">
                     <Input
-                      id="username"
-                      value={formData.username}
+                      id="nip"
+                      value={formData.nip}
                       onChange={(e) =>
-                        setFormData({ ...formData, username: e.target.value })
+                        setFormData({ ...formData, nip: e.target.value })
                       }
                       required
                       disabled={!!editingUser}
                       className="disabled:cursor-not-allowed"
                     />
                   </TooltipTrigger>
-                  {editingUser && <TooltipContent><p>Username tidak dapat diubah.</p></TooltipContent>}
+                  {editingUser && <TooltipContent><p>NIP tidak dapat diubah.</p></TooltipContent>}
                 </Tooltip>
               </div>
 
@@ -459,7 +459,7 @@ export default function PenggunaPage() {
             <div className="flex-1">
               <CardTitle className="text-base">Daftar Pengguna</CardTitle>
               <CardDescription>
-                Cari berdasarkan nama, username, atau email
+                Cari berdasarkan nama, NIP, atau email
               </CardDescription>
             </div>
             <div className="relative w-full md:w-72">
@@ -482,7 +482,7 @@ export default function PenggunaPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Nama</TableHead>
-                  <TableHead>Username</TableHead>
+                  <TableHead>NIP</TableHead>
                   <TableHead className="hidden md:table-cell">Email</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead className="text-right">Aksi</TableHead>
@@ -510,7 +510,7 @@ export default function PenggunaPage() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="font-mono text-sm">{user.username}</TableCell>
+                      <TableCell className="font-mono text-sm">{user.nip}</TableCell>
                       <TableCell className="hidden md:table-cell">{user.email}</TableCell>
                       <TableCell>
                         <Badge className={ROLE_DETAILS[user.role]?.className ?? ""}>

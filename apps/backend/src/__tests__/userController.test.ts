@@ -48,7 +48,7 @@ describe("userController.updateAvatar", () => {
 
     mockedUserService.updateAvatar.mockResolvedValue({
       id: "user-1",
-      username: "budi",
+      nip: "PGW-001",
       name: "Budi",
       email: "budi@example.com",
       role: "umum",
@@ -64,7 +64,7 @@ describe("userController.updateAvatar", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          user: expect.objectContaining({ username: "budi" }),
+          user: expect.objectContaining({ nip: "PGW-001" }),
         }),
       })
     )

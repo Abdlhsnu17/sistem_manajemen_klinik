@@ -3,7 +3,7 @@ import type { PasswordResetRequest, User } from "../types";
 import { generateId, now } from "../utils";
 import { createHttpError } from "../utils/httpError";
 
-type CreateUserPayload = Pick<User, "username" | "password" | "name" | "email" | "role">
+type CreateUserPayload = Pick<User, "nip" | "password" | "name" | "email" | "role">
 type UserProfileUpdatePayload = Partial<Pick<User, "name" | "email" | "role" | "password" | "avatarUrl">>
 
 function toMysqlDatetime(value?: string) {
@@ -23,14 +23,14 @@ export class AuthService {
     return ((rows as User[])[0] as User) || null
   }
 
-  static async findUserByUsername(username: string): Promise<User | null> {
-    const [rows] = await db.query("SELECT * FROM users WHERE username = ? LIMIT 1", [username])
+  static async findUserByNip(nip: string): Promise<User | null> {
+    const [rows] = await db.query("SELECT * FROM users WHERE nip = ? LIMIT 1", [nip])
     return ((rows as User[])[0] as User) || null
   }
 
   static async findUserByLogin(identifier: string): Promise<User | null> {
     const normalizedIdentifier = identifier.trim()
-    const [rows] = await db.query("SELECT * FROM users WHERE username = ? OR email = ? LIMIT 1", [
+    const [rows] = await db.query("SELECT * FROM users WHERE nip = ? OR email = ? LIMIT 1", [
       normalizedIdentifier,
       normalizedIdentifier,
     ])
@@ -42,27 +42,27 @@ export class AuthService {
     return ((rows as User[])[0] as User) || null
   }
 
-  static async userExists(username: string, email: string): Promise<boolean> {
-    const [rows] = await db.query("SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1", [username, email])
+  static async userExists(nip: string, email: string): Promise<boolean> {
+    const [rows] = await db.query("SELECT id FROM users WHERE nip = ? OR email = ? LIMIT 1", [nip, email])
     return (rows as any[]).length > 0
   }
 
   static async createUser(user: User): Promise<void> {
     await db.query(
-      "INSERT INTO users (id, username, name, email, role, password, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [user.id, user.username, user.name, user.email, user.role, user.password, toMysqlDatetime(user.createdAt)]
+      "INSERT INTO users (id, nip, name, email, role, password, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [user.id, user.nip, user.name, user.email, user.role, user.password, toMysqlDatetime(user.createdAt)]
     )
   }
 
   static async createUserWithPassword(payload: CreateUserPayload, hashedPassword: string): Promise<User> {
-    const exists = await this.userExists(payload.username, payload.email)
+    const exists = await this.userExists(payload.nip, payload.email)
     if (exists) {
-      throw createHttpError(409, "Username atau email sudah terdaftar")
+      throw createHttpError(409, "NIP atau email sudah terdaftar")
     }
 
     const user: User = {
       id: generateId(),
-      username: payload.username,
+      nip: payload.nip,
       name: payload.name,
       email: payload.email,
       role: payload.role,

@@ -12,7 +12,7 @@ import { createHttpError } from "../utils/httpError";
 
 export interface AuthTokenPayload {
   id: string
-  username: string
+  nip: string
   role: User["role"]
 }
 
@@ -24,8 +24,8 @@ declare global {
   }
 }
 
-export function signAuthToken(user: Pick<User, "id" | "username" | "role">): string {
-  const payload: AuthTokenPayload = { id: user.id, username: user.username, role: user.role }
+export function signAuthToken(user: Pick<User, "id" | "nip" | "role">): string {
+  const payload: AuthTokenPayload = { id: user.id, nip: user.nip, role: user.role }
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN } as jwt.SignOptions)
 }
 

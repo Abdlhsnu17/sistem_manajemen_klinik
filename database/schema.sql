@@ -39,7 +39,7 @@ USE `sistem_klinik`;
 DROP TABLE IF EXISTS `users`;
 CREATE TABLE IF NOT EXISTS `users` (
   id varchar(64) NOT NULL,
-  username varchar(64) NOT NULL,
+  nip varchar(64) NOT NULL COMMENT 'Nomor Induk Pegawai, digunakan untuk login',
   name varchar(128) NOT NULL,
   email varchar(128) NOT NULL,
   role enum('admin','dokter','bidan','perawat','teknis','umum') NOT NULL,
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   avatarUrl varchar(255) DEFAULT NULL,
   createdAt datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (id),
-  UNIQUE KEY uq_users_username (username),
+  UNIQUE KEY uq_users_nip (nip),
   UNIQUE KEY uq_users_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

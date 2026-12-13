@@ -16,7 +16,7 @@ import React, { useEffect, useState } from "react";
 
 export default function LoginPage() {
   const router = useRouter()
-  const [username, setUsername] = useState("")
+  const [nip, setNip] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [remember, setRemember] = useState(false)
@@ -47,9 +47,9 @@ export default function LoginPage() {
     const rememberedUser = localStorage.getItem("remembered_user");
     if (rememberedUser) {
       try {
-        const { username: rememberedUsername } = JSON.parse(rememberedUser);
-        if (typeof rememberedUsername === "string") {
-          setUsername(rememberedUsername);
+        const { nip: rememberedNip } = JSON.parse(rememberedUser);
+        if (typeof rememberedNip === "string") {
+          setNip(rememberedNip);
           setRemember(true);
         }
       } catch {
@@ -70,15 +70,15 @@ export default function LoginPage() {
 
     try {
       if (remember) {
-        // Security Fix: Do not store password in localStorage. Only username.
-        localStorage.setItem("remembered_user", JSON.stringify({ username }));
+        // Jangan simpan kata sandi di localStorage; hanya NIP yang diingat.
+        localStorage.setItem("remembered_user", JSON.stringify({ nip }));
       } else {
         localStorage.removeItem("remembered_user");
       }
-      await login(username, password)
+      await login(nip, password)
       router.replace("/dashboard")
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Username atau password salah")
+      setError(error instanceof Error ? error.message : "NIP atau password salah")
       setIsLoading(false)
     }
   }
@@ -105,17 +105,17 @@ export default function LoginPage() {
               )}
 
               <div className="space-y-1">
-                <Label htmlFor="username">Username atau Email</Label>
+                <Label htmlFor="nip">NIP atau Email</Label>
                 <div className="relative">
                   <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-primary">
                     <User className="h-4 w-4" />
                   </span>
                   <Input
-                    id="username"
+                    id="nip"
                     type="text"
-                    placeholder="Masukkan username atau email"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="Masukkan NIP atau email"
+                    value={nip}
+                    onChange={(e) => setNip(e.target.value)}
                     required
                     disabled={isLoading}
                     className="rounded-[14px] border border-border bg-white/80 px-4 py-2 pl-11 pr-3 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"

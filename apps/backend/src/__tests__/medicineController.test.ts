@@ -6,7 +6,7 @@ import { signAuthToken } from "../middlewares/auth"
 jest.mock("../modules/medicine/medicine.service")
 
 const mockedMedicineService = medicineService as jest.Mocked<typeof medicineService>
-const authHeader = `Bearer ${signAuthToken({ id: "1", username: "admin", role: "admin" })}`
+const authHeader = `Bearer ${signAuthToken({ id: "1", nip: "ADM-001", role: "admin" })}`
 
 describe("GET /api/medicines/stock-movements", () => {
   const app = createApp()

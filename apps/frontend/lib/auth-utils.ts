@@ -128,7 +128,7 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
 }
 
 export type RegisterPayload = {
-  username: string
+  nip: string
   password: string
   name: string
   email: string
@@ -137,10 +137,10 @@ export type RegisterPayload = {
 
 export type UpdateUserPayload = Partial<RegisterPayload>
 
-export async function login(username: string, password: string): Promise<SafeUser> {
+export async function login(nip: string, password: string): Promise<SafeUser> {
   const { user } = await request<{ user: User }>("/auth/login", {
     method: "POST",
-    body: { username: username.trim(), password },
+    body: { nip: nip.trim(), password },
   })
   const safeUser = sanitizeUser(user)
   setLocalSession(safeUser)

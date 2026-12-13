@@ -19,7 +19,7 @@ export const authRouter = Router()
  *           schema:
  *             type: object
  *             properties:
- *               username: { type: string }
+ *               nip: { type: string }
  *               password: { type: string }
  *     responses:
  *       200: { description: Login sukses }
@@ -28,7 +28,7 @@ export const authRouter = Router()
  */
 authRouter.post(
   "/login",
-  validate([body("username").isString().trim().notEmpty(), body("password").isString().notEmpty()]),
+  validate([body("nip").isString().trim().notEmpty(), body("password").isString().notEmpty()]),
   AuthController.login
 )
 
@@ -45,19 +45,19 @@ authRouter.post(
  *           schema:
  *             type: object
  *             properties:
- *               username: { type: string }
+ *               nip: { type: string }
  *               password: { type: string }
  *               name: { type: string }
  *               email: { type: string }
  *     responses:
  *       201: { description: Registrasi sukses }
  *       400: { description: Data tidak valid }
- *       409: { description: Username/email sudah terdaftar }
+ *       409: { description: NIP/email sudah terdaftar }
  */
 authRouter.post(
   "/register",
   validate([
-    body("username").isString().trim().notEmpty(),
+    body("nip").isString().trim().notEmpty(),
     body("password").isString().isLength({ min: 6 }),
     body("name").isString().trim().notEmpty(),
     body("email").isEmail(),

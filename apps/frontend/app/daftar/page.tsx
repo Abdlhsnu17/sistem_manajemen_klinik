@@ -16,7 +16,7 @@ import React, { useState } from "react";
 export default function DaftarPage() {
   const [formData, setFormData] = useState({
     name: "",
-    username: "",
+    nip: "",
     email: "",
     password: "",
     confirmPassword: "",
@@ -47,7 +47,7 @@ export default function DaftarPage() {
     try {
       await registerUser({
         name: formData.name,
-        username: formData.username,
+        nip: formData.nip,
         email: formData.email,
         password: formData.password,
       })
@@ -132,17 +132,17 @@ export default function DaftarPage() {
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="username">Username</Label>
+                <Label htmlFor="nip">NIP</Label>
                 <div className="relative">
                   <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-primary">
                     <UserIcon className="h-4 w-4" />
                   </span>
                   <Input
-                    id="username"
+                    id="nip"
                     type="text"
-                    placeholder="Masukkan username"
-                    value={formData.username}
-                    onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                    placeholder="Masukkan NIP"
+                    value={formData.nip}
+                    onChange={(e) => setFormData({ ...formData, nip: e.target.value })}
                     required
                     disabled={isLoading}
                     className="rounded-xl border border-border bg-white/80 px-4 py-2 pl-11 font-medium text-foreground shadow-[0_10px_20px_rgba(2,5,21,0.08)]"

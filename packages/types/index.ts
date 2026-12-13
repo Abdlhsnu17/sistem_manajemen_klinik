@@ -11,7 +11,8 @@ export type UserRole = (typeof USER_ROLES)[number]
 
 export interface User {
   id: string
-  username: string
+  /** Nomor Induk Pegawai; dipakai sebagai identitas masuk aplikasi. */
+  nip: string
   name: string
   email: string
   role: UserRole

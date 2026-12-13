@@ -2,13 +2,13 @@ import { signAuthToken } from "../middlewares/auth"
 import { authenticateHandshake } from "../services/realtimeService"
 import { AUTH_COOKIE_NAME } from "../config/appConfig"
 
-const user = { id: "user-1", username: "perawat1", role: "perawat" as const }
+const user = { id: "user-1", nip: "PRW-001", role: "perawat" as const }
 
 describe("authenticateHandshake", () => {
   it("menerima token valid dari handshake.auth (bearer)", () => {
     const token = signAuthToken(user)
     const payload = authenticateHandshake({ auth: { token }, headers: {} })
-    expect(payload).toMatchObject({ id: user.id, username: user.username, role: user.role })
+    expect(payload).toMatchObject({ id: user.id, nip: user.nip, role: user.role })
   })
 
   it("menerima token valid dari cookie auth", () => {

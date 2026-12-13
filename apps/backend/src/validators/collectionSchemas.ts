@@ -14,7 +14,7 @@ const requiredString = (field: string) => body(field).isString().trim().notEmpty
 
 export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationChain[]>> = {
   users: [
-    requiredString("username"),
+    requiredString("nip"),
     body("password").isString().isLength({ min: 6 }),
     requiredString("name"),
     body("email").isEmail(),
@@ -358,7 +358,7 @@ export const collectionCreateSchemas: Partial<Record<CollectionName, ValidationC
 export const collectionUpdateSchemas: Partial<Record<CollectionName, ValidationChain[]>> = {
   users: [
     requireNonEmptyObject,
-    body("username").optional().isString().trim().notEmpty(),
+    body("nip").optional().isString().trim().notEmpty(),
     body("password").optional().isString().isLength({ min: 6 }),
     body("name").optional().isString().trim().notEmpty(),
     body("email").optional().isEmail(),

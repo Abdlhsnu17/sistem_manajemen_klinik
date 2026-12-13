@@ -10,9 +10,9 @@ jest.mock("../services/pharmacyService", () => ({
 }))
 
 const mockedCollectionService = CollectionService as jest.Mocked<typeof CollectionService>
-const authHeader = `Bearer ${signAuthToken({ id: "1", username: "admin", role: "admin" })}`
-const authCookie = `${AUTH_COOKIE_NAME}=${signAuthToken({ id: "1", username: "admin", role: "admin" })}`
-const patientAuthHeader = `Bearer ${signAuthToken({ id: "2", username: "pasien", role: "umum" })}`
+const authHeader = `Bearer ${signAuthToken({ id: "1", nip: "ADM-001", role: "admin" })}`
+const authCookie = `${AUTH_COOKIE_NAME}=${signAuthToken({ id: "1", nip: "ADM-001", role: "admin" })}`
+const patientAuthHeader = `Bearer ${signAuthToken({ id: "2", nip: "PST-001", role: "umum" })}`
 
 describe("Collections routes (patients)", () => {
   const app = createApp()

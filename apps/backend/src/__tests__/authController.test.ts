@@ -11,7 +11,7 @@ describe("Auth routes", () => {
   const app = createApp()
 
   describe("POST /api/auth/login", () => {
-    it("menolak request tanpa username/password", async () => {
+    it("menolak request tanpa NIP/password", async () => {
       const res = await request(app).post("/api/auth/login").send({})
       expect(res.status).toBe(400)
       expect(res.body.error.message).toBeDefined()
@@ -21,7 +21,7 @@ describe("Auth routes", () => {
       mockedAuthService.findUserByLogin.mockResolvedValue(null)
       const res = await request(app)
         .post("/api/auth/login")
-        .send({ username: "unknown", password: "secret123" })
+        .send({ nip: "PGW-999", password: "secret123" })
       expect(res.status).toBe(401)
     })
 
@@ -29,7 +29,7 @@ describe("Auth routes", () => {
       const hashedPassword = await bcrypt.hash("secret123", 10)
       mockedAuthService.findUserByLogin.mockResolvedValue({
         id: "user-1",
-        username: "admin",
+        nip: "ADM-001",
         name: "Admin",
         email: "admin@example.com",
         role: "admin",
@@ -39,10 +39,10 @@ describe("Auth routes", () => {
 
       const res = await request(app)
         .post("/api/auth/login")
-        .send({ username: "admin", password: "secret123" })
+        .send({ nip: "ADM-001", password: "secret123" })
 
       expect(res.status).toBe(200)
-      expect(res.body.data.user.username).toBe("admin")
+      expect(res.body.data.user.nip).toBe("ADM-001")
       expect(res.body.data.user.password).toBeUndefined()
       expect(mockedAuthService.updateUserPassword).not.toHaveBeenCalled()
     })
@@ -51,7 +51,7 @@ describe("Auth routes", () => {
       const hashedPassword = await bcrypt.hash("secret123", 10)
       mockedAuthService.findUserByLogin.mockResolvedValue({
         id: "user-email",
-        username: "admin",
+        nip: "ADM-001",
         name: "Admin",
         email: "admin@example.com",
         role: "admin",
@@ -61,7 +61,7 @@ describe("Auth routes", () => {
 
       const res = await request(app)
         .post("/api/auth/login")
-        .send({ username: " admin@example.com ", password: "secret123" })
+        .send({ nip: " admin@example.com ", password: "secret123" })
 
       expect(res.status).toBe(200)
       expect(mockedAuthService.findUserByLogin).toHaveBeenCalledWith("admin@example.com")
@@ -71,7 +71,7 @@ describe("Auth routes", () => {
     it("migrasi password plaintext lama setelah login berhasil", async () => {
       mockedAuthService.findUserByLogin.mockResolvedValue({
         id: "user-legacy",
-        username: "admin",
+        nip: "ADM-001",
         name: "Admin",
         email: "admin@example.com",
         role: "admin",
@@ -82,7 +82,7 @@ describe("Auth routes", () => {
 
       const res = await request(app)
         .post("/api/auth/login")
-        .send({ username: "admin", password: "admin123" })
+        .send({ nip: "ADM-001", password: "admin123" })
 
       expect(res.status).toBe(200)
       expect(mockedAuthService.updateUserPassword).toHaveBeenCalledWith("user-legacy", expect.stringMatching(/^\$2/))
@@ -94,7 +94,7 @@ describe("Auth routes", () => {
       // password default terhadap akun yang hash-nya sudah berubah.
       mockedAuthService.findUserByLogin.mockResolvedValue({
         id: "usr-admin-001",
-        username: "admin",
+        nip: "ADM-001",
         name: "Admin Utama",
         email: "admin@klinik.com",
         role: "admin",
@@ -105,7 +105,7 @@ describe("Auth routes", () => {
 
       const res = await request(app)
         .post("/api/auth/login")
-        .send({ username: "admin", password: "admin123" })
+        .send({ nip: "ADM-001", password: "admin123" })
 
       expect(res.status).toBe(401)
       expect(mockedAuthService.updateUserPassword).not.toHaveBeenCalled()
@@ -115,7 +115,7 @@ describe("Auth routes", () => {
   describe("POST /api/auth/register", () => {
     it("menolak password yang terlalu pendek", async () => {
       const res = await request(app).post("/api/auth/register").send({
-        username: "budi",
+        nip: "PGW-001",
         password: "123",
         name: "Budi",
         email: "budi@example.com",
@@ -126,7 +126,7 @@ describe("Auth routes", () => {
 
     it("menolak email yang tidak valid", async () => {
       const res = await request(app).post("/api/auth/register").send({
-        username: "budi",
+        nip: "PGW-001",
         password: "rahasia123",
         name: "Budi",
         email: "bukan-email",
@@ -139,20 +139,20 @@ describe("Auth routes", () => {
       mockedAuthService.userExists.mockResolvedValue(false)
       mockedAuthService.createUser.mockResolvedValue(undefined)
       const res = await request(app).post("/api/auth/register").send({
-        username: "budi",
+        nip: "PGW-001",
         password: "rahasia123",
         name: "Budi",
         email: "budi@example.com",
         role: "umum",
       })
       expect(res.status).toBe(201)
-      expect(res.body.data.user.username).toBe("budi")
+      expect(res.body.data.user.nip).toBe("PGW-001")
       expect(res.body.data.user.role).toBe("umum")
       expect(res.body.data.user.password).toBeUndefined()
       expect(res.body.data.token).toBeUndefined()
       expect(res.headers["set-cookie"]?.[0]).toContain("clinic_auth_token=")
       expect(mockedAuthService.createUser).toHaveBeenCalledWith(
-        expect.objectContaining({ username: "budi", role: "umum" })
+        expect.objectContaining({ nip: "PGW-001", role: "umum" })
       )
     })
   })

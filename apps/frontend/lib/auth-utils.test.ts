@@ -29,13 +29,13 @@ describe("auth-utils", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ token: "reset-token", password: "secret123" })
   })
 
-  it("login mengirim username yang sudah ditrim dan menyimpan sesi aman", async () => {
+  it("login mengirim NIP yang sudah ditrim dan menyimpan sesi aman", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
           user: {
             id: "user-1",
-            username: "admin",
+            nip: "ADM-001",
             name: "Admin Klinik",
             email: "admin@klinik.com",
             role: "admin",
@@ -51,11 +51,11 @@ describe("auth-utils", () => {
     )
     vi.stubGlobal("fetch", fetchMock)
 
-    const user = await login(" admin ", "admin123")
+    const user = await login(" ADM-001 ", "admin123")
 
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ username: "admin", password: "admin123" })
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ nip: "ADM-001", password: "admin123" })
     expect(user).not.toHaveProperty("password")
-    expect(localStorage.getItem("clinic_current_user")).toContain('"username":"admin"')
+    expect(localStorage.getItem("clinic_current_user")).toContain('"nip":"ADM-001"')
   })
 
   it("update profil sendiri menyinkronkan nama baru ke sesi lokal", async () => {
@@ -63,7 +63,7 @@ describe("auth-utils", () => {
       "clinic_current_user",
       JSON.stringify({
         id: "user-1",
-        username: "admin",
+        nip: "ADM-001",
         name: "Nama Lama",
         email: "admin@klinik.com",
         role: "admin",
@@ -74,7 +74,7 @@ describe("auth-utils", () => {
       new Response(
         JSON.stringify({
           id: "user-1",
-          username: "admin",
+          nip: "ADM-001",
           name: "Nama Baru",
           email: "admin@klinik.com",
           role: "admin",

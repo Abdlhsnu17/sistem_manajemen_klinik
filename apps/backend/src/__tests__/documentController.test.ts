@@ -10,8 +10,8 @@ jest.mock("fs/promises", () => ({
 }))
 
 const mockedDocumentService = DocumentService as jest.Mocked<typeof DocumentService>
-const authHeader = `Bearer ${signAuthToken({ id: "1", username: "admin", role: "admin" })}`
-const nonPrivilegedHeader = `Bearer ${signAuthToken({ id: "2", username: "dokter", role: "dokter" })}`
+const authHeader = `Bearer ${signAuthToken({ id: "1", nip: "ADM-001", role: "admin" })}`
+const nonPrivilegedHeader = `Bearer ${signAuthToken({ id: "2", nip: "DOK-001", role: "dokter" })}`
 
 describe("Documents routes", () => {
   const app = createApp()

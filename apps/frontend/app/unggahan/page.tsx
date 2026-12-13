@@ -150,7 +150,7 @@ export default function UnggahanPage() {
         labOrderId: labOrderId.trim() || undefined,
         insuranceClaimId: insuranceClaimId.trim() || undefined,
         file,
-        uploader: user?.name ?? user?.username,
+        uploader: user?.name ?? user?.nip,
       })
 
       resetForm()

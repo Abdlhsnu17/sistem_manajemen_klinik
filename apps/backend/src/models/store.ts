@@ -1,6 +1,6 @@
 import db from "../config/mysqlClient";
 import type { CollectionName, DefaultData } from "./defaultData";
-import { DEFAULT_ADMIN_USER, DEFAULT_SUPER_ADMIN_USER, defaultData } from "./defaultData";
+import { DEFAULT_ADMIN_USER, defaultData } from "./defaultData";
 
 type Row = Record<string, any>
 
@@ -26,7 +26,7 @@ async function withTransaction<T>(fn: (conn: Queryable) => Promise<T>): Promise<
   }
 }
 
-const REQUIRED_DEFAULT_USERS = [DEFAULT_SUPER_ADMIN_USER, DEFAULT_ADMIN_USER]
+const REQUIRED_DEFAULT_USERS = [DEFAULT_ADMIN_USER]
 
 const tableMap: Record<CollectionName, string> = {
   users: "users",
@@ -67,7 +67,7 @@ const tableMap: Record<CollectionName, string> = {
 }
 
 const tableColumns: Record<CollectionName, string[]> = {
-  users: ["id", "username", "name", "email", "role", "password", "avatarUrl", "createdAt"],
+  users: ["id", "nip", "name", "email", "role", "password", "avatarUrl", "createdAt"],
   patients: ["id", "noRM", "nik", "name", "birthDate", "gender", "address", "phone", "email", "bloodType", "allergies", "emergencyContact", "emergencyPhone", "createdAt", "updatedAt"],
   doctors: ["id", "name", "specialization", "phone", "email", "status", "createdAt"],
   services: ["id", "name", "category", "price", "duration", "description", "status", "applicableSpecializations"],
@@ -115,7 +115,7 @@ const detailTables: Partial<Record<CollectionName, string[]>> = {
 const createTableStatements = [
   `CREATE TABLE IF NOT EXISTS users (
     id varchar(64) NOT NULL,
-    username varchar(64) NOT NULL,
+    nip varchar(64) NOT NULL,
     name varchar(128) NOT NULL,
     email varchar(128) NOT NULL,
     role enum('admin','dokter','bidan','perawat','teknis','umum') NOT NULL,
@@ -123,7 +123,7 @@ const createTableStatements = [
     avatarUrl varchar(255) DEFAULT NULL,
     createdAt datetime NOT NULL DEFAULT current_timestamp(),
     PRIMARY KEY (id),
-    UNIQUE KEY uq_users_username (username),
+    UNIQUE KEY uq_users_nip (nip),
     UNIQUE KEY uq_users_email (email)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
   `CREATE TABLE IF NOT EXISTS patients (
@@ -937,6 +937,15 @@ async function ensureDatabaseSchema() {
     await db.query(statement)
   }
 
+  // Migrasi instalasi lama: pertahankan nilai username sebagai NIP agar akun
+  // yang sudah ada tetap dapat masuk setelah aplikasi diperbarui.
+  if (!(await columnExists("users", "nip"))) {
+    await db.query("ALTER TABLE users ADD COLUMN nip varchar(64) NULL AFTER id")
+    await db.query("UPDATE users SET nip = username WHERE nip IS NULL")
+    await db.query("ALTER TABLE users MODIFY COLUMN nip varchar(64) NOT NULL")
+    await db.query("ALTER TABLE users ADD UNIQUE KEY uq_users_nip (nip)")
+  }
+
   for (const [table, columns] of Object.entries(requiredColumns)) {
     for (const [column, definition] of Object.entries(columns)) {
       if (!(await columnExists(table, column))) {
@@ -1180,14 +1189,14 @@ export async function initDataStore() {
 
   for (const user of REQUIRED_DEFAULT_USERS) {
     await db.query(
-      `INSERT INTO users (id, username, name, email, role, password, createdAt)
+      `INSERT INTO users (id, nip, name, email, role, password, createdAt)
        VALUES (?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
-         username = VALUES(username),
+         nip = VALUES(nip),
          name = VALUES(name),
          email = VALUES(email),
          role = VALUES(role)`,
-      [user.id, user.username, user.name, user.email, user.role, user.password, toMysqlDatetime(user.createdAt)],
+      [user.id, user.nip, user.name, user.email, user.role, user.password, toMysqlDatetime(user.createdAt)],
     )
   }
 

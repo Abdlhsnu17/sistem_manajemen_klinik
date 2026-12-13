@@ -16,22 +16,22 @@ function isBcryptHash(value: string) {
 
 export class AuthController {
   static async login(req: Request, res: Response, next: NextFunction) {
-    const { username, password } = req.body as { username: string; password: string }
-    const identifier = username.trim()
+    const { nip, password } = req.body as { nip: string; password: string }
+    const identifier = nip.trim()
 
     try {
       const found = await AuthService.findUserByLogin(identifier)
       if (!found) {
-        logWarn(`Login failed for username/email: '${identifier}'. User not found.`)
-        throw createHttpError(401, "Username atau password salah.")
+        logWarn(`Login failed for NIP/email: '${identifier}'. User not found.`)
+        throw createHttpError(401, "NIP atau password salah.")
       }
 
       const passwordMatch = isBcryptHash(found.password)
         ? await bcrypt.compare(password, found.password)
         : password === found.password
       if (!passwordMatch) {
-        logWarn(`Login failed for username/email: '${identifier}'. Incorrect password.`)
-        throw createHttpError(401, "Username atau password salah.")
+        logWarn(`Login failed for NIP/email: '${identifier}'. Incorrect password.`)
+        throw createHttpError(401, "NIP atau password salah.")
       }
 
       if (!isBcryptHash(found.password)) {
@@ -48,16 +48,16 @@ export class AuthController {
   }
 
   static async register(req: Request, res: Response, next: NextFunction) {
-    const { username, password, name, email } = req.body as Required<Pick<User, "username" | "password" | "name" | "email">>
+    const { nip, password, name, email } = req.body as Required<Pick<User, "nip" | "password" | "name" | "email">>
     try {
-      const exists = await AuthService.userExists(username, email)
+      const exists = await AuthService.userExists(nip, email)
       if (exists) {
-        throw createHttpError(409, "Username atau email sudah terdaftar")
+        throw createHttpError(409, "NIP atau email sudah terdaftar")
       }
       const id = generateId()
       const createdAt = now()
       const hashedPassword = await bcrypt.hash(password, 10)
-      const newUser: User = { id, username, password: hashedPassword, name, email, role: "umum", createdAt }
+      const newUser: User = { id, nip, password: hashedPassword, name, email, role: "umum", createdAt }
       await AuthService.createUser(newUser)
       const token = signAuthToken(newUser)
       setAuthCookie(res, token)

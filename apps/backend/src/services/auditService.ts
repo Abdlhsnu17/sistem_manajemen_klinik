@@ -20,7 +20,7 @@ export class AuditService {
       itemId: params.itemId,
       action: params.action,
       userId: params.user?.id,
-      username: params.user?.username,
+      username: params.user?.nip,
       role: params.user?.role,
       before: params.before,
       after: params.after,
