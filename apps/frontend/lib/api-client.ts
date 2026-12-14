@@ -17,6 +17,10 @@ import type {
     InsuranceProfile,
     LabOrder,
     LabResult,
+    LogbookDailyDetail,
+    LogbookDailySummary,
+    LogbookEntry,
+    LogbookStatus,
     CashierClosing,
     CashierDailySummary,
     Expense,
@@ -59,6 +63,8 @@ type ApiEnvelope<T> = {
   meta?: Record<string, unknown>
   requestId?: string
 }
+
+export type StaffDirectoryEntry = { id: string; name: string; role: string }
 
 export class ApiClientError extends Error {
   constructor(
@@ -701,6 +707,37 @@ class ApiClient {
 
   async getAuditLogs(): Promise<AuditLog[]> {
     return this.request("/audit-logs")
+  }
+
+  // Logbook staf dan validasi harian
+  async getLogbookDaily(date: string, userId?: string): Promise<LogbookDailyDetail> {
+    const query = new URLSearchParams({ date, ...(userId ? { userId } : {}) })
+    return this.request(`/logbooks/daily?${query.toString()}`)
+  }
+
+  async getStaffDirectory(): Promise<StaffDirectoryEntry[]> {
+    return this.request("/logbooks/staff")
+  }
+
+  async getLogbookSummaries(filters: { from: string; to: string; userId?: string }): Promise<LogbookDailySummary[]> {
+    const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => Boolean(value)) as [string, string][])
+    return this.request(`/logbooks/summaries?${query.toString()}`)
+  }
+
+  async createLogbookEntry(payload: Pick<LogbookEntry, "entryDate" | "activity" | "quantity" | "criteria" | "progress" | "notes">, file?: File): Promise<LogbookEntry> {
+    if (!file) return this.request("/logbooks/entries", { method: "POST", body: payload })
+    const formData = new FormData()
+    Object.entries(payload).forEach(([key, value]) => { if (value !== undefined) formData.append(key, String(value)) })
+    formData.append("file", file)
+    const token = getAuthToken()
+    const response = await fetch(`${API_BASE}/logbooks/entries`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : undefined, body: formData, credentials: "include" })
+    const data = await response.json() as ApiEnvelope<LogbookEntry> & { message?: string }
+    if (!response.ok) throw new Error(data.message || "Gagal mengunggah dokumen pendukung")
+    return data.data
+  }
+
+  async validateLogbookEntry(id: string, status: Extract<LogbookStatus, "disetujui" | "perlu-revisi">, validationNote?: string): Promise<LogbookEntry> {
+    return this.request(`/logbooks/entries/${id}/validate`, { method: "POST", body: { status, validationNote } })
   }
 
   // Reporting

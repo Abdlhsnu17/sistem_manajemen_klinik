@@ -113,6 +113,30 @@ const detailTables: Partial<Record<CollectionName, string[]>> = {
 }
 
 const createTableStatements = [
+  `CREATE TABLE IF NOT EXISTS logbook_entries (
+    id varchar(64) NOT NULL,
+    userId varchar(64) NOT NULL,
+    userName varchar(128) NOT NULL,
+    role varchar(32) NOT NULL,
+    entryDate date NOT NULL,
+    activity text NOT NULL,
+    quantity varchar(128) DEFAULT NULL,
+    criteria varchar(128) DEFAULT NULL,
+    supportingDocumentName varchar(255) DEFAULT NULL,
+    target text DEFAULT NULL,
+    result text DEFAULT NULL,
+    progress tinyint NOT NULL DEFAULT 0,
+    notes text DEFAULT NULL,
+    status enum('menunggu','disetujui','perlu-revisi') NOT NULL DEFAULT 'menunggu',
+    validatedBy varchar(128) DEFAULT NULL,
+    validatedAt datetime DEFAULT NULL,
+    validationNote text DEFAULT NULL,
+    createdAt datetime NOT NULL DEFAULT current_timestamp(),
+    updatedAt datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_logbook_entries_user_date (userId, entryDate),
+    KEY idx_logbook_entries_status (status)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
   `CREATE TABLE IF NOT EXISTS users (
     id varchar(64) NOT NULL,
     nip varchar(64) NOT NULL,
@@ -944,6 +968,16 @@ async function ensureDatabaseSchema() {
     await db.query("UPDATE users SET nip = username WHERE nip IS NULL")
     await db.query("ALTER TABLE users MODIFY COLUMN nip varchar(64) NOT NULL")
     await db.query("ALTER TABLE users ADD UNIQUE KEY uq_users_nip (nip)")
+  }
+
+  for (const [column, definition] of Object.entries({
+    quantity: "varchar(128) DEFAULT NULL",
+    criteria: "varchar(128) DEFAULT NULL",
+    supportingDocumentName: "varchar(255) DEFAULT NULL",
+  })) {
+    if (!(await columnExists("logbook_entries", column))) {
+      await db.query(`ALTER TABLE logbook_entries ADD COLUMN \`${column}\` ${definition}`)
+    }
   }
 
   for (const [table, columns] of Object.entries(requiredColumns)) {

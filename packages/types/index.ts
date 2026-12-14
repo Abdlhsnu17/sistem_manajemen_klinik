@@ -736,6 +736,48 @@ export interface AuditLog {
   createdAt: string
 }
 
+export type LogbookStatus = "menunggu" | "disetujui" | "perlu-revisi"
+
+/** Entri pekerjaan harian staf. Aktivitas perubahan data sistem ditampilkan sebagai aktivitas pendukung. */
+export interface LogbookEntry {
+  id: string
+  userId: string
+  userName: string
+  role: UserRole
+  entryDate: string
+  activity: string
+  quantity?: string
+  criteria?: string
+  supportingDocumentName?: string
+  target?: string
+  result?: string
+  progress: number
+  notes?: string
+  status: LogbookStatus
+  validatedBy?: string
+  validatedAt?: string
+  validationNote?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface LogbookDailySummary {
+  date: string
+  userId: string
+  userName: string
+  role: UserRole
+  percentage: number
+  hasEntry: boolean
+  entryCount: number
+  pendingCount: number
+  approvedCount: number
+}
+
+export interface LogbookDailyDetail extends LogbookDailySummary {
+  entries: LogbookEntry[]
+  systemActivities: AuditLog[]
+}
+
 export interface PasswordResetRequest {
   id: string
   userId: string

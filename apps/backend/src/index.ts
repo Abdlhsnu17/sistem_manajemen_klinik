@@ -30,6 +30,7 @@ import { procurementRouter } from "./routes/procurement";
 import { cashierRouter } from "./routes/cashier";
 import usersRouter from "./routes/users";
 import { workflowRouter } from "./routes/workflows";
+import { logbooksRouter } from "./routes/logbooks";
 import { NotificationService } from "./services/notificationService";
 import { setupRealtimeServer } from "./services/realtimeService";
 import { sendSuccess } from "./utils/apiResponse";
@@ -101,6 +102,7 @@ export function createApp() {
   apiRouter.use("/hospital", hospitalRouter)
   apiRouter.use("/documents", documentsRouter)
   apiRouter.use("/workflows", workflowRouter)
+  apiRouter.use("/logbooks", logbooksRouter)
   apiRouter.use("/referrals", referralsRouter)
   apiRouter.use("/backup", backupRouter)
 

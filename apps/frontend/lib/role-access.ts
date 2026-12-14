@@ -48,6 +48,7 @@ const READABLE_COLLECTION_ROLES: Record<string, UserRole[]> = {
   "patient-notifications": ["admin", "umum"],
   "satisfaction-surveys": ["admin", "umum"],
   "audit-logs": ["admin"],
+  logbook: ["admin", "dokter", "bidan", "perawat", "teknis", "umum"],
   referrals: ["admin", "dokter", "bidan", "perawat", "umum"],
   "referral-facilities": ["admin", "dokter", "bidan", "perawat", "umum"],
 };
