@@ -4,17 +4,17 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #eef1f8;
-  --background-gradient: linear-gradient(145deg, #f2f4fa, #e6e9f4);
-  --foreground: #1f2340;
+  --background: #f4f7f8;
+  --background-gradient: linear-gradient(145deg, #f7fafb, #edf3f4);
+  --foreground: #172b2d;
   --surface: #ffffff;
-  --surface-soft: #f6f7fc;
-  --surface-strong: #e5e8f5;
+  --surface-soft: #f2f7f7;
+  --surface-strong: #e0ecec;
   --shadow-light: rgba(255, 255, 255, 0.9);
   --shadow-dark: rgba(24, 30, 91, 0.08);
-  --shadow-card: 0 18px 35px rgba(24, 30, 91, 0.12), 0 8px 20px rgba(24, 30, 91, 0.06);
-  --border: rgba(15, 23, 42, 0.12);
-  --border-soft: rgba(16, 24, 40, 0.08);
+  --shadow-card: 0 8px 20px rgba(23, 43, 45, 0.06);
+  --border: #d7e3e4;
+  --border-soft: #e1e9ea;
   --primary: #0f766e;
   --primary-foreground: #ffffff;
   --secondary: #32a1ff;
@@ -137,7 +137,7 @@
 
   body {
     min-height: 100vh;
-    background: var(--background);
+    background: var(--background-gradient);
     color: var(--foreground);
     font-family: var(--font-sans);
     @apply antialiased;
@@ -146,7 +146,7 @@
   .neumorphic-surface {
     background: var(--surface);
     border-radius: var(--radius);
-    box-shadow: var(--shadow-card), 10px 10px 24px var(--shadow-dark), -10px -10px 24px var(--shadow-light);
+    box-shadow: var(--shadow-card);
     border: 1px solid var(--border-soft);
   }
 
